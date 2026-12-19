@@ -6,7 +6,6 @@ Role VŽDY vzniká jako `zakaznik`; administrátora vytváří pouze CLI
 (`python -m app.cli_create_admin`), API na to nemá cestu.
 """
 import logging
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -22,6 +21,7 @@ from ..schemas import (
     UserOut,
 )
 from ..security import get_current_user, hash_heslo, overeni_hesla, token_vytvorit
+from ..timeutil import utc_now_naive
 
 logger = logging.getLogger("eshop.auth")
 
@@ -98,7 +98,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     if ucet.aktivni != 1:
         raise HTTPException(status_code=403, detail="Účet je deaktivován – kontaktujte podporu.")
 
-    ucet.posledni_prihlaseni = datetime.now(timezone.utc)
+    ucet.posledni_prihlaseni = utc_now_naive()
     db.commit()
     return _vydani_tokenu(ucet)
 

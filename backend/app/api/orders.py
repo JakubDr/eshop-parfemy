@@ -12,7 +12,6 @@ Pravidla (hlídána výhradně zde na backendu):
   neumí (unit testy proto nemohou ověřit chování při reálném závodění –
   pokryto alespoň sériově + integračními testy).
 """
-from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -45,6 +44,7 @@ from ..schemas import (
     PlatbaOut,
 )
 from ..security import get_current_user
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/orders", tags=["Objednávky"])
 
@@ -279,7 +279,7 @@ def checkout(
         # 13) vyprázdnit košík (řádek košíku zůstává – prázdný košík)
         for polozka in list(kosik.polozky):
             db.delete(polozka)
-        kosik.posledni_zmena = datetime.now(timezone.utc)
+        kosik.posledni_zmena = utc_now_naive()
 
         # 14) potvrzení transakce
         db.commit()

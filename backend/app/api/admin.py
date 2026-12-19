@@ -10,8 +10,6 @@ Povolené přechody stavů (terminal stavy dorucena/stornovana už ne):
     zaplacena  → odeslana   | stornovana
     odeslana   → dorucena
 """
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -38,6 +36,7 @@ from ..schemas import (
     StatusUpdateRequest,
 )
 from ..security import get_current_admin
+from ..timeutil import utc_now_naive
 from .orders import _detail
 
 router = APIRouter(prefix="/admin", tags=["Administrace"])
@@ -154,7 +153,7 @@ def update_status(
             detail=f"Stav {od.value} nelze přepnout na {kam.value} – povolené přechody nejsou.",
         )
 
-    now = datetime.now(timezone.utc)
+    now = utc_now_naive()
     try:
         # zboží zpět na sklad při stornu (pouze pokud ještě nebylo odesláno –
         # dorucena/stornovana z odeslané už zakazujeme výše pouze částečně:

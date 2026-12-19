@@ -4,7 +4,7 @@ Trvalý nákupní košík – jeden na uživatele, uložený v MySQL.
 Klíčové pravidlo: ceny i součty počítá VŽDY backend z databáze. Klient
 posílá jen `parfem_id` a `pocet` – nic dalšího.
 """
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,16 +21,18 @@ from ..schemas import (
     CartOut,
 )
 from ..security import get_current_user
+from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/cart", tags=["Košík"])
 
-_PAZITNA_HODNOTA = Decimal("0.00")
+_NULA = Decimal("0.00")
 
 
 def _cas_now() -> datetime:
     """Na MySQL si `posledni_zmena` drží sama (ON UPDATE CURRENT_TIMESTAMP);
-    na SQLite nahradě musíme nastavit čas aktivně – proto oběma cestám."""
-    return datetime.now(timezone.utc)
+    na SQLite náhradu musíme nastavit čas aktivně – proto oběma cestám.
+    Vrací NAIVNÍ UTC (viz app/timeutil.py)."""
+    return utc_now_naive()
 
 
 def _najdi_kosik(db: Session, user: Uzivatel) -> Kosik | None:
@@ -56,10 +58,12 @@ def _parfem(db: Session, parfem_id: int) -> Parfem:
 
 
 def _kosik_out(db: Session, kosik: Kosik) -> CartOut:
-    """Postaví odpověď košíku – aktuální data z DB (ceny, sklad, jména)."""
-    if not kosik.polozky:
-        return CartOut(polozky=[], pocet_polozek=0, celkem_cena=0.0)
+    """Postaví odpověď košíku – aktuální data Z DATABÁZE (ceny, sklad, jména).
 
+    Nepoužíváme vztah `kosik.polozky` – ten může být ve session zastaralý
+    (položku jsme přidali přímým INSERTem, ne přes kolekci). Vždy ptáme se
+    databáze samotné.
+    """
     radky = db.execute(
         select(
             PolozkaKosiku.polozka_kosiku_id,
@@ -80,8 +84,11 @@ def _kosik_out(db: Session, kosik: Kosik) -> CartOut:
         .order_by(PolozkaKosiku.polozka_kosiku_id)
     ).all()
 
+    if not radky:
+        return CartOut(polozky=[], pocet_polozek=0, celkem_cena=0.0)
+
     polozky: list[CartItemOut] = []
-    celkem = _PAZITNA_HODNOTA
+    celkem = _NULA
     for r in radky:
         m = r._mapping
         soucet = (Decimal(m["cena"]) * m["pocet"]).quantize(
