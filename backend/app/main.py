@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from .api import health, meta, products
+from .api import admin, auth, cart, health, meta, orders, products
 from .config import get_settings
 
 logging.basicConfig(
@@ -34,10 +34,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="E-shop s parfémy – API",
-    version="0.1.0",
+    version="0.2.0",
     description=(
-        "Čtení katalogu nad MySQL schématem `eshop_parfemy` (školní projekt). "
-        "Fáze 1: katalog parfemů, značky, kategorie, kontrola dostupnosti. "
+        "Katalog parfemů nad MySQL schématem `eshop_parfemy` (školní projekt). "
+        "Fáze 1: katalog, značky, kategorie. "
+        "Fáze 2: registrace a přihlášení zákazníků (Argon2id + JWT), trvalý "
+        "košík v databázi, transakční vytváření objednávek se skladovými "
+        "pohyby a historií stavů, administrátorský přehled. "
         "Automatická dokumentace na adrese `/docs`."
     ),
     lifespan=lifespan,
@@ -47,13 +50,18 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_list,
     allow_credentials=False,
-    allow_methods=["GET", "OPTIONS"],  # fáze 1 je jen čtení
+    # JWT se posílá v hlavičce Authorization (ne cookie) → credentials vypnuty
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
 app.include_router(health.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
 app.include_router(meta.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
+app.include_router(cart.router, prefix="/api")
+app.include_router(orders.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 
 
 @app.exception_handler(SQLAlchemyError)

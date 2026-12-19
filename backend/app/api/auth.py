@@ -1,0 +1,109 @@
+"""
+Autentizace zákazníků – registrace, přihlášení, odhlášení (u JWT = smazání tokenu
+na klientu), profil `me`.
+
+Role VŽDY vzniká jako `zakaznik`; administrátora vytváří pouze CLI
+(`python -m app.cli_create_admin`), API na to nemá cestu.
+"""
+import logging
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..models import Uzivatel, UzivatelRole, Zakaznik
+from ..schemas import (
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserOut,
+)
+from ..security import get_current_user, hash_heslo, overeni_hesla, token_vytvorit
+
+logger = logging.getLogger("eshop.auth")
+
+router = APIRouter(prefix="/auth", tags=["Autentizace"])
+
+
+def _user_out(user: Uzivatel) -> UserOut:
+    return UserOut(
+        uzivatel_id=user.uzivatel_id,
+        email=user.email,
+        role=user.role,
+        jmeno=user.zakaznik.jmeno,
+        prijmeni=user.zakaznik.prijmeni,
+        telefon=user.zakaznik.telefon,
+        zakaznik_id=user.zakaznik_id,
+    )
+
+
+def _vydani_tokenu(user: Uzivatel) -> TokenResponse:
+    """Sjednocené vydání tokenu – login i registrace používají tutéž cestu."""
+    token = token_vytvorit(user.uzivatel_id, user.role)
+    return TokenResponse(token=token, user=_user_out(user))
+
+
+@router.post("/register", response_model=TokenResponse, status_code=201)
+def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    """Zaregistruje zákazníka + vytvoří účet s rolí `zakaznik` a rovnou přihlásí."""
+    if db.execute(select(Uzivatel).where(Uzivatel.email == payload.email)).scalar_one_or_none():
+        raise HTTPException(status_code=409, detail="Tento e-mail už je zaregistrovaný.")
+
+    zakaznik = Zakaznik(
+        jmeno=payload.jmeno.strip(),
+        prijmeni=payload.prijmeni.strip(),
+        email=payload.email,
+        telefon=payload.telefon,
+        aktivni=1,
+    )
+    db.add(zakaznik)
+    db.flush()  # potřebujeme zakaznik_id pro účet
+
+    # role NENÍ součástí vstupu – běžná registrace je vždycky `zakaznik`
+    ucet = Uzivatel(
+        zakaznik_id=zakaznik.zakaznik_id,
+        email=payload.email,
+        heslo_hash=hash_heslo(payload.heslo),
+        role=UzivatelRole.zakaznik,
+        aktivni=1,
+    )
+    db.add(ucet)
+    db.flush()
+    try:
+        db.commit()
+    except IntegrityError:
+        # e-mail mezitím vložil někdo jiný (race mezi kontrolou a commitem)
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail="Tento e-mail už je zaregistrovaný."
+        ) from None
+    logger.info("Nový zákaznický účet %s", ucet.email)
+    return _vydani_tokenu(ucet)
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    """Ověří e-mail + heslo (Argon2id) a vydá token. Při neúspěchu jedná
+    odpověď bez prozrazení, jestli existuje e-mail."""
+    ucet = db.execute(select(Uzivatel).where(Uzivatel.email == payload.email)).scalar_one_or_none()
+    if ucet is None or not overeni_hesla(ucet.heslo_hash, payload.heslo):
+        logger.warning("Neúspěšné přihlášení na e-mail %s", payload.email)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Nesprávný e-mail nebo heslo.",
+        )
+    if ucet.aktivni != 1:
+        raise HTTPException(status_code=403, detail="Účet je deaktivován – kontaktujte podporu.")
+
+    ucet.posledni_prihlaseni = datetime.now(timezone.utc)
+    db.commit()
+    return _vydani_tokenu(ucet)
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: Uzivatel = Depends(get_current_user)) -> UserOut:
+    """Ověří platnost tokenu a vrátí profil – frontend tak pozná, že session žije."""
+    return _user_out(user)

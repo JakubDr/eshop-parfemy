@@ -7,3 +7,6 @@ cryptography>=44.0        # PyMySQL potrebuje pro MySQL 8.4 ovovieni (caching_sh
 pydantic>=2.10
 pydantic-settings>=2.7
 alembic>=1.15
+argon2-cffi>=25.1       # Argon2id hash hesel
+PyJWT>=2.10             # JWT tokeny pro autentizaci
+email-validator>=2.0    # EmailStr v Pydantic schématech
