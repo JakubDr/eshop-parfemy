@@ -52,6 +52,19 @@ class Category(BaseModel):
     pocet_parfmu: int = 0
 
 
+class ShippingMethod(BaseModel):
+    """Způsoby dopravy z DB (tabulka `zpusob_dopravy`). Checkout si z nich
+    klient vybírá `doprava_id`; CENU vždy drží backend, klient ji neposílá."""
+
+    doprava_id: int
+    nazev: str
+    cena: float
+    odhad_dni: int
+    sledovani: bool
+    dobirka: bool
+    dopravce_nazev: str
+
+
 class ProductBrief(BaseModel):
     """polozka katalogu – vsechno, co potrebujeme v seznamu."""
 

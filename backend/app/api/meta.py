@@ -1,11 +1,11 @@
-"""Slovníkové výčty – značky a kategorie (pro filtry v katalogu)."""
+"""Slovníkové výčty – značky, kategorie a způsoby dopravy (pro katalog a checkout)."""
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Kategorie, Parfem, Znacka
-from ..schemas import Brand, Category
+from ..models import Dopravce, Kategorie, Parfem, ZpusobDopravy, Znacka
+from ..schemas import Brand, Category, ShippingMethod
 
 router = APIRouter(tags=["Katalog"])
 
@@ -58,3 +58,37 @@ def list_categories(db: Session = Depends(get_db)) -> list[Category]:
         .order_by(Kategorie.nazev)
     )
     return [Category.model_validate(dict(r._mapping)) for r in db.execute(stmt).all()]
+
+
+@router.get("/shipping", response_model=list[ShippingMethod])
+def list_shipping(db: Session = Depends(get_db)) -> list[ShippingMethod]:
+    """Způsoby dopravy včetně dopravce a ceny – klient si vybírá jen `doprava_id`,
+    částku nikdy neposílá (stejné pravidlo jako u košíku a objednávky)."""
+    stmt = (
+        select(
+            ZpusobDopravy.doprava_id,
+            ZpusobDopravy.nazev,
+            ZpusobDopravy.cena,
+            ZpusobDopravy.odhad_dni,
+            ZpusobDopravy.sledovani,
+            ZpusobDopravy.dobirka,
+            Dopravce.nazev.label("dopravce_nazev"),
+        )
+        .join(Dopravce, ZpusobDopravy.dopravce_id == Dopravce.dopravce_id)
+        .order_by(ZpusobDopravy.cena, ZpusobDopravy.doprava_id)
+    )
+    out: list[ShippingMethod] = []
+    for r in db.execute(stmt).all():
+        m = r._mapping
+        out.append(
+            ShippingMethod(
+                doprava_id=m["doprava_id"],
+                nazev=m["nazev"],
+                cena=float(m["cena"]),
+                odhad_dni=m["odhad_dni"],
+                sledovani=bool(m["sledovani"]),
+                dobirka=bool(m["dobirka"]),
+                dopravce_nazev=m["dopravce_nazev"],
+            )
+        )
+    return out
