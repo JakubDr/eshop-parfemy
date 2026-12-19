@@ -171,17 +171,16 @@ def update_status(
                         detail=f"Produkt {polozka.parfem_id} mezitím zmizel – storno nelze dokončit.",
                     )
                 parfem.skladem = parfem.skladem + polozka.pocet
-                db.add(
-                    SkladovyPohyb(
-                        parfem_id=parfem.parfem_id,
-                        objednavka_id=objednavka.objednavka_id,
-                        typ=TypPohybu.vraceni,
-                        zmena=polozka.pocet,
-                        stav_po=parfem.skladem,
-                        uzivatel_id=admin.uzivatel_id,
-                        poznamka=f"storno objednávky #{objednavka.objednavka_id}",
-                    )
+                pohyb = SkladovyPohyb(
+                    parfem_id=parfem.parfem_id,
+                    objednavka_id=objednavka.objednavka_id,
+                    typ=TypPohybu.vraceni,
+                    zmena=polozka.pocet,
+                    stav_po=parfem.skladem,
+                    uzivatel_id=admin.uzivatel_id,
+                    poznamka=f"storno objednávky #{objednavka.objednavka_id}",
                 )
+                db.add(pohyb)
 
             # platba nikdy nebyla reálně provedena → po stornu končí jako
             # odmitnuta (čekající) nebo vracena (pokud už byla adminem označena
@@ -200,15 +199,14 @@ def update_status(
                 objednavka.platba.datum_platby = now
 
         objednavka.stav = kam
-        db.add(
-            HistorieObjednavky(
-                objednavka_id=objednavka.objednavka_id,
-                stav_od=od,
-                stav_do=kam,
-                uzivatel_id=admin.uzivatel_id,
-                poznamka=payload.poznamka,
-            )
+        audit = HistorieObjednavky(
+            objednavka_id=objednavka.objednavka_id,
+            stav_od=od,
+            stav_do=kam,
+            uzivatel_id=admin.uzivatel_id,
+            poznamka=payload.poznamka,
         )
+        db.add(audit)
         db.commit()
     except HTTPException:
         db.rollback()

@@ -158,9 +158,16 @@ def checkout(
     Idempotentní: se stejným `idempotency_klic` se vrací již existující
     objednávka (HTTP 200), nikoli duplikát.
     """
-    # 1) idempotency – opakovaný požadavek musí vrátit táž data
+    # 1) idempotency – opakovaný požadavek musí vrátit táž data.
+    #    Klíč je VŽDY ověřen jen vůči objednávkám PRIHLÁŠENÉHO zákazníka –
+    #    nikdy bychom nesměli vrátit cizí objednávku jen proto, že trefíme
+    #    jeho klíč (globálně unikátní index by to sice neumožnil, ale
+    #    i tak tu musíme hlídat vlastníka – viz test s cizím klíčem).
     existujici = db.execute(
-        select(Objednavka).where(Objednavka.idempotency_klic == payload.idempotency_klic)
+        select(Objednavka).where(
+            Objednavka.idempotency_klic == payload.idempotency_klic,
+            Objednavka.zakaznik_id == user.zakaznik_id,
+        )
     ).scalar_one_or_none()
     if existujici is not None:
         response.status_code = 200
@@ -231,50 +238,50 @@ def checkout(
         # 8) položky s HISTORICKÝMI cenami (vysíláné množství + zmrazená cena)
         # 9) platba – pouze evidence zvolené metody, stav čekající, nikdy ne zaplaceno
         # 10 + 11) sklad + ledger
+        # POZOR pravidelne: nove ORM objekty musime drzet v lokalni promenne
+        # az po commit – session je drzi jen slabym odkazem, takže je Python
+        # muze uvolnit driv, nez flush proběhne (tichy ztrata zapisu). Proto
+        # nikde nikdy nepouzijame `db.add(Model(...))` primo uvnitr volani.
         for parfem, pocet, _soucet in polozky_vstupy:
-            db.add(
-                PolozkaObjednavky(
-                    objednavka_id=objednavka.objednavka_id,
-                    parfem_id=parfem.parfem_id,
-                    pocet=pocet,
-                    cena_za_kus=parfem.cena,
-                    sleva_procent=Decimal("0.00"),
-                )
-            )
-            parfem.skladem = parfem.skladem - pocet
-            db.add(
-                SkladovyPohyb(
-                    parfem_id=parfem.parfem_id,
-                    objednavka_id=objednavka.objednavka_id,
-                    typ=TypPohybu.prodej,
-                    zmena=-pocet,
-                    stav_po=parfem.skladem,
-                    uzivatel_id=user.uzivatel_id,
-                    poznamka=f"vytvoreni objednávky #{objednavka.objednavka_id}",
-                )
-            )
-
-        db.add(
-            Platba(
+            nova_polozka = PolozkaObjednavky(
                 objednavka_id=objednavka.objednavka_id,
-                metoda=payload.platba_metoda,
-                castka=celkem,
-                stav=StavPlatby.cekajici,
-                datum_platby=None,
-                transakce=None,
+                parfem_id=parfem.parfem_id,
+                pocet=pocet,
+                cena_za_kus=parfem.cena,
+                sleva_procent=Decimal("0.00"),
             )
+            db.add(nova_polozka)
+            parfem.skladem = parfem.skladem - pocet
+            pohyb = SkladovyPohyb(
+                parfem_id=parfem.parfem_id,
+                objednavka_id=objednavka.objednavka_id,
+                typ=TypPohybu.prodej,
+                zmena=-pocet,
+                stav_po=parfem.skladem,
+                uzivatel_id=user.uzivatel_id,
+                poznamka=f"vytvoreni objednávky #{objednavka.objednavka_id}",
+            )
+            db.add(pohyb)
+
+        platba = Platba(
+            objednavka_id=objednavka.objednavka_id,
+            metoda=payload.platba_metoda,
+            castka=celkem,
+            stav=StavPlatby.cekajici,
+            datum_platby=None,
+            transakce=None,
         )
+        db.add(platba)
 
         # 12) historie – počáteční záznam (stav_od None → nova)
-        db.add(
-            HistorieObjednavky(
-                objednavka_id=objednavka.objednavka_id,
-                stav_od=None,
-                stav_do=StavObjednavky.nova,
-                uzivatel_id=user.uzivatel_id,
-                poznamka="vytvorena zakaznikem z kosiku",
-            )
+        prvni_stav = HistorieObjednavky(
+            objednavka_id=objednavka.objednavka_id,
+            stav_od=None,
+            stav_do=StavObjednavky.nova,
+            uzivatel_id=user.uzivatel_id,
+            poznamka="vytvorena zakaznikem z kosiku",
         )
+        db.add(prvni_stav)
 
         # 13) vyprázdnit košík (řádek košíku zůstává – prázdný košík)
         for polozka in list(kosik.polozky):
@@ -287,18 +294,26 @@ def checkout(
         db.rollback()
         raise
     except IntegrityError:
-        # závod se stejným idempotency klíčem – druhý požadavek vyhrál,
-        # my vraťme jeho výsledek (ne duplikát)
+        # závod se stejným idempotency klíčem – druhý POŽADAVEK vyhrál,
+        # my mu vrátíme jeho výsledek (ne duplikát). Pokud ale klíč patří
+        # cizímu účtu (globálně unikátní index), musíme zamítnout bez
+        # jakéhokoli prozrazení cizích dat.
         db.rollback()
         existujici = db.execute(
-            select(Objednavka).where(Objednavka.idempotency_klic == payload.idempotency_klic)
+            select(Objednavka).where(
+                Objednavka.idempotency_klic == payload.idempotency_klic,
+                Objednavka.zakaznik_id == user.zakaznik_id,
+            )
         ).scalar_one_or_none()
         if existujici is not None:
             response.status_code = 200
             return _detail(db, existujici)
         raise HTTPException(
             status_code=409,
-            detail="Objednávku se nepodařilo vytvořit – data se mezitím změnila, zkus to znovu.",
+            detail=(
+                "Tento idempotency klíč už byl použit (jiným účtem) nebo se "
+                "objednávku nepodařilo dokončit – vygeneruj nový klíč."
+            ),
         ) from None
 
     db.refresh(objednavka)

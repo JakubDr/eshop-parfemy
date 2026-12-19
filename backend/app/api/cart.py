@@ -136,7 +136,17 @@ def pridej_polozku(
     parfem = _parfem(db, payload.parfem_id)
     kosik = _kosik_nebo_vytvor(db, user)
 
-    existujici = next((p for p in kosik.polozky if p.parfem_id == payload.parfem_id), None)
+    # POZOR: hledame polozku SQL DOTAZEM, ne pres `kosik.polozky`. V nasi
+    # testovaci nahrade je session sdilena napric requesty (bez close()) a
+    # lazy kolekce muze obsahnout i stinovou (v DB uz smazanou) polozku,
+    # takze by vetsveni pres next(...) mohlo vetsveni tise VYNECHAT.
+    # Vlastni session aplikace je po kazdem requestu uzavrena, ale dotaz je
+    # spravne vzdy – proto pouzivame select() vsude, kde rozhodujeme o zapisu.
+    existujici = db.execute(
+        select(PolozkaKosiku)
+        .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
+        .where(PolozkaKosiku.parfem_id == payload.parfem_id)
+    ).scalar_one_or_none()
     novy_pocet = (existujici.pocet if existujici else 0) + payload.pocet
     if novy_pocet > parfem.skladem:
         raise HTTPException(
@@ -150,13 +160,16 @@ def pridej_polozku(
     if existujici is not None:
         existujici.pocet = novy_pocet
     else:
-        db.add(
-            PolozkaKosiku(
-                kosik_id=kosik.kosik_id,
-                parfem_id=payload.parfem_id,
-                pocet=payload.pocet,
-            )
+        # POZOR: novy ORM objekt drzime v lokalni promenne az do commitu –
+        # session ho drzi jen slabym odkazem (WeakKeyDictionary), takze by ho
+        # Python muze uvolnit driv, nez flush proběhne, a commit by pak tise
+        # VLOZIL NIC. Jméno proměnné nás drzi silny odkaz.
+        nova_polozka = PolozkaKosiku(
+            kosik_id=kosik.kosik_id,
+            parfem_id=payload.parfem_id,
+            pocet=payload.pocet,
         )
+        db.add(nova_polozka)
     kosik.posledni_zmena = _cas_now()
 
     try:
@@ -182,7 +195,11 @@ def zmen_pocet(
     kosik = _najdi_kosik(db, user)
     if kosik is None:
         raise HTTPException(status_code=404, detail="V košíku zatím nic nemáš.")
-    polozka = next((p for p in kosik.polozky if p.parfem_id == parfem_id), None)
+    polozka = db.execute(
+        select(PolozkaKosiku)
+        .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
+        .where(PolozkaKosiku.parfem_id == parfem_id)
+    ).scalar_one_or_none()
     if polozka is None:
         raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáš.")
 
@@ -211,7 +228,11 @@ def odeber_polozku(
     kosik = _najdi_kosik(db, user)
     if kosik is None:
         raise HTTPException(status_code=404, detail="V košíku zatím nic nemáš.")
-    polozka = next((p for p in kosik.polozky if p.parfem_id == parfem_id), None)
+    polozka = db.execute(
+        select(PolozkaKosiku)
+        .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
+        .where(PolozkaKosiku.parfem_id == parfem_id)
+    ).scalar_one_or_none()
     if polozka is None:
         raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáš.")
     db.delete(polozka)
