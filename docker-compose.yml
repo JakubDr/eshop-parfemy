@@ -1,0 +1,74 @@
+# =============================================================================
+# Lokální prostředí e-shopu s parfémy.
+# Projektové jméno `eshop-app` izoluje síť i volumes od jiných projektů.
+# =============================================================================
+name: eshop-app
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: eshop-db
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-eshop_parfemy}
+      MYSQL_USER: ${MYSQL_USER:-eshop_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?chybi MYSQL_PASSWORD – vyplň ho v .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?chybi MYSQL_ROOT_PASSWORD – vyplň ho v .env}
+    # MySQL 8.4 má tyto hodnoty default, ale připomínáme je explicitně kvůli collation `_0900_ai_ci` z dumpu.
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      # Persistentní data – přežijí restart kontejnerů (POZOR na `down -v`).
+      - eshop_mysql_data:/var/lib/mysql
+      # Inicializační skripty se spustí JEN při prázdném volumu.
+      - ./db/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: eshop-backend
+    environment:
+      DB_HOST: db               # interní Docker DNS jméno služby `db`
+      DB_PORT: "3306"           # port uvnitř sítě, ne hostitelský 3307
+      DB_NAME: ${MYSQL_DATABASE:-eshop_parfemy}
+      DB_USER: ${MYSQL_USER:-eshop_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?chybi MYSQL_PASSWORD – vyplň ho v .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "${API_HOST_PORT:-8001}:8000"
+    depends_on:
+      db:
+        condition: service_healthy   # startuje se až po zdravé MySQL
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: eshop-frontend
+    environment:
+      VITE_API_PROXY: http://backend:8000   # Cíl Vite proxy uvnitř Docker sítě
+    ports:
+      - "${FRONTEND_HOST_PORT:-5173}:5173"
+    volumes:
+      # Zdroáky z hostitele + HMR; node_modules zůstává v anonymním volumenu
+      # (obraz má linuxové binárky – nesmí je překrýt windows node_modules).
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  eshop_mysql_data:

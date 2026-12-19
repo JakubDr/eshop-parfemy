@@ -1,0 +1,9 @@
+# Produkcni zavislosti backendu (Linux obraz Python 3.12)
+fastapi>=0.115
+uvicorn>=0.34
+SQLAlchemy>=2.0.40
+PyMySQL>=1.1.1
+cryptography>=44.0        # PyMySQL potrebuje pro MySQL 8.4 ovovieni (caching_sha2_password)
+pydantic>=2.10
+pydantic-settings>=2.7
+alembic>=1.15
