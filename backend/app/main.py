@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="E-shop s parfémy – API",
-    version="0.2.0",
+    version="1.0.1",
     description=(
         "Katalog parfemů nad MySQL schématem `eshop_parfemy` (školní projekt). "
         "Fáze 1: katalog, značky, kategorie. "
