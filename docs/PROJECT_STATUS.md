@@ -6,7 +6,7 @@ přiznané dluhy.
 
 ## Git a release
 - Hlavní větev `main` @ `b34006e` = **v1.0.0 nasazeno** na `https://eshop.kube.sspu-opava.cz/` (GHCR obrazy, release na GitHubu, health JSON `{"status":"ok","db":"ok","db_check_ms":…}`).
-- Větev `fix/v1.0.1` obsahuje opravy verze 1.0.1 (viz CHANGELOG). **Nepushnuto, nemergováno** – čeká na schválení člověkem.
+- Větev `fix/v1.0.1` obsahuje opravy verze 1.0.1 (viz CHANGELOG) – **publikována jako Pull Request do `main`, čeká na review a merge; produkce zatím běží na 1.0.0.**
 - `docs/original/` nezměněno.
 
 ## Testy (VERIFIED na izolované MySQL 8.4.2, 2026-12-20)

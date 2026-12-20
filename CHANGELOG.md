@@ -2,7 +2,7 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
-## [1.0.1] – 2026-12-20 (větev `fix/v1.0.1`, zatím nepushnuto)
+## [1.0.1] – 2026-12-20 (větev `fix/v1.0.1`, publikováno jako Pull Request – čeká na review/merge)
 
 ### Opraveno (P0)
 - **Karty produktu**: neviditelný overlay odkazu už nepolyká tlačítka „Do košíku“ – tlačítko je nad overlay (`z-index`), karta zůstává klikatelná pro navigaci. Ověřeno Playwright: klik na tlačítko přidá do košíku bez navigace.

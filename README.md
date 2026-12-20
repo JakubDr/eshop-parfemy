@@ -4,12 +4,61 @@ Vývojový projekt vycházející ze školního databázového návrhu
 (`docs/original/` – read-only archiv, SHA-256 ověřeno). Tři vrstvy:
 **MySQL 8.4 → FastAPI → React/TS**.
 
-> **Stav: VERZE 1.0.0 NASAZENA A OVĚŘENA (2026-12-20).** Aplikace běží na
-> školním k3s clusteru `https://eshop.kube.sspu-opava.cz/` (node
-> `sspu-worker-5`). CI je zelený (poslední běh `main` SUCCESS), obrazy jsou
-> publikovány na GHCR a GitHub Release `v1.0.0` je publikován; DB zálohy
-> běží denně přes CronJob uvnitř clusteru. Podrobnosti v sekci
-> „Co je ověřeno (2026-12-20)“ níže.
+> **Běžící aplikace:** <https://eshop.kube.sspu-opava.cz/> – školní demo na
+> k3s clusteru; data jsou fiktivní, platební brána záměrně chybí.
+>
+> **Stav (2026-12-20):** **v1.0.0 je nasazena a ověřena** (CI zelený, obrazy
+> na GHCR, GitHub Release `v1.0.0`, denní zálohy CronJobem). Opravná verze
+> **v1.0.1 je připravena na větvi `fix/v1.0.1` a čeká na review/merge v Pull
+> Requestu – produkce zatím běží na 1.0.0.**
+
+## Známá omezení (přiznaná, ne skrytá)
+
+- **Alembic:** downgrade chain revizí `0002`/`0003` nejde sestavit pozpátku
+  (upgrade cesty jsou ověřeny živě); `alembic check` hlásí drobný drift
+  názvů/indexů – viz `docs/PROJECT_STATUS.md`.
+- **Provoz:** nasazení v1.0.1 na cluster zatím **nebylo provedeno ani
+  ověřeno** – proběhne až po schváleném merge + release.
+- **Validace 422:** u neznámých validačních chyb může pydantic echoed
+  `input` v `detail` odpovědi (interní konvence FastAPI); frontend
+  syrový detail nikdy nezobrazuje uživateli, jen mapuje chyby po polích.
+- **Designová rozhodnutí:** přihlášení záměrně neprozrazuje, zda e-mail
+  existuje (ochrana proti vyčerpávání účtů); registrace naopak hlásí
+  duplicitní e-mail kódem 409 (běžná e-shopová praxe). Token je v
+  `sessionStorage` (XSS expozice) – vědomé rozhodnutí školního dema.
+- **Chybí:** reset hesla e-mailem (SMTP školy), produktové fotografie,
+  platební brána – vše je fiktivní demo. Podrobnosti: `analyza-kvalita-f1.md`,
+  `docs/ROADMAP.md`.
+
+## Použité technologie
+
+| vrstva | technologie |
+|---|---|
+| databáze | MySQL 8.4 (InnoDB, utf8mb4_0900_ai_ci), Alembic migrace |
+| backend | Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic v2, PyMySQL, Argon2id, JWT HS256 |
+| frontend | React 19, TypeScript, Vite 7, vlastní CSS (žádný framework) |
+| provoz | Docker, Kubernetes (Kustomize), GitHub Actions, GHCR |
+| testy | pytest + TestClient (SQLite), pytest nad MySQL (integration), Playwright (E2E) |
+
+## Architektura
+
+```mermaid
+flowchart LR
+    U[zákazník / administrátor] -->|HTTPS| NGINX[nginx-unprivileged\nSPA + reverzní proxy]
+    NGINX -->|/| FE[React SPA\nstatické assety]
+    NGINX -->|/api, /docs| BE[FastAPI\nrouty: katalog, košík,\nobjednávky, admin]
+    BE --> ORM[SQLAlchemy 2 + Pydantic]
+    ORM --> DB[(MySQL 8.4 StatefulSet\neshop_parfemy + Alembic)]
+    subgraph klíčová rozhodnutí
+        L1[server-side košík\na autorita cen]
+        L2[FOR UPDATE zámek\npři změně stavu]
+        L3[idempotency klíč\nproti duplicitě]
+        L4[skladový ledger\n+ audit přechodů]
+    end
+    BE --- L1 --- L2 --- L3 --- L4
+```
+
+Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
 
 ## Co je hotovo
 
@@ -24,10 +73,21 @@ Vývojový projekt vycházející ze školního databázového návrhu
 - trvalý košík v DB (UNIQUE kosík×parfém), transakční checkout s
   `SELECT ... FOR UPDATE` (MySQL) a idempotency klíčem proti duplicitě
 - historie objednávek zákazníka, admin API (zatím objednávky – správa
-  katalogu a zákazníků je ve plánu),
+  katalogu a zákazníků je v plánu),
   CLI `python -m app.cli_create_admin` pro prvního admina
 - skladový ledger `skladovy_pohyb` + audit přechodů stavu objednávky
 - Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history`
+
+**Verze 1.0.1 – opravná vlna (větev `fix/v1.0.1`, PR → review)**
+- P0: klikatelná tlačítka na kartách (overlay fix), funkční odkaz na API docs
+  (Vite + nginx kini `/docs` + `/openapi.json`), zámek `FOR UPDATE` proti
+  dvojitému vrácení zásob při souběžném stornu, maskování e-mailů v logách,
+  404 bez neplatného HTML, správný abort signal
+- P1: validace registrace/přihlášení/checkoutu po jednotlivých polích
+  (české hlášky, fokus, zachování hodnot, show/hide hesla), české labely +
+  skloňování počtů, ribbon „školní demo“, `:focus-visible`, pryč technické
+  výpisy z UI
+- nový regresní test souběžného storna nad MySQL 8.4.2; sladění verzí na 1.0.1
 
 **Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – DOKONČENO 2026-12-20, NASAZENO + OVĚŘENO**
 - `backend/Dockerfile.prod` – uvicorn, neprivilegovaný uživatel, HEALTHCHECK
@@ -71,8 +131,10 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -q
-# → 118 passed, 12 skipped (12 vyžaduje MySQL – marker `integration`,
+# → 118 passed, 13 skipped (12 + 1 vyžadují MySQL – marker `integration`,
 #   env TEST_MYSQL_URL; pokrytí unit testy 92 %)
+.\.venv\Scripts\python.exe -m pytest -m integration   # nad MySQL 8.4
+# → 13 passed: audit schématu + nový regresní test souběžného storna
 ```
 ```powershell
 cd frontend
@@ -80,15 +142,17 @@ cmd /c npm install          # jen jednou (v PowerShell použij cmd /c)
 cmd /c npm run typecheck
 cmd /c npm run build
 ```
-Stejné kroky běží automaticky v CI + navíc 12 integračních testů nad MySQL 8.4
+Stejné kroky běží automaticky v CI + navíc 13 integračních testů nad MySQL 8.4
 s reálnou aplikací migrací (`.github/workflows/ci.yml`) – CI je zelený
-(poslední běh `main` SUCCESS, 2026-12-20).
+(poslední běh `main` SUCCESS, 2026-12-20). UI scénáře (registrace chyby →
+úspěch, nákupní koloběh, admin storno, mobil 390×844) jsou ověřeny Playwright
+prohlížečem – viz `docs/PROJECT_STATUS.md`.
 
 ## 3) Produkční obrazy
 
 ```powershell
-docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:v0.0.1 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:v0.0.1 frontend
+docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:v1.0.1 backend
+docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:v1.0.1 frontend
 ```
 Publikaci na GHCR řeší workflow `release.yml` (tag `v*`) – viz `docs/github.md`.
 
@@ -150,6 +214,13 @@ eshop-app/
 
 | soubor | obsah |
 |---|---|
+| `AGENTS.md` | pravidla práce pro agenty i vývojáře (včetně git brzd) |
+| `CHANGELOG.md` | historie verzí (1.0.0 nasazeno, 1.0.1 v review) |
+| `docs/PROJECT_CONTEXT.md` | školní zadání + nadstavba + klíčová rozhodnutí |
+| `docs/PROJECT_STATUS.md` | aktuální stav s VERIFIED/NOT VERIFIED a důkazy |
+| `docs/ROADMAP.md` | plán: v1.1.0 redesign+fotky, v1.2.0 administrace, v1.3.0 analytics |
+| `docs/HANDOVER.md` | předání projektu bez předchozí konverzace + pasti |
+| `analyza-kvalita-f1.md` | audit kvality FAZE 1 (P0–P2 nálezy) |
 | `docs/architecture.md` | vrstvy (dev + prod), datový model, API povrch, zabezpečení |
 | `docs/deployment.md` | kompletní nasazení na K8s (PowerShell), zálohy, obnova, troubleshooting |
 | `docs/github.md` | repozitář, branch model, CI, GHCR, release tagy, pravidla tajemství |
@@ -160,8 +231,9 @@ eshop-app/
 | `docs/audit-summary.md` | shrnutí auditu školních podkladů |
 | `docs/original/` | archiv školních podkladů – **NESAHAT** (read-only) |
 
-## Co je ověřeno (2026-12-20 – nasazení verze 1.0.0)
+## Co je ověřeno (2026-12-20)
 
+**Produkce v1.0.0 (nasazeno, běží):**
 1. CI na GitHubu – zelený (poslední běh `main` SUCCESS), včetně 12
    integračních testů nad MySQL 8.4 s reálnou aplikací migrací.
 2. Build + push image na GHCR přes workflow „Publish Images (GHCR)“ na tagu
@@ -175,4 +247,22 @@ eshop-app/
    `k8s_migrate.sh`: ověření dumpu → `stamp 0001_baseline` → `upgrade head`).
    Nikdy nepoužívej ruční `alembic stamp head` – přeskočil by migrace.
 
-Co zbývá: obsahová rozšíření (Fáze 4) – viz `docs/implementation-plan.md`.
+**Verze 1.0.1 (připravena v PR, zatím NEnasazeno):**
+7. unit 118/118 + integrace 13/13 na MySQL 8.4.2 (včetně regresního testu
+   souběžného storna), frontend build bez chyb;
+8. Playwright E2E: registrace per-field chyby → úspěch, show/hide hesla,
+   nákupní koloběh + storno jako admin, mobil 390×844, console errors 0
+   (důkazy v `docs/PROJECT_STATUS.md`).
+9. Nasazení na cluster + ověření produkce proběhnou až po schváleném merge.
+
+Co zbývá: obsahová rozšíření – viz `docs/ROADMAP.md` (v1.1.0 redesign +
+fotografie, v1.2.0 plná administrace, v1.3.0 dashboard/analytics).
+
+## Využití AI (transparentně)
+
+Při vývoji této aplikace i její dokumentace jsem výrazně využíval AI
+asistenta (kódovací agent + prohlížečové testování). AI navrhoval kód,
+spouštěl testy i opravy, ale klíčová rozhodnutí, zadání a kontrola výsledků
+jsou lidské: veškerý publikovaný kód jsem projel a ověřil testy. Žádné
+osobní ani skutečné platební údaje se v projektu nevyskytují – vše je
+syntetické pro školní demo.

@@ -26,5 +26,5 @@ Kdokoli (člověk i AI agent) zde pracuje, řídí se těmito pravidly.
 - Ověření UI dělat přes Playwright MCP (mobil 390×844 + desktop); console errors musí být nulové krom záměrných negativních testů.
 
 ## Git
-- Pracovat na větvích (`fix/…`, `feat/…`), **NEpush / NEmerge / nrelease / ndeployovat** bez výslovného schválení člověkem.
+- Pracovat na větvích (`fix/…`, `feat/…`); **push, merge, tag i nasazení jen po výslovném schválení člověkem**.
 - Commitovat po smysluplných celcích, ne jedna změna = commit.
