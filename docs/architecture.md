@@ -1,68 +1,123 @@
-# Architektura – e-shop s parfémy (Fáze 1)
+# Architektura – e-shop s parfémy (Fáze 1–2 + produkční příprava)
 
-## vrstvy
+## Vývojová vrstva (Docker Compose – běžný způsob vývoje)
 
 ```
-Prohlisec (React + TS + Vite)
-   :5173  HTTP + fetch JSON
+Prohlížeč (React + TS + Vite dev server)
+   :5173  HTTP + fetch JSON (Vite proxy /api → backend)
       |
       v
-API brana (FastAPI + Pydantic + SQLAlchemy 2.0)         Docker síť
-   :8001->8000                                            |
-      |                                                   v
-   MySQL 8.4 (inicializováno školním dumpem)  :3307->3306
-   datovy volume eshop_mysql_data (persistentni)
+API (FastAPI + Pydantic + SQLAlchemy 2.0 sync)        Docker síť
+   :8001→8000
+      |
+      v
+MySQL 8.4 (inicializace školním dumpem)   :3307→3306
+   datový svazek eshop_mysql_data (persistentní)
 ```
 
-## Technologicka volba + duvod
+## Produkční vrstva (Kubernetes – manifest v `k8s/`, zatím nenasazeno)
 
-| vrstva | volba | duvod |
+```
+Prohlížeč → Ingress (host + TLS – UPRAVIT podle školy)
+              ├─ /    → frontend Service :80 → nginx-unprivileged :8080
+              │         (statické assety + SPA fallback + reverzní proxy /api)
+              └─ /api → backend Service :80 → uvicorn :8000 (2 repliky)
+                              |
+                              v
+                    MySQL StatefulSet :3306 (PVC 5 Gi, initdb z ConfigMap)
+                    + migrační Job (alembic stamp + upgrade – idempotentní)
+                    + zálohovací CronJob (mysqldump gz → PVC 2 Gi)
+```
+Frontend Nginx proxyuje `/api` na `backend:80` → prohlížeč mluví jen na jednu
+origem, CORS se v prohlížeči vůbec neuplatní. `CORS_ORIGINS` v ConfigMapu
+platí jen pro případné přímé volání API z jiné origem.
+
+## Technologická volba + důvod
+
+| vrstva | volba | důvod |
 |---|---|---|
-| Frontend | React 19 + TypeScript + Vite | pozadavky zadavatele; Vite = rychly dev server s proxy `/api` |
-| Backend | Python 3.12 (obraz), FastAPI | automaticky OpenAPI (`/docs`), Pydantic validace |
-| ORM | SQLAlchemy 2.0 **synchronni** | zadny duvod pro async; sencillo pro začátek,moins riziko chyb |
-| DB | MySQL 8.4 (oficiální obraz) | pozadavek; collation `_0900_ai_ci` ve dumpu to vyzaduje |
-| Migrace | Alembic (pripravena, zatím bez migraci) | dump je zdrojovy stav; pozdejsi zmeny pujdou migracemi |
-| Kontejnerizace | Docker Compose | lokalni prostredi; `name: eshop-app` izoluje nazvy prostoru |
-| Prod | Kubernetes (zatim jen plan, viz kubernetes-plan.md) | skolsky klaster |
+| Frontend | React 19 + TypeScript + Vite | požadavky zadavatele; Vite = rychlý dev i produkční build |
+| Backend | Python 3.12 (obraz), FastAPI | automatické OpenAPI (`/docs`), Pydantic validace |
+| ORM | SQLAlchemy 2.0 **synchronní** | žádný důvod pro async; méně riziko chyb |
+| DB | MySQL 8.4 (oficiální image) | požadavek; collation `_0900_ai_ci` ve dumpu to vyžaduje |
+| Migrace | Alembic (`0001→0002→0003`, head) | dump je jen baseline; změny schématu výhradně migracemi |
+| Autentizace | Argon2id + JWT (HS256) | doporučený profil hashování (RFC 9126); token krátká session |
+| Dev kontejnery | Docker Compose (`name: eshop-app`) | lokální prostředí; jména volumů izolovaná |
+| Prod kontejnery | `Dockerfile.prod` + Kustomize | GHCR + školní K8s; manifesty bez školních specifik |
 
-## Databazovy model (9 tabulek, bez zmeny oproti dumpu)
+## Databázový model (14 tabulek)
 
 ```
-zakaznik 1--N objednavka 1--N polozka_objednavky N--1 parfem N--1 znacka
-                          |                        |
-                          1--0..1 platba           N--1 kategorie (urceni!)
-objednavka N--1 zpusob_dopravy N--1 dopravce
+zakaznik 1──N objednavka 1──N polozka_objednavky N──1 parfem N──1 znacka
+   │1             │1──0..1 platba                  │
+   1──0..1 uzivatel──1──1 kosik 1──N polozka_kosiku┘   (UNIQUE kosík×parfém)
+                │
+                ├──1──N historie_objednavky   (audit přechodů stavu objednávky)
+                └──1──N skladovy_pohyb        (ledger zásob: prodej/příjem…)
+objednavka N──1 zpusob_dopravy N──1 dopravce
 ```
 
-Poznamky:
-- `celkova_cena` objednavky je **pojistna kopia** – pocitá backend (`SUM polozka * cena * (1-sleva) + cena dopravy`). Dump ji ma predpoctenou, data sedi.
-- `polozka_objednavky.cena_za_kus` je historicka cena – pri zmene ceny v katalozgu se stara objednavka nezmeni.
-- `urceni` (damska/panska/unisex) je na `kategorie`, ne na `parfem` – prozatim se tak pracuje, do budoucna se planuje migrace (viz implementation-plan).
+Poznámky:
+- `celkova_cena` objednávky je **počítaná kopie** – počítá backend
+  (`Σ položka×cena_za_kus×(1−sleva) + cena_dopravy`). Dump ji má předpočtenou
+  a data sedí. U nových objednávek ji checkout zmrazí spolu s `cena_dopravy`.
+- `polozka_objednavky.cena_za_kus` je historická cena – změna ceny v katalogu
+  neovlivní starou objednávku.
+- `urceni` (dámská/pánská/unisex) je na `kategorie`, ne na `parfem` – do
+  budoucna plánovaný přesun migrací (Fáze 4).
+- `parfem.skladem` + `skladovy_pohyb`: při checkoutu se `skladem` snižuje
+  zamykaným čtením (`SELECT ... FOR UPDATE` na MySQL) a zapíše se pohyb
+  `prodej`; ledger je auditní stopa po každém pohybu.
+- `objednavka.idempotency_klic` je chráněn **vlastnictvím**: replay stejného
+  klíče cizím uživatelem je 409, ne výpočet cizí objednávky.
+- `uzivatel.aktivni` + role `zakaznik/admin`; registrace vždy vytvoří
+  `zakaznik`; admin vzniká jen CLI přístupem (`app.cli_create_admin`).
 
-## API povrch (Fáze 1)
+## API povrch (Fáze 1–2)
 
-| metoda | cesta | vyznam |
+| metoda | cesta | význam |
 |---|---|---|
-| GET | `/api/health` | overeni API + `SELECT 1` na DB (503 kdyz DB nesedi) |
+| GET | `/api/health` | API + `SELECT 1` na DB (503 když DB nesedí) |
 | GET | `/api/products` | katalog s filtry, řazením, stránkováním |
-| GET | `/api/products/{id}` | detail parfemu vcetne znacky/kategorie |
-| GET | `/api/brands` | seznam znacek + pocet parfumu |
-| GET | `/api/categories` | seznam kategorii + pocet parfumu |
+| GET | `/api/products/{id}` | detail parfému (znacka + kategorie) |
+| GET | `/api/brands`, `/api/categories` | seznamy + počty |
+| GET | `/api/shipping` | způsoby dopravy + ceny (checkout si bere z DB, ne hardcode) |
+| POST | `/api/auth/register` | registrace (vždy role zakaznik) |
+| POST | `/api/auth/login` | přihlášení – JWT + profil |
+| GET | `/api/auth/me` | aktuální profil |
+| GET/POST/PUT/DELETE | `/api/cart*` | košík přihlášeného uživatele |
+| POST | `/api/orders` | checkout (transakce + `FOR UPDATE` + idempotency klíč) |
+| GET | `/api/orders`, `/api/orders/{id}` | historie + detail (jen vlastní objednávky) |
+| PATCH | `/api/orders/{id}/status` | přechod stavu (vlastní + pravidla na backendu) |
+| admin `/api/admin/*` | katalog, objednávky, zákazníci | jen role admin (`get_current_admin`) |
 
-Parametry `/api/products`: `q` (vyhledavani v nazvu), `znacka_id`, `kategorie_id`,
-`koncentrace`, `urceni`, `cena_min`, `cena_max`, `sort`
-(`cena_asc|cena_desc|hodnoceni_asc|hodnoceni_desc|nazev_asc`), `page`, `page_size` (1–100).
-Odpoved obaly obalkou `{items, total, page, page_size, pages}`.
+Vše je popsáno v OpenAPI (`/docs`). Parita frontendového klienta ↔ OpenAPI je
+chráněna testem `tests/test_api_parity.py` (19 volání, žádný mrtvý endpoint).
 
-## Zabezpeceni (Fáze 1 minimum)
-- Hesla jen v `.env` (gitignored), aplikace ma vlastni ucet `eshop_app` (ne root).
-- Vsechny dotazy pres SQLAlchemy (parametrizovane) – zadne retescove SQL.
-- Validace vstupu Pydantic/FastAPI → 422, neobjeveno → 404, DB down → 503.
-- CORS pouze povoleny puvod `http://localhost:5173`, metody jen GET/OPTIONS.
-- Zadne PII ve logech; heslo v DSN se nevypisuje do logu.
+Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
+`kategorie_id`, `koncentrace`, `urceni`, `cena_min`, `cena_max`, `sort`
+(`cena_asc|cena_desc|hodnoceni_asc|hodnoceni_desc|nazev_asc`), `page`,
+`page_size` (1–100). Odpověď je obalená obálkou
+`{items, total, page, page_size, pages}`.
 
-## Budouci vrstva (Fáze 2+)
-Prihlaseni (JWT/argon2), kosik + objednávka přes API (transakce + `SELECT ... FOR UPDATE`),
-sprava katalogu pro admina, platebni brána, K8s manifests. Pozor na pravidlo:
-zmena DB schema = vzdy Alembic migrace, nikdy editace dumpu.
+## Zabezpečení (souhrn pravidel)
+
+- Hesla uživatelů: Argon2id (19 MiB, 2 průchody, 1 vlákno). JWT HS256 s klíčem
+  výhradně z prostředí (Secret v K8s); bez klíče si aplikace generuje
+  dočasný – tokeny po restartu záměrně propadnou.
+- JWT token žije v paměti + `sessionStorage` (přežije F5, zmizí po zavření
+  tabu); nikdy cookie/localStorage → žádný CSRF útok na token.
+- Role rozhoduje výhradně backend; frontend indikátor je ozdobný.
+- Vlastnictví zdrojů: zákazník čte jen svoje objednávky; admin má plný
+  přístup přes `/api/admin/*`.
+- Validace vstupu Pydanticem (e-mail, PSČ, telefon, objemy, koncentrace) →
+  422; neexistující zdroj → 404; DB down → 503.
+- `SELECT ... FOR UPDATE` chrání zásoby proti dvojprodeji (na MySQL;
+  SQLite testová náhrada simuluje logiku bez zámku).
+- CORS pouze povolené původy; v produkci je vše na jedné origem díky
+  nginx proxy.
+- Logy neobsahují PII ani hesla; DSN s heslem se nevypisuje.
+- K8s: neprivilegovaní uživatelé (backend uid 1000, nginx uid 101),
+  `readOnlyRootFilesystem` + prázdné `emptyDir`, `capabilities: drop ALL`,
+  `seccompProfile: RuntimeDefault`, NetworkPolicy default-deny + jen povolené
+  hrany, Secret vytvářen mimo Git.
