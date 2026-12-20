@@ -1,0 +1,10 @@
+# Puvodni hodnota eshop.example.com je placeholder – Skolni domena zjistena
+# z clusteru (wildcard *.kube.sspu-opava.cz). API je volano ze stejne origem
+# (nginx proxy frontendu), CORS je proto prakticky neuplatnitelny – i tak
+# nastaveno na realnou domenu.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  CORS_ORIGINS: "https://eshop.kube.sspu-opava.cz"

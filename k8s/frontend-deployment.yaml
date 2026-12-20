@@ -75,10 +75,18 @@ spec:
               mountPath: /tmp
             - name: nginx-cache
               mountPath: /var/cache/nginx
+            # entrypoint (`envsubst` šablony → default.conf) potřebuje zapisovat
+            # do /etc/nginx/conf.d; při `readOnlyRootFilesystem: true` bez
+            # mountu selžuje (`Failed to create ... default.conf.d/`), proto
+            # zápis míří do prázdného mountu. Šablona se renderuje vždy při startu.
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
       volumes:
         - name: tmp
           emptyDir: {}
         - name: nginx-cache
+          emptyDir: {}
+        - name: nginx-conf
           emptyDir: {}
       # Volitelné – pokud je balíček GHCR soukromý, vytvoř pull secret a odkomentuj:
       #   kubectl -n eshop create secret docker-registry ghcr-pull \

@@ -1,0 +1,16 @@
+# Pro ingress controller → frontend. Ponechano siroce z 0.0.0.0/0, protoze
+# ns ingress controlleru (kube-system) je pro muj ucet neviditelna.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: eshop-allow-ingress-to-frontend
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 8080
+          protocol: TCP

@@ -71,7 +71,10 @@ cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
 git tag -a v1.0.0 -m "Fáze 1+2 + produkční prepare"
 git push origin v1.0.0        # až po souhlasu – spustí release.yml → GHCR
 ```
-Pak v `k8s/kustomization.yaml` nastav `newTag: v1.0.0` (ne `latest`).
+Pak v `k8s/kustomization.yaml` nastav `newTag: "1.0.0"` (ne `latest`).
+Na GHCR tag vzniká BEZ prefixu `v` (`metadata-action` ho ořezává) – release
+`v1.0.0` tedy vytvoří image tagy `1.0.0`, `1.0`, `latest`, `main`, `sha-*`.
+(Provedeno 2026-12-20 – tag `v1.0.0` na `0e5d383`, oba image na GHCR ověřeny.)
 
 ## 7. Co MUSÍ zůstat mimo GitHub
 

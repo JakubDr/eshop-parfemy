@@ -1,0 +1,21 @@
+# Frontend Nginx (reverzni proxy /api) → backend:8000.
+# Ingress pres `/api` primo na backend jsem se zamerne rozhodl nepouzivat
+# (viz ingress-patch.yaml) – politika tedy potrebuje jen zdroj z frontendu.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: eshop-allow-ingress-to-backend
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: frontend
+      ports:
+        - port: 8000
+          protocol: TCP

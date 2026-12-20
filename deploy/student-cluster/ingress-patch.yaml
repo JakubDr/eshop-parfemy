@@ -1,0 +1,30 @@
+# Ingress nastaveny podle skutecneho clusteru (hodnoty zjisteny diagnostikou):
+# - class nginx (pouziva ho i skolni app xxx v teto ns)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eshop
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    kubernetes.io/tls-acme: "true"
+    acme.cert-manager.io/http01-edit-in-place: "true"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - eshop.kube.sspu-opava.cz
+      secretName: eshop.kube.sspu-opava.cz-tls
+  rules:
+    - host: eshop.kube.sspu-opava.cz
+      http:
+        paths:
+          # jedina cesta – vse jde pres frontend nginx, ktery ma vlastni
+          # reverzni proxy /api → backend (Neni treba druhy vstup pro ingress).
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

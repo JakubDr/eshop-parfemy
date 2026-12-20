@@ -45,18 +45,22 @@ resources:
 # (`ghcr.io/${{ github.repository }}-backend`). Při přejmenování nebo forknutí
 # repozitáře se mění POUZE tyto dva řádky.
 #
-# TAG: CI při pushu na větev pushuje tag `feature-phase-2-commerce` (a SHA).
-# `latest` se na GHCR tvoří POUZE při push na `main`, proto tu být nemůže –
-# `newTag: latest` by skončil jako ImagePullBackOff (takový tag nikdy nevznikl).
-# Po releasu nastav `newTag: v1.0.0` (tag z `release.yml`).
+# POZOR – GHCR vyžaduje v referenci MALÁ písmena. I když se repozitář jmenuje
+# `JakubDr/...`, `metadata-action` jméno pro image normalizuje na lowercase,
+# tedy `ghcr.io/jakubdr/...`. Velká písmena v manifestu by skončila jako
+# `InvalidImageName` (referenci image nesmí obsahovat velká písmena).
+#
+# TAG: `1.0.0` je release tag z `release.yml` (existence ověřena na GHCR).
+# Alternativně `latest` nebo `main` – oba tagy GHCR pro tento repozitář také
+# existují (CI je pushuje při push na `main`).
 # ---------------------------------------------------------------------------
 images:
   - name: eshop-backend
-    newName: ghcr.io/JakubDr/eshop-parfemy-backend
-    newTag: feature-phase-2-commerce
+    newName: ghcr.io/jakubdr/eshop-parfemy-backend
+    newTag: "1.0.0"
   - name: eshop-frontend
-    newName: ghcr.io/JakubDr/eshop-parfemy-frontend
-    newTag: feature-phase-2-commerce
+    newName: ghcr.io/jakubdr/eshop-parfemy-frontend
+    newTag: "1.0.0"
 
 # ---------------------------------------------------------------------------
 # SECRET – do Kustomize NENÍ součástí (aby se skutečné hodnoty nedostaly do

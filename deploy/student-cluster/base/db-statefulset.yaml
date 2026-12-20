@@ -1,0 +1,121 @@
+# =============================================================================
+# MySQL StatefulSet – trvalá databáze (PVC přežije restart i přesun podu).
+# Používá OFFICIÁLNÍ image mysql:8.4, jehož entrypoint při PRVNÍM startu na
+# prázdném svazku spustí skripty z /docker-entrypoint-initdb.d (nahrajeme jimi
+# školní dump – viz kustomization poznámka + docs/deployment.md).
+#
+# POZNÁMKA ke securityContext: oficiální MySQL image potřebuje při inicializaci
+# roota (chown datového svazku), proto zde NENÍ `runAsNonRoot`. `fsGroup: 999`
+# zajistí, že svazek je zapisovatelný uid 999 (uživatel `mysql`). Pokud školní
+# admission politika zakazuje root even u entrypointu, použij místo toho
+# spravovanou MySQL školy (viz k8s/external-db.example.yaml).
+# =============================================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/component: db
+spec:
+  serviceName: db          # musí odpovídat jménu headless Služby (db-service.yaml)
+  replicas: 1
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: db
+    spec:
+      terminationGracePeriodSeconds: 60
+      # DOČASNÝ WORKAROUND (20.12.2026): node plugin Ceph CSI na workernew2-stud
+      # má zaseknutou operaci MountDevice pro toto RBD volume (Aborted: already
+      # exists) i po smazání podu. Pinujeme DB na ostatní uzly; volume je RWO,
+      # takže attach na jiném uzlu je v pořádku. Po opravě pluginu školy lze
+      # anti-affinity odstranit.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - workernew2-stud
+      securityContext:
+        fsGroup: 999
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          args:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_0900_ai_ci
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: "eshop_parfemy"
+            - name: MYSQL_USER
+              value: "eshop_app"
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eshop-secrets
+                  key: DB_PASSWORD
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eshop-secrets
+                  key: MYSQL_ROOT_PASSWORD
+          readinessProbe:
+            exec:
+              # ping bez hesla – MySQL odpoví "mysqld is alive" i při auth chybě,
+              # takže pro zjištění "server žije" stačí.
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+            initialDelaySeconds: 45
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+      volumes:
+        - name: initdb
+          configMap:
+            name: db-initdb
+  volumeClaimTemplates:
+    - metadata:
+        name: mysql-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # storageClassName záměrně NEZADÁNO → použije se default StorageClass
+        # clusteru. Pokud škola vyžaduje konkrétní třídu, odkomentuj a dosaď:
+        # storageClassName: "<skolni-storageclass>"
+        resources:
+          requests:
+            storage: 5Gi
+# Pozn.: volume `initdb` výše odkazuje na ConfigMap `db-initdb` – vytvoř ho
+# před aplikací (viz kustomization.yaml):
+#   kubectl -n eshop create configmap db-initdb \
+#     --from-file=01-eshop_parfemy.sql=db/initdb/01-eshop_parfemy.sql

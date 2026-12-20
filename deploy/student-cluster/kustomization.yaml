@@ -1,0 +1,54 @@
+# =============================================================================
+# OVERLAY pro skolni k3s cluster (Rancher projekt p-6dsz7, ns hodiny).
+# Neni soucasti repozitare – neni commitnuty. Hodnoty ziskany diagnostikou:
+#   ingress class: nginx, wildcard DNS *.kube.sspu-opava.cz,
+#   cert-manager ClusterIssuer `letsencrypt-prod` (pouziva ho i skolni app `xxx`),
+#   default StorageClass csi-rbd-sc (Ceph RBD).
+# Pouziti:  kubectl -n hodiny ... +  kubectl apply -k deploy/student-cluster
+# =============================================================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: hodiny
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: eshop-app
+    includeSelectors: false
+
+resources:
+  # Snapshot manifest z k8s/ (kustomize nemuze odkazovat mimo adresar overlayu;
+  # po kazdem upraveni k8s/ sem snapshot znovu zkopirovat).
+  - base/configmap.yaml
+  - base/backend-deployment.yaml
+  - base/backend-service.yaml
+  - base/frontend-deployment.yaml
+  - base/frontend-service.yaml
+  - base/db-statefulset.yaml
+  - base/db-service.yaml
+  - base/migrate-job.yaml
+  - base/ingress.yaml
+  # NetworkPolicy jen ve skalovanych variantach (BEZ default-deny – v ns hodiny
+  # zije jina skolni aplikace `xxx`, kterou by globalni deny zabil).
+  - np-allow-frontend.yaml
+  - np-allow-backend.yaml
+  - np-allow-db.yaml
+
+images:
+  # GHCR vyzaduje MALA pismena v referenci (Velka `JakubDr` by byla InvalidImageName)
+  - name: eshop-backend
+    newName: ghcr.io/jakubdr/eshop-parfemy-backend
+    newTag: "1.0.0"
+  - name: eshop-frontend
+    newName: ghcr.io/jakubdr/eshop-parfemy-frontend
+    newTag: "1.0.0"
+
+patches:
+  - path: ingress-patch.yaml
+    target:
+      kind: Ingress
+      name: eshop
+  - path: configmap-cors-patch.yaml
+    target:
+      kind: ConfigMap
+      name: backend-config

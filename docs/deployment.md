@@ -65,14 +65,17 @@ Přehled klíčů:
 
 ## 3. Upravit manifesty (školská specifika)
 
-1. `k8s/kustomization.yaml` – `images:` už obsahují skutečný název
-   `ghcr.io/JakubDr/eshop-parfemy-{backend,frontend}` (shoda s `release.yml`).
-   Měň je jen při přejmenování nebo forknutí repozitáře. `newTag:` je
-   `feature-phase-2-commerce`, což je tag, který CI pushuje na větev; po
-   releasu dej `v1.0.0`. Tag `latest` pro tuto větev na GHCR nevzniká
-   (vytváří se jen při push na `main`), proto se nesmí v manifestech použít.
+1. `k8s/kustomization.yaml` – `images:` obsahují `ghcr.io/jakubdr/eshop-parfemy-{backend,frontend}`
+   – GHCR vyžaduje v referenci MALÁ písmena (repozář `JakubDr/...` se na GHCR
+   normalizuje na lowercase; velká písmena = `InvalidImageName`). `newTag:` je
+   `"1.0.0"` – release tag z `release.yml` (na GHCR bez prefixu `v`, metadata-action
+   ho ořezává). Tagy `1.0`, `latest`, `main`, `sha-<krátké SHA>` na GHCR také existují.
 2. `k8s/ingress.yaml` – `host: <school hostname>`, `ingressClassName:
    <school controller>`, blok `tls:` podle rozhodnutí školy.
+   Pozn.: pro školní k3s cluster je připraven hotový overlay
+   `deploy/student-cluster/` (namespace `hodiny`, nginx ingress,
+   `*.kube.sspu-opava.cz` DNS, cert-manager `letsencrypt-prod`,
+   `csi-rbd-sc`) – viz oddíl „Školský overlay“ níže.
 3. PVC (`db-statefulset.yaml`, `backups/backup-cronjob.yaml`) – nechat
    bez `storageClassName` (defaultní třída), nebo odkomentovat řádek
    s třídou školy.
@@ -108,7 +111,7 @@ skript v Jobu DB ověřuje za tebe.
 kubectl -n eshop get deploy,svc,pvc,job,cronjob,netpol
 kubectl -n eshop rollout status deployment/backend
 kubectl -n eshop rollout status deployment/frontend
-Invoke-RestMethod https://<school-host>/api/health    # {"status":"ok","database":true}
+Invoke-RestMethod https://<school-host>/api/health    # {"status":"ok","db":"ok","db_check_ms":<ms>}
 ```
 Prohlížeč: `https://<school-host>/` – katalog, detail, registrace,
 přihlášení, košík, checkout, historie objednávek. První admin:
@@ -116,6 +119,41 @@ přihlášení, košík, checkout, historie objednávek. První admin:
 kubectl -n eshop exec -it deployment/backend -- python -m app.cli_create_admin
 ```
 (CLI se ptá na jméno/heslo interaktivně – bez `-it` to neprojde.)
+
+### 5.1 Školský overlay – `deploy/student-cluster/` (k3s + Rancher, nasazeno 2026-12-20)
+
+Hotový overlay nasazuje aplikaci do namespace **`hodiny`** (Rancher projekt
+`p-6dsz7`, plná práva účtu studenta) vedle jiné aplikace školy. Vlastní
+namespace `eshop` se přes Rancher webhook nepodařilo vytvořit (orphan bez rolí).
+
+Co overlay řeší (proti upstream `k8s/`):
+- `namespace: hodiny`; images `ghcr.io/jakubdr/...:1.0.0` (lowercase – GHCR)
+- `base/` je snapshot manifestů – kustomize zakazuje `../` mimo overlay
+- ingress patch: `host: eshop.kube.sspu-opava.cz` (wildcard DNS → NAT na
+  `192.168.55.4`), `ingressClassName: nginx`, cert-manager anotace
+  (`letsencrypt-prod` ClusterIssuer + `http01-edit-in-place`), TLS secret
+  `eshop.kube.sspu-opava.cz-tls` – certifikát vydán a platí (VERIFIED)
+- NetworkPolicy pouze škálované (`np-allow-*`) BEZ default-deny – default-deny
+  by odřízl cizí aplikaci `xxx` ve sdílené namespace
+- `base/db-statefulset.yaml`: dočasná nodeAffinity `NotIn workernew2-stud`
+  (node plugin Ceph CSI na tomto uzlu má trvale zaseknutou `MountDevice` –
+  po opravě pluginu školy lze odstranit)
+- `base/frontend-deployment.yaml`: `nginx-conf` emptyDir na `/etc/nginx/conf.d`
+  (stejný fix je kini i upstream)
+
+Vytvořeno out-of-band (ne v overlayi, aby se hodnoty nedostaly do Gitu):
+`eshop-secrets` (DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET_KEY – generováno
+lokálně RNG), `db-initdb` ConfigMap ze školního dumpu, `backend-config` je součást overlaye.
+
+```powershell
+$env:KUBECONFIG = '<kubeconfig školy>'
+kustomize build deploy/student-cluster | kubectl apply -f -
+kubectl -n hodiny rollout status deployment/backend deployment/frontend
+```
+
+Ověřeno 2026-12-20 (VERIFIED): `https://eshop.kube.sspu-opava.cz/` – katalog
+20 produktů z DB, registrace/login/košík/checkout (dobírka)/idempotence/ledger
+15/15 PASS E2E, `/api/health` `db ok`, HTTP→HTTPS 301, TLS platí.
 
 ## 6. Aktualizace verze a rollback
 
