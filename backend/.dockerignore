@@ -1,0 +1,13 @@
+# Stavební kontext obrazu – nic z toho nesmí do produkčního image.
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+tests/
+smoke_*.py
+.env
+.env.*
+*.md
+Dockerfile*
+requirements-dev.txt

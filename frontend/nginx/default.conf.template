@@ -1,0 +1,49 @@
+# =============================================================================
+# Šablona Nginx pro produkční frontend. Oficiální image nginxinc/nginx-unprivileged
+# při startu spustí envsubst nad /etc/nginx/templates/*.template →
+# /etc/nginx/conf.d/default.conf. Hodnoty ${BACKEND_HOST} a ${BACKEND_PORT}
+# doplňuje Kubernetes (Deployment env / ConfigMap).
+# =============================================================================
+server {
+    listen 8080;
+    server_name _;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    # Komprese statických assetů (CSS/JS/SVG/JSON).
+    gzip on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Vite má v názvech assetů hash → lze cacheovat dlouhodobě.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # API – reverzní proxy na backend Service. Frontend volá `/api/...`
+    # a backend má routy montované pod `/api` – proto ponecháváme prefix
+    # (proxy_pass BEZ koncového lomítka).
+    location /api/ {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP           $remote_addr;
+        proxy_set_header X-Forwarded-For     $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto   $scheme;
+    }
+
+    # React Router (SPA) – neznámá cesta vrátí index.html, ten vyrenderuje route.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Zdravotní sonda – tichá, bez logu.
+    location = /healthz {
+        access_log off;
+        add_header Content-Type text/plain;
+        return 200 "ok\n";
+    }
+}

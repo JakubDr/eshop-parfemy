@@ -1,0 +1,9 @@
+# Stavební kontext obrazu – nic z toho nesmí do produkčního image.
+# `nginx/` záměrně NEVYLOUČENO – stage 2 z něj COPY šablonu.
+node_modules/
+dist/
+.git/
+.vscode/
+*.local
+.env
+.env.*
