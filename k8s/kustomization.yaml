@@ -11,6 +11,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # Jmenný prostor – uprav podle školního clusteru (nebo nech 'eshop').
+# POZOR: pokud jméno měníš, musíš přepsat i `metadata.name` v `namespace.yaml`.
+# Kustomize transformér nastavení jmenného prostoru aplicuje na zdrojové
+# objekty, ale jméno objektu Namespace samotného nepřejmenuje – jinak by
+# vznikl namespace `eshop` a práce by probíhala v jiném. Alternativou je
+# vyndat `namespace.yaml` ze seznamu `resources` a vytvořit namespace ručně.
 namespace: eshop
 
 # Společné labely na všechny objekty (identifikace projektu).
@@ -35,15 +40,23 @@ resources:
 
 # ---------------------------------------------------------------------------
 # NAHRAZENÍ OBRAZŮ – v manifestech jsou placeholder jména `eshop-backend` /
-# `eshop-frontend`; zde se mapují na skutečné GHCR image. Nahraď OWNER/REPO.
+# `eshop-frontend`; zde se mapují na skutečné GHCR image. Název odpovídá
+# reálnému repozitáři `JakubDr/eshop-parfemy` a shoduje se i s `release.yml`
+# (`ghcr.io/${{ github.repository }}-backend`). Při přejmenování nebo forknutí
+# repozitáře se mění POUZE tyto dva řádky.
+#
+# TAG: CI při pushu na větev pushuje tag `feature-phase-2-commerce` (a SHA).
+# `latest` se na GHCR tvoří POUZE při push na `main`, proto tu být nemůže –
+# `newTag: latest` by skončil jako ImagePullBackOff (takový tag nikdy nevznikl).
+# Po releasu nastav `newTag: v1.0.0` (tag z `release.yml`).
 # ---------------------------------------------------------------------------
 images:
   - name: eshop-backend
-    newName: ghcr.io/OWNER/REPO-backend
-    newTag: latest
+    newName: ghcr.io/JakubDr/eshop-parfemy-backend
+    newTag: feature-phase-2-commerce
   - name: eshop-frontend
-    newName: ghcr.io/OWNER/REPO-frontend
-    newTag: latest
+    newName: ghcr.io/JakubDr/eshop-parfemy-frontend
+    newTag: feature-phase-2-commerce
 
 # ---------------------------------------------------------------------------
 # SECRET – do Kustomize NENÍ součástí (aby se skutečné hodnoty nedostaly do

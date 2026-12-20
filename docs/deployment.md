@@ -65,8 +65,12 @@ Přehled klíčů:
 
 ## 3. Upravit manifesty (školská specifika)
 
-1. `k8s/kustomization.yaml` – u `images:` nahraď `OWNER/REPO` skutečným
-   názvem repozitáře; u `newTag:` dej konkrétní tag (ne `latest`).
+1. `k8s/kustomization.yaml` – `images:` už obsahují skutečný název
+   `ghcr.io/JakubDr/eshop-parfemy-{backend,frontend}` (shoda s `release.yml`).
+   Měň je jen při přejmenování nebo forknutí repozitáře. `newTag:` je
+   `feature-phase-2-commerce`, což je tag, který CI pushuje na větev; po
+   releasu dej `v1.0.0`. Tag `latest` pro tuto větev na GHCR nevzniká
+   (vytváří se jen při push na `main`), proto se nesmí v manifestech použít.
 2. `k8s/ingress.yaml` – `host: <school hostname>`, `ingressClassName:
    <school controller>`, blok `tls:` podle rozhodnutí školy.
 3. PVC (`db-statefulset.yaml`, `backups/backup-cronjob.yaml`) – nechat

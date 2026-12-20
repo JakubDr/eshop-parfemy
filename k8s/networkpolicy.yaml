@@ -44,9 +44,15 @@ spec:
         - port: 8080
           protocol: TCP
 ---
-# Frontend Nginx → backend (reverzní proxy `/api`). Pokud by ingress volal
-# backend přímo cestou `/api`, přidej druhé pravidlo s `namespaceSelector`
-# na ns ingress controlleru školy (jméno neznáme – proto jen komentář):
+# Frontend Nginx → backend (reverzní proxy `/api`).
+# POZOR – je tu jeden háček: `ingress.yaml` obsahuje i pravidlo
+# `/api` → backend:80, ale default-deny výše ho ODMÍTNE, protože ingress
+# controller nemá labelu `component: frontend`. Vyber jednu ze dvou cest:
+#   (a) spoléhat se na nginx proxy u frontendu a pravidlo `/api` z ingress.yaml
+#       odstranit – pak v této politice nic měnit nemusíš; nebo
+#   (b) odkomentovat níže uvedené `from` pravidlo a doplnit jméno namespace
+#       school ingress controlleru (zjistiš přes `kubectl get ns`, běžně
+#       `ingress-nginx`).
 #   - from:
 #       - namespaceSelector:
 #           matchLabels:
