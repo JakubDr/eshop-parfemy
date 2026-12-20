@@ -35,6 +35,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Syrový `detail` z backendu (např. pole u 422) – jen pro validaci, nikdy ne pro přímé zobrazení. */
+    public detail: unknown = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -53,16 +55,31 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** Navrací textové telo pri neok odpovedi nebo null pri neplatnem JSON. */
-async function readErrorDetail(response: Response): Promise<string> {
-  let detail = `Chyba API ${response.status}`;
+/**
+ * Text + syrový `detail` neúspěšné odpovědi. Uživatel vždy dostane česky
+ * srozumitelnou větu – angličtinu pydanticu ani internal errors nikdy
+ * neukazujeme; syrový detail si ponecháváme jen na mapování chyb po polích.
+ */
+async function nactiChybu(response: Response): Promise<{ text: string; detail: unknown }> {
+  let text = `Na serveru došlo k chybě (kód ${response.status}).`;
+  let detail: unknown = null;
   try {
     const body = (await response.json()) as { detail?: unknown };
-    if (typeof body.detail === "string") detail = body.detail;
-    else if (body.detail) detail = "Neplatny vstup – zkontroluj zadane hodnoty.";
+    detail = body.detail;
+    if (typeof body.detail === "string") text = prelozDetail(response.status, body.detail);
   } catch {
-    /* odpoved bez JSON tela – ponechame obecny text */
+    /* odpověď bez JSON těla – ponecháme obecný text */
   }
+  return { text, detail };
+}
+
+/**
+ * 422/5xx nikdy nevrátí syrový výstup backendu. 401/403/404/409 má backend
+ * vědomě české a bezpečné hlášky (bez prozrazení existence účtů).
+ */
+function prelozDetail(status: number, detail: string): string {
+  if (status >= 500) return "Na serveru došlo k neočekávané chybě. Zkuste to prosím později.";
+  if (status === 422) return "Zkontrolujte prosím zadaná data v formuláři.";
   return detail;
 }
 
@@ -108,7 +125,10 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
 
     if (response.status === 401 && auth && unauthorizedHandler) unauthorizedHandler();
 
-    if (!response.ok) throw new ApiError(response.status, await readErrorDetail(response));
+    if (!response.ok) {
+      const chyba = await nactiChybu(response);
+      throw new ApiError(response.status, chyba.text, chyba.detail);
+    }
 
     // 204 No Content – zadne telo, vracime null (volani to cekaji).
     if (response.status === 204) return undefined as T;
@@ -116,12 +136,10 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiError(
-        0,
-        signal?.aborted
-          ? "Požadavek byl zrušen novším hledáním."
-          : "API neodpovídá do 15 s – je spuštěné? Je databáze zdravá?",
-      );
+      // Zrušeno VOLATELEM (např. novější hledání nahradilo starší) – původní
+      // AbortError necháme projít, aby se nedal zaměnit s timeoutem.
+      if (signal?.aborted) throw error;
+      throw new ApiError(0, "API neodpovídá do 15 s – je spuštěné? Je databáze zdravá?");
     }
     throw new ApiError(0, "Nepodařilo se navázat spojení s API (je spuštěné?)");
   } finally {
@@ -221,12 +239,12 @@ export function createOrder(payload: CheckoutPayload): Promise<OrderDetail> {
   return requestJson<OrderDetail>("/api/orders", { method: "POST", body: payload, auth: true });
 }
 
-export function fetchMyOrders(): Promise<OrderBrief[]> {
-  return requestJson<OrderBrief[]>("/api/orders", { auth: true });
+export function fetchMyOrders(signal?: AbortSignal): Promise<OrderBrief[]> {
+  return requestJson<OrderBrief[]>("/api/orders", { auth: true, signal });
 }
 
-export function fetchMyOrder(objednavkaId: number): Promise<OrderDetail> {
-  return requestJson<OrderDetail>(`/api/orders/${objednavkaId}`, { auth: true });
+export function fetchMyOrder(objednavkaId: number, signal?: AbortSignal): Promise<OrderDetail> {
+  return requestJson<OrderDetail>(`/api/orders/${objednavkaId}`, { auth: true, signal });
 }
 
 /* === administrace (fáze 2) ============================================= */

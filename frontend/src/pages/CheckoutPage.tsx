@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { czk, createOrder, fetchShipping, novyIdempotencyKlic } from "../api";
+import { ApiError, czk, createOrder, fetchShipping, novyIdempotencyKlic } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
+import { odhadDodani } from "../cz";
 import { LoadingBox } from "../components/Status";
+import { chybyZAdresy, validujAdresu, type ChybyPoli } from "../validation";
 import { METODA_PLATBY_LABEL, type MetodaPlatby, type ShippingMethod } from "../types";
 
 const PLATBY = Object.keys(METODA_PLATBY_LABEL) as MetodaPlatby[];
+
+const ADRESA_PORADI = ["ulice", "mesto", "psc", "zeme"] as const;
+type AdresaPole = (typeof ADRESA_PORADI)[number];
 
 export default function CheckoutPage() {
   const { status } = useAuth();
@@ -19,14 +24,23 @@ export default function CheckoutPage() {
   const [platba, setPlatba] = useState<MetodaPlatby>("platebni_karta");
   const [adresa, setAdresa] = useState({ ulice: "", mesto: "", psc: "", zeme: "CZ" });
   const [poznamka, setPoznamka] = useState("");
+  const [chyby, setChyby] = useState<ChybyPoli>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const refs = useRef({
+    ulice: null as HTMLInputElement | null,
+    mesto: null as HTMLInputElement | null,
+    psc: null as HTMLInputElement | null,
+    zeme: null as HTMLInputElement | null,
+  });
+
   // idempotency klíč vygenerován JEDNOU na mount – opakované odeslání téhož
   // formuláře (po chybě či síti) backend vrátí tutéž objednávku, ne duplikát.
+  // Uživateli ho nikdy neukazujeme – je to interní ochrana, ne údaje k vyplnění.
   const klic = useMemo(() => novyIdempotencyKlic(), []);
 
-  const set = (key: keyof typeof adresa) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (key: AdresaPole) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setAdresa((a) => ({ ...a, [key]: e.target.value }));
 
   useEffect(() => {
@@ -41,7 +55,10 @@ export default function CheckoutPage() {
       setShipping(res);
       if (res.length > 0) setDopravaId((cur) => cur ?? res[0].doprava_id);
     } catch (e) {
-      setShippingError(e instanceof Error ? e.message : "Načtení dopravy se nepovedlo.");
+      if (signal.aborted) return; // odchozí stránka – nejde o chybu uživatele
+      setShippingError(
+        e instanceof Error ? e.message : "Způsoby dopravy se nepodařilo načíst.",
+      );
     }
   }
 
@@ -49,7 +66,7 @@ export default function CheckoutPage() {
     return (
       <div className="gate">
         <h1>Checkout</h1>
-        <p>Než dokončíš nákup, musíš být přihlášený.</p>
+        <p>Než dokončíte nákup, musíte se přihlásit.</p>
         <Link to="/prihlaseni" state={{ z: "/checkout" }} className="btn btn--gold">
           Přihlásit se
         </Link>
@@ -63,7 +80,7 @@ export default function CheckoutPage() {
     return (
       <div className="gate">
         <h1>Košík je prázdný</h1>
-        <p>Není co kupovat – vrať se do katalogu.</p>
+        <p>Není co kupovat – vraťte se do katalogu a něco si vyberte.</p>
         <Link to="/" className="btn btn--gold">
           Do katalogu
         </Link>
@@ -76,7 +93,19 @@ export default function CheckoutPage() {
 
   const odeslat = async (e: FormEvent) => {
     e.preventDefault();
-    if (dopravaId === null) return;
+    if (submitting) return; // zamezit dvojím odeslání
+    const vysledek = validujAdresu(adresa);
+    setChyby(vysledek);
+    if (Object.keys(vysledek).length > 0) {
+      setSubmitError(null);
+      const prvni = ADRESA_PORADI.find((pole) => vysledek[pole]);
+      if (prvni) refs.current[prvni]?.focus();
+      return;
+    }
+    if (dopravaId === null) {
+      setSubmitError("Vyberte prosím způsob dopravy.");
+      return;
+    }
     setSubmitError(null);
     setSubmitting(true);
     try {
@@ -93,7 +122,21 @@ export default function CheckoutPage() {
       clear();
       navigate(`/objednavka/${detail.objednavka_id}`, { state: { cerstve: true } });
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Objednávku se nepodařilo vytvořit.");
+      // Hodnoty zůstávají v formuláři – uživatel opraví jen chybné pole.
+      if (err instanceof ApiError && err.status === 422) {
+        const mapovane = chybyZAdresy(err);
+        if (mapovane) {
+          const { [""]: obecna, ...pole } = mapovane;
+          setChyby(pole);
+          setSubmitError(obecna ?? null);
+          const prvni = ADRESA_PORADI.find((pole2) => pole[pole2]);
+          if (prvni) refs.current[prvni]?.focus();
+        } else {
+          setSubmitError("Zkontrolujte prosím zadaná data v formuláři.");
+        }
+      } else {
+        setSubmitError(err instanceof Error ? err.message : "Objednávku se nepodařilo vytvořit.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -104,46 +147,118 @@ export default function CheckoutPage() {
       <div className="page-head">
         <div>
           <h1>Checkout</h1>
-          <p>
-            Ceny produktů i dopravy drží backend. Klíč objednávky: <code>{klic.slice(0, 8)}…</code>
-          </p>
+          <p>Ceny produktů i dopravy počítá backend – zde je jen kontrola Vašeho výběru.</p>
         </div>
       </div>
 
-      {submitError ? <p className="auth__error">{submitError}</p> : null}
+      {submitError ? (
+        <p className="auth__error" role="alert">
+          {submitError}
+        </p>
+      ) : null}
 
-      <form className="checkout__grid" onSubmit={odeslat}>
+      <form className="checkout__grid" onSubmit={odeslat} noValidate>
         <div className="checkout__form">
           <fieldset className="fs">
             <legend className="fs__legend">1 · Dodací adresa</legend>
-            <label className="field">
-              <span>Ulice a č.p.</span>
-              <input value={adresa.ulice} onChange={set("ulice")} required minLength={2} maxLength={120} autoComplete="street-address" />
+            <label className={`field ${chyby.ulice ? "field--invalid" : ""}`} htmlFor="co-ulice">
+              <span>Ulice a číslo popisné</span>
+              <input
+                id="co-ulice"
+                ref={(el) => {
+                  refs.current.ulice = el;
+                }}
+                value={adresa.ulice}
+                onChange={set("ulice")}
+                maxLength={120}
+                autoComplete="street-address"
+                aria-invalid={chyby.ulice ? true : undefined}
+                aria-describedby={chyby.ulice ? "co-ulice-popis" : undefined}
+              />
+              {chyby.ulice ? (
+                <small className="field__error" id="co-ulice-popis">
+                  {chyby.ulice}
+                </small>
+              ) : null}
             </label>
             <div className="form__row">
-              <label className="field">
+              <label className={`field ${chyby.mesto ? "field--invalid" : ""}`} htmlFor="co-mesto">
                 <span>Město</span>
-                <input value={adresa.mesto} onChange={set("mesto")} required minLength={2} maxLength={80} autoComplete="address-level2" />
+                <input
+                  id="co-mesto"
+                  ref={(el) => {
+                    refs.current.mesto = el;
+                  }}
+                  value={adresa.mesto}
+                  onChange={set("mesto")}
+                  maxLength={80}
+                  autoComplete="address-level2"
+                  aria-invalid={chyby.mesto ? true : undefined}
+                  aria-describedby={chyby.mesto ? "co-mesto-popis" : undefined}
+                />
+                {chyby.mesto ? (
+                  <small className="field__error" id="co-mesto-popis">
+                    {chyby.mesto}
+                  </small>
+                ) : null}
               </label>
-              <label className="field">
+              <label className={`field ${chyby.psc ? "field--invalid" : ""}`} htmlFor="co-psc">
                 <span>PSČ</span>
-                <input value={adresa.psc} onChange={set("psc")} required minLength={2} maxLength={10} autoComplete="postal-code" />
+                <input
+                  id="co-psc"
+                  ref={(el) => {
+                    refs.current.psc = el;
+                  }}
+                  value={adresa.psc}
+                  onChange={set("psc")}
+                  maxLength={10}
+                  autoComplete="postal-code"
+                  aria-invalid={chyby.psc ? true : undefined}
+                  aria-describedby={chyby.psc ? "co-psc-popis" : undefined}
+                />
+                {chyby.psc ? (
+                  <small className="field__error" id="co-psc-popis">
+                    {chyby.psc}
+                  </small>
+                ) : null}
               </label>
             </div>
-            <label className="field">
+            <label className={`field ${chyby.zeme ? "field--invalid" : ""}`} htmlFor="co-zeme">
               <span>Země (kód)</span>
-              <input value={adresa.zeme} onChange={set("zeme")} required maxLength={2} pattern="[A-Za-z]{2}" />
+              <input
+                id="co-zeme"
+                ref={(el) => {
+                  refs.current.zeme = el;
+                }}
+                value={adresa.zeme}
+                onChange={set("zeme")}
+                maxLength={2}
+                aria-invalid={chyby.zeme ? true : undefined}
+                aria-describedby={chyby.zeme ? "co-zeme-popis" : undefined}
+              />
+              {chyby.zeme ? (
+                <small className="field__error" id="co-zeme-popis">
+                  {chyby.zeme}
+                </small>
+              ) : null}
             </label>
           </fieldset>
 
           <fieldset className="fs">
             <legend className="fs__legend">2 · Doprava</legend>
-            {shippingError ? <p className="auth__error">{shippingError}</p> : null}
+            {shippingError ? (
+              <p className="auth__error" role="alert">
+                {shippingError}
+              </p>
+            ) : null}
             {!shipping && !shippingError ? <LoadingBox text="Načítám způsoby dopravy…" /> : null}
             {shipping ? (
               <div className="ship">
                 {shipping.map((s) => (
-                  <label className={`ship__opt ${dopravaId === s.doprava_id ? "is-active" : ""}`} key={s.doprava_id}>
+                  <label
+                    className={`ship__opt ${dopravaId === s.doprava_id ? "is-active" : ""}`}
+                    key={s.doprava_id}
+                  >
                     <input
                       type="radio"
                       name="doprava"
@@ -154,9 +269,9 @@ export default function CheckoutPage() {
                     <span className="ship__body">
                       <span className="ship__name">{s.nazev}</span>
                       <span className="ship__meta">
-                        {s.dopravce_nazev} · ~{s.odhad_dni} d{
-                          s.sledovani ? " · sledovatelné" : ""
-                        }{s.dobirka ? " · dobírka" : ""}
+                        {s.dopravce_nazev} · {odhadDodani(s.odhad_dni)}
+                        {s.sledovani ? " · sledovatelné" : ""}
+                        {s.dobirka ? " · dobírku lze" : ""}
                       </span>
                     </span>
                     <span className="ship__price">{czk.format(s.cena)}</span>
@@ -168,9 +283,13 @@ export default function CheckoutPage() {
 
           <fieldset className="fs">
             <legend className="fs__legend">3 · Platba</legend>
-            <label className="field">
+            <label className="field" htmlFor="co-platba">
               <span>Způsob platby</span>
-              <select value={platba} onChange={(e) => setPlatba(e.target.value as MetodaPlatby)}>
+              <select
+                id="co-platba"
+                value={platba}
+                onChange={(e) => setPlatba(e.target.value as MetodaPlatby)}
+              >
                 {PLATBY.map((m) => (
                   <option key={m} value={m}>
                     {METODA_PLATBY_LABEL[m]}
@@ -180,18 +299,30 @@ export default function CheckoutPage() {
             </label>
             <p className="fs__note">
               Peníze reálně nestrháváme – objednávka vznikne se stavem „čeká na
-              zaplacení“ a ADMIN ji až po obdržení platby označí za zaplacenou.
+              zaplacení“ a administrátor ji až po obdržení platby označí za
+              zaplacenou. Toto je školní demo bez platební brány.
             </p>
           </fieldset>
 
           <fieldset className="fs">
             <legend className="fs__legend">4 · Komentář (volitelné)</legend>
-            <textarea className="field__area" value={poznamka} onChange={(e) => setPoznamka(e.target.value)} maxLength={500} rows={3} placeholder="např. preferovaný čas doručení" />
+            <label className="field" htmlFor="co-poznamka">
+              <span>Poznámka k objednávce</span>
+              <textarea
+                id="co-poznamka"
+                className="field__area"
+                value={poznamka}
+                onChange={(e) => setPoznamka(e.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="např. preferovaný čas doručení"
+              />
+            </label>
           </fieldset>
         </div>
 
         <aside className="checkout__summary">
-          <h3>Objednávka</h3>
+          <h3>Vaše objednávka</h3>
           <ul className="mini">
             {cart.polozky.map((item) => (
               <li key={item.polozka_id}>
@@ -216,12 +347,17 @@ export default function CheckoutPage() {
             <span>Celkem k úhradě</span>
             <strong>{czk.format(celkem)}</strong>
           </p>
-          <button type="submit" className="btn btn--gold btn--block" disabled={submitting || busy || dopravaId === null}>
-            {submitting ? "Odesílám…" : "Vytvořit objednávku"}
+          <button
+            type="submit"
+            className="btn btn--gold btn--block"
+            disabled={submitting || busy || dopravaId === null}
+          >
+            {submitting ? "Odesílám objednávku…" : "Vytvořit objednávku"}
           </button>
           <p className="checkout__fine">
-            Odesláním souhlasíš s vytvořením objednávky. Opětovné kliknutí
-            nevytvoří duplikát (stejný idempotency klíč).
+            Odesláním vznikne objednávka. Pokud kliknutí zopakujete (např. po
+            výpadku sítě), nedojde ke dvojímu vytvoření – backend si odeslání
+            pamatuje podle interního klíče, který vám v rozhraní neukazujeme.
           </p>
           <Link to="/kosik" className="btn btn--ghost btn--block">
             ← Zpět na košík
