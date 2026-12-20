@@ -66,13 +66,15 @@ jobs:
           MYSQL_DATABASE: eshop_parfemy
         ports:
           - 3306:3306
+        # Serverní flagy patří do `command`, ktery prepisuje CMD obrazu a
+        # dorazi je na mysqld. Kdyby byly v `options`, vyhodil by je jiz
+        # `docker create` jako neznamy flag (prave to zpusobilo chybu CI).
+        command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 30
-          --character-set-server=utf8mb4
-          --collation-server=utf8mb4_0900_ai_ci
     defaults:
       run:
         working-directory: backend
