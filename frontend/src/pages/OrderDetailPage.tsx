@@ -29,7 +29,7 @@ export default function OrderDetailPage() {
     }
     const controller = new AbortController();
     setError(null);
-    fetchMyOrder(numericId)
+    fetchMyOrder(numericId, controller.signal)
       .then(setOrder)
       .catch((e: Error) => {
         if (!controller.signal.aborted) setError(e.message);
@@ -41,7 +41,7 @@ export default function OrderDetailPage() {
     return (
       <div className="gate">
         <h1>Detail objednávky</h1>
-        <p>Pro zobrazení objednávky se prosím přihlas.</p>
+        <p>Pro zobrazení objednávky se prosím přihlaste.</p>
         <Link to="/prihlaseni" state={{ z: `/objednavka/${id}` }} className="btn btn--gold">
           Přihlásit se
         </Link>
@@ -56,7 +56,7 @@ export default function OrderDetailPage() {
     <>
       {cerstve ? (
         <div className="banner banner--ok" role="status">
-          Děkujeme! Tvoje objednávka <strong>#{order.objednavka_id}</strong> byla úspěšně vytvořena.
+          Děkujeme! Vaše objednávka <strong>#{order.objednavka_id}</strong> byla úspěšně vytvořena.
         </div>
       ) : null}
 
@@ -64,7 +64,7 @@ export default function OrderDetailPage() {
         <div className="order__head">
           <div>
             <Link to="/objednavky" className="detail__back">
-              ← zpět na historii
+              ← Zpět na historii
             </Link>
             <h1 className="order__title">Objednávka #{order.objednavka_id}</h1>
             <p className="order__date">Vytvořeno {formatUtcNaive(order.vytvoreno)}</p>
@@ -79,8 +79,8 @@ export default function OrderDetailPage() {
               <thead>
                 <tr>
                   <th>Produkt</th>
-                  <th className="num">KS</th>
-                  <th className="num">Jedn. cena</th>
+                  <th className="num">Kusů</th>
+                  <th className="num">Jednotková cena</th>
                   <th className="num">Součet</th>
                 </tr>
               </thead>
@@ -134,7 +134,7 @@ export default function OrderDetailPage() {
               </p>
               <p className="order__muted">
                 Dopravce: {order.dopravce_nazev}
-                {order.tracking_kod ? ` · tracking: ${order.tracking_kod}` : " · kód zatím nebyl zadán"}
+                {order.tracking_kod ? ` · sledovací kód: ${order.tracking_kod}` : " · sledovací kód zatím nebyl zadán"}
               </p>
             </section>
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { czk, fetchAdminOrders, formatUtcNaive } from "../api";
 import { useAuth } from "../auth";
+import { cetnost } from "../cz";
 import { ErrorBox, LoadingBox } from "../components/Status";
 import { STAV_OBJEDNAVKY_LABEL, type AdminOrder, type StavObjednavky } from "../types";
 
@@ -39,7 +40,7 @@ export default function AdminOrdersPage() {
     return (
       <div className="gate">
         <h1>Administrace</h1>
-        <p>Tato stránka je vyhrazená administrátorům. Přihlas se účtem s rolí admin.</p>
+        <p>Tato stránka je vyhrazená administrátorům. Přihlaste se účtem s rolí administrátor.</p>
         <Link to="/prihlaseni" className="btn btn--gold">
           Přihlásit se
         </Link>
@@ -58,7 +59,7 @@ export default function AdminOrdersPage() {
         <div>
           <h1>Administrace objednávek</h1>
           <p>
-            {data ? `${data.total} objednávek celkem` : "…"} · strana {page} / {data?.pages ?? 1}
+            {data ? `${cetnost(data.total, "objednávka", "objednávky", "objednávek")} celkem` : "…"} · strana {page} / {data?.pages ?? 1}
           </p>
         </div>
       </div>
@@ -94,7 +95,8 @@ export default function AdminOrdersPage() {
       {data ? (
         data.items.length === 0 ? (
           <div className="gate">
-            <p>Žádné objednávky neodpovídají filtru.</p>
+            <h2>Žádné objednávky neodpovídají filtru</h2>
+            <p>Zvolte jiný stav nebo zrušte filtr tlačítkem „vše“.</p>
           </div>
         ) : (
           <table className="admin-table">
@@ -104,7 +106,7 @@ export default function AdminOrdersPage() {
                 <th>Vytvořeno</th>
                 <th>Zákazník</th>
                 <th>Doprava</th>
-                <th className="num">KS</th>
+                <th className="num">Kusů</th>
                 <th className="num">Celkem</th>
                 <th>Stav</th>
                 <th />

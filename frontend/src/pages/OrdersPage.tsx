@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { czk, fetchMyOrders, formatUtcNaive } from "../api";
 import { useAuth } from "../auth";
+import { cetnost } from "../cz";
 import { EmptyBox, ErrorBox, LoadingBox } from "../components/Status";
 import { STAV_OBJEDNAVKY_LABEL, type OrderBrief } from "../types";
 
@@ -15,7 +16,9 @@ export default function OrdersPage() {
     if (status !== "authed") return;
     const controller = new AbortController();
     setError(null);
-    fetchMyOrders()
+    // signal MUSÍ být předán volání – jinak abort po odchozí stránce
+    // nevypně probíhající request a později přepsane stav.
+    fetchMyOrders(controller.signal)
       .then(setOrders)
       .catch((e: Error) => {
         if (!controller.signal.aborted) setError(e.message);
@@ -27,7 +30,7 @@ export default function OrdersPage() {
     return (
       <div className="gate">
         <h1>Moje objednávky</h1>
-        <p>Pro zobrazení historie se prosím přihlas.</p>
+        <p>Pro zobrazení historie se prosím přihlaste.</p>
         <Link to="/prihlaseni" state={{ z: "/objednavky" }} className="btn btn--gold">
           Přihlásit se
         </Link>
@@ -43,12 +46,12 @@ export default function OrdersPage() {
       <div className="page-head">
         <div>
           <h1>Moje objednávky</h1>
-          <p>Historie tvého nákupu. Detail každé objednávky otevřeš kliknutím.</p>
+          <p>Historie Vašich nákupů. Detail každé objednávky otevřete kliknutím.</p>
         </div>
       </div>
 
       {orders.length === 0 ? (
-        <EmptyBox title="Zatím jsi nic nekoupil" hint="Až dokončíš první nákup, objeví se tady." />
+        <EmptyBox title="Zatím jste nic nekoupili" hint="Až dokončíte první nákup, objeví se tady." />
       ) : (
         <div className="orders">
           {orders.map((o) => (
@@ -56,7 +59,7 @@ export default function OrdersPage() {
               <div className="order-row__main">
                 <span className="order-row__id">Objednávka #{o.objednavka_id}</span>
                 <span className="order-row__date">{formatUtcNaive(o.vytvoreno)}</span>
-                <span className="order-row__count">{o.pocet_polozek} ks</span>
+                <span className="order-row__count">{cetnost(o.pocet_polozek, "kus", "kusy", "kusů")}</span>
               </div>
               <div className="order-row__end">
                 <span className={`pill pill--${o.stav}`}>{STAV_OBJEDNAVKY_LABEL[o.stav]}</span>

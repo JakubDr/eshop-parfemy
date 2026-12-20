@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { czk } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
+import { cetnost } from "../cz";
 import { LoadingBox } from "../components/Status";
 
 export default function CartPage() {
@@ -13,7 +14,7 @@ export default function CartPage() {
     return (
       <div className="gate">
         <h1>Košík</h1>
-        <p>Pro uložení zboží do košíku se prosím přihlas nebo zaregistruj.</p>
+        <p>Pro uložení zboží do košíku se prosím přihlaste nebo zaregistrujte.</p>
         <div className="gate__actions">
           <Link to="/prihlaseni" state={{ z: "/kosik" }} className="btn btn--gold">
             Přihlásit se
@@ -33,16 +34,20 @@ export default function CartPage() {
       <div className="page-head">
         <div>
           <h1>Košík</h1>
-          <p>Ceny i součty spočítal backend přímo z databáze – nic z tvého prohlížeče.</p>
+          <p>Ceny i součty počítá backend – Váš košík je uložený na serveru, ne jen v prohlížeči.</p>
         </div>
       </div>
 
-      {error ? <p className="auth__error">{error}</p> : null}
+      {error ? (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {cart.polozky.length === 0 ? (
         <div className="gate">
           <h2>Košík je prázdný</h2>
-          <p>Přidej vůni z katalogu a objeví se tady.</p>
+          <p>Přidejte vůni z katalogu a objeví se tady.</p>
           <Link to="/" className="btn btn--gold">
             Zpět do katalogu
           </Link>
@@ -60,7 +65,8 @@ export default function CartPage() {
                     {item.znacka_nazev} · {item.koncentrace} · {item.objem_ml} ml
                   </span>
                   <span className="cart__unit">
-                    jedn. cena {czk.format(item.cena)} · skladem {item.skladem} ks
+                    jednotková cena {czk.format(item.cena)} · skladem{" "}
+                    {cetnost(item.skladem, "kus", "kusy", "kusů")}
                   </span>
                 </div>
                 <div className="cart__controls">
@@ -114,12 +120,12 @@ export default function CartPage() {
             <h3>Rekapitulace</h3>
             <dl className="totals">
               <div>
-                <dt>Zboží ({cart.pocet_polozek} ks)</dt>
+                <dt>Zboží ({cetnost(cart.pocet_polozek, "kus", "kusy", "kusů")})</dt>
                 <dd>{czk.format(cart.celkem_cena)}</dd>
               </div>
               <div>
                 <dt>Doprava</dt>
-                <dd className="muted">zvolíš v checkoutu</dd>
+                <dd className="muted">zvolíte v checkoutu</dd>
               </div>
             </dl>
             <p className="cart__grand">
