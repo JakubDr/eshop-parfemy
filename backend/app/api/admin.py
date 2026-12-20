@@ -141,7 +141,15 @@ def update_status(
     Transakčně: stav + historie + (návrat zásob + úprava platby) najedno,
     při chybě rollback celé změny.
     """
-    objednavka = db.get(Objednavka, objednavka_id)
+    # Zámek řádku (SELECT … FOR UPDATE): dva současné PATCH na tutéž objednávku
+    # se musejí seřadit. Bez zámku by oba přečetli např. stav „nova“, oba
+    # prošli kontrolou přechodu a storno by DVAKRÁT vrátilo zboží na sklad.
+    # SQLite zámek ignoruje – proto je race krytý až MySQL integračním testem.
+    objednavka = db.execute(
+        select(Objednavka)
+        .where(Objednavka.objednavka_id == objednavka_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if objednavka is None:
         raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
 
