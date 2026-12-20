@@ -1,0 +1,25 @@
+# Normalizace koncovek radku – at Linux skripty (shebang) funguji i po
+# checkoutu na Windows a naopak. Pravidla jsou specificka (posledni shodne
+# pravidlo vyhrava).
+* text=auto eol=lf
+*.sh text eol=lf
+Dockerfile* text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sql text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Archiv skolnich podkladu – NESAHAT na format (SHA-256 overeno):
+docs/original/** -text -diff
+# Binarni prilohy
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mwb binary
+*.dia binary
+*.docx binary
+*.pdf binary
+*.gz binary

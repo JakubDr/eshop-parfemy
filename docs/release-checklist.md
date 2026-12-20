@@ -1,0 +1,84 @@
+# Release checklist – před každým nasazením (školský Kubernetes)
+
+Projdi všech 10 bloků. Bod, který na tomto stroji ověřit nelze (Docker,
+cluster), převezmi od toho, kdo přístup má (CI / správce školy) – nic
+nevynechávat.
+
+## 1. Kód a testy (lokálně)
+- [ ] `git status` – čistý pracovní strom
+- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → **108 passed, 12 skipped**
+- [ ] `cd frontend; cmd /c npm run typecheck` → bez chyby
+- [ ] `cmd /c npm run build` → produkční build bez chyby
+- [ ] `git diff --check` → prázdný (žádné whitespace chyby)
+
+## 2. Bezpečnost
+- [ ] sken tajemství (viz `docs/github.md` §7) → prázdný výsledek
+- [ ] `git ls-files .env` → prázdný (`.env` nesmí být sledovaný)
+- [ ] `k8s/secret.example.yaml` obsahuje jen placeholdery `<...>`
+- [ ] `JWT_SECRET_KEY` je jen v Secretu (nikoli v ConfigMapu/manifestu)
+- [ ] `docs/original/` nebylo nijak změněno (archiv školy – read-only)
+
+## 3. Migrace
+- [ ] `cd backend; .\.venv\Scripts\python.exe -m alembic history` →
+      `0001 → 0002 → 0003 (head)`, lineární řetězec
+- [ ] `.\.venv\Scripts\python.exe -m alembic upgrade head --sql` →
+      DDL se vyrenderuje bez chyby
+- [ ] pokud se měnily modely, ORM ↔ migrace sedí (typy sloupců)
+- [ ] nová revize je **dopředně kompatibilní** (jen přidává, nic nemaže)
+- [ ] aplikace probíhá skriptem `k8s_migrate.sh` (idempotentní) – ne ruční stamp
+
+## 4. Obrazy (GHCR)
+- [ ] oba `Dockerfile.prod` se sestaví (CI nebo lokálně `docker build`)
+- [ ] obrazy pushnuty (CI při push / `release.yml` při tagu `v*`)
+- [ ] balíček GHCR **Public** (nebo cluster má `ghcr-pull` pull secret)
+- [ ] `k8s/kustomization.yaml` odkazuje na konkrétní tag (ne `latest`)
+
+## 5. Školní prostředí (musí být známo PŘED aplikací)
+- [ ] cílový namespace + přístupová pravidla
+      (`kubectl auth can-i create deployments -n <ns>`)
+- [ ] ingress hostname + ingressClassName + TLS (cert-manager nebo ruční certifikát)
+- [ ] StorageClass (nebo ponechat defaultní) + velikost PVC (5 Gi DB + 2 Gi záloh)
+- [ ] MySQL: uvnitř clusteru (initdb z dumpu) NEBO spravovaná DB školy
+      (pak `k8s/external-db.example.yaml`)
+- [ ] `eshop-secrets` + `db-initdb` + `backend-config` skutečně vytvořeny
+      (`kubectl -n <ns> get secret,configmap`)
+- [ ] `JWT_SECRET_KEY` v Secretu nastaven (bez něj se tokeny po restartu resetují)
+
+## 6. Aplikace (jen s přístupem + souhlasem!)
+- [ ] `kubectl diff -k k8s` – zkontrolovaný
+- [ ] `kubectl apply -k k8s`
+- [ ] `kubectl -n <ns> wait pod/db-0 --for=condition=ready --timeout=10m`
+- [ ] `kubectl -n <ns> wait job/migrate --for=condition=complete --timeout=10m`
+- [ ] `kubectl -n <ns> logs job/migrate` → "Migrace dokončeny. Aktuální revize: 0003_stock_history (head)"
+- [ ] `kubectl -n <ns> rollout status deployment/backend` + `frontend`
+- [ ] `kubectl -n <ns> get pods` – všechny Running/Completed
+
+## 7. Funkční ověření po nasazení
+- [ ] `https://<school-host>/api/health` → `{"status":"ok","database":true}`
+- [ ] katalog načítá produkty z DB (ne prázdný seznam)
+- [ ] registrace + přihlášení fungují; token je v sessionStorage (ne cookie)
+- [ ] košík: přidání položky přežije F5 (sessionStorage)
+- [ ] checkout: objednávka + sklad se snížil + zapsán pohyb + historie
+- [ ] duplikát checkoutu se stejným klíčem → 409 (ne druhá objednávka)
+- [ ] cizí uživatel se stejným idempotency klíčem → 409 (ne cizí data)
+- [ ] admin účet (CLI) + přístup jen přes `/api/admin/*` (zákazník → 403)
+- [ ] logy backendu neobsahují hesla/PII (`kubectl -n <ns> logs deployment/backend`)
+
+## 8. Zakázané činy (nikdy)
+- [ ] před obnovou ze zálohy byl pořízen záloha aktuálního stavu
+- [ ] nikdo nemá v ruce `kubectl delete pvc` na `mysql-data`
+- [ ] nikdo nespouští ruční `alembic stamp` proti neověřené DB
+- [ ] nikdo nepoužil `docker compose down -v` (vývojový stack)
+- [ ] nikdo nepushl bez souhlasu
+
+## 9. Rollback připraven
+- [ ] znám `kubectl -n <ns> rollout undo deployment/backend`
+- [ ] znám předchozí tag obrazu (pro `rollout undo` nebo `set image`)
+- [ ] postup obnovy zálohy vyzkoušen na dočasné DB (nikoliv přímo na škole)
+- [ ] kontaktní osoba školy pro nouzové stavy (správce clusteru)
+
+## 10. Po skončení (předání stavu)
+- [ ] tag `v*` + poznámka k releasu (co se změnilo, odkaz na CI běh)
+- [ ] zápis do `docs/`, pokud bylo něco zjištěno (např. školní specifika)
+- [ ] stav v protokolu školy: "NASAZENO" teprve po ověření §7
+      (do té doby jen "READY FOR DEPLOYMENT")

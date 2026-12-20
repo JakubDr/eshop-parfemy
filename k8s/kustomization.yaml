@@ -1,0 +1,82 @@
+# =============================================================================
+# Kustomize – jedinny bod pro nastavení jména jmenného prostoru, image
+# a tagů. Skolní hodnoty (namespace, storageClass, ingress host, obraz) se
+# mění POUZE zde nebo přes `kustomize edit` – jednotlive manifesty jsou generic.
+#
+# Použití (po úpravě obrazů/hosta):
+#   kubectl apply -k k8s
+#   kubectl -n eshop wait --for=condition=complete job/migrate  (počkej na migrace)
+# =============================================================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Jmenný prostor – uprav podle školního clusteru (nebo nech 'eshop').
+# POZOR: pokud jméno měníš, musíš přepsat i `metadata.name` v `namespace.yaml`.
+# Kustomize transformér nastavení jmenného prostoru aplicuje na zdrojové
+# objekty, ale jméno objektu Namespace samotného nepřejmenuje – jinak by
+# vznikl namespace `eshop` a práce by probíhala v jiném. Alternativou je
+# vyndat `namespace.yaml` ze seznamu `resources` a vytvořit namespace ručně.
+namespace: eshop
+
+# Společné labely na všechny objekty (identifikace projektu).
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: eshop-app
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - backend-deployment.yaml
+  - backend-service.yaml
+  - frontend-deployment.yaml
+  - frontend-service.yaml
+  - db-statefulset.yaml
+  - db-service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - jobs/migrate-job.yaml
+  - backups/backup-cronjob.yaml
+
+# ---------------------------------------------------------------------------
+# NAHRAZENÍ OBRAZŮ – v manifestech jsou placeholder jména `eshop-backend` /
+# `eshop-frontend`; zde se mapují na skutečné GHCR image. Název odpovídá
+# reálnému repozitáři `JakubDr/eshop-parfemy` a shoduje se i s `release.yml`
+# (`ghcr.io/${{ github.repository }}-backend`). Při přejmenování nebo forknutí
+# repozitáře se mění POUZE tyto dva řádky.
+#
+# TAG: CI při pushu na větev pushuje tag `feature-phase-2-commerce` (a SHA).
+# `latest` se na GHCR tvoří POUZE při push na `main`, proto tu být nemůže –
+# `newTag: latest` by skončil jako ImagePullBackOff (takový tag nikdy nevznikl).
+# Po releasu nastav `newTag: v1.0.0` (tag z `release.yml`).
+# ---------------------------------------------------------------------------
+images:
+  - name: eshop-backend
+    newName: ghcr.io/JakubDr/eshop-parfemy-backend
+    newTag: feature-phase-2-commerce
+  - name: eshop-frontend
+    newName: ghcr.io/JakubDr/eshop-parfemy-frontend
+    newTag: feature-phase-2-commerce
+
+# ---------------------------------------------------------------------------
+# SECRET – do Kustomize NENÍ součástí (aby se skutečné hodnoty nedostaly do
+# repozitáře). Vytvoř ho ručně před aplikací (viz docs/deployment.md):
+#   kubectl -n eshop create secret generic eshop-secrets \
+#     --from-literal=DB_PASSWORD='...' \
+#     --from-literal=MYSQL_ROOT_PASSWORD='...' \
+#     --from-literal=JWT_SECRET_KEY='...'
+# A pro inicializaci DB z dumpu:
+#   kubectl -n eshop create configmap db-initdb \
+#     --from-file=01-eshop_parfemy.sql=db/initdb/01-eshop_parfemy.sql
+#
+# POMŮCKA: k8s/create-resources.ps1 vytvoří namespace + db-initdb + eshop-secrets
+# interaktivně (hesla se nevypisují do výstupu). Doporučeno před `kubectl apply -k k8s`.
+#
+# VARIANTA EXTERNÍ DB (škola spravuje MySQL): viz k8s/external-db.example.yaml –
+# vyň db-statefulset.yaml, db-service.yaml a backups/backup-cronjob.yaml ze
+# seznamu `resources` výše.
+#
+# SOUKROMÝ GHCR: pokud je balíček na GHCR nastavený jako Private, vytvoř ve
+# jmenném prostoru pull secret `ghcr-pull` (viz docs/deployment.md) a odkomentuj
+# `imagePullSecrets` v backend/frontend Deploymentech a migračním Jobu.
+# ---------------------------------------------------------------------------

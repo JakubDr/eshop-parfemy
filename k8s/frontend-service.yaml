@@ -1,0 +1,17 @@
+# Frontend Service – ClusterIP. Ingress směřuje na port 80 (který mapuje na
+# kontejnerovou 8080). Pokud expose-uješ frontend přímo přes LoadBalancer,
+# změň `type`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels:
+    app.kubernetes.io/component: frontend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/component: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http   # jméno portu z frontend Podu (8080)

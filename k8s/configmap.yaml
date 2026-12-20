@@ -1,0 +1,23 @@
+# =============================================================================
+# ConfigMap – NEtajná nastavení (DB_HOST, jméno schématu, CORS…). Hesla patří
+# do Secretu (eshop-secrets), ne sem. Hodnoty uprav podle školního clusteru.
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  # Interní DNS jméno MySQL Služby ve stejném jmenném prostoru.
+  DB_HOST: "db"
+  DB_PORT: "3306"
+  DB_NAME: "eshop_parfemy"
+  # Aplikacní účet (ne root). Heslo tohoto účtu je v Secretu.
+  DB_USER: "eshop_app"
+  # CORS – původ(y) smějící volat API přímo z prohlížeče. Pokud Nginx
+  # frontendu reverzně proxyuje /api na backend (výchozí nastavení), prohlížeč
+  # mluví na tutéž origem → CORS se vůbec neuplatní. Pokud ale API expose-
+  # uješ samostatně na jinou doménu, přidej ji sem (odděleno čárkou).
+  CORS_ORIGINS: "https://eshop.example.com"
+  # JWT nastavení (tajný klíč je v Secretu, zde jen algoritmus a délka platnosti)
+  JWT_ALGORITHM: "HS256"
+  JWT_EXPIRE_MINUTES: "720"

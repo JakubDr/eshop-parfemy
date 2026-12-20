@@ -61,6 +61,7 @@ def session(engine):
             Kategorie(kategorie_id=2, nazev="Dřevité", urceni=Urceni.panska, popis="Tmavé tóny.", aktivni=1),
             Kategorie(kategorie_id=3, nazev="Citrusové", urceni=Urceni.unisex, popis=None, aktivni=1),
             ZpusobDopravy(doprava_id=1, dopravce_id=1, nazev="PPL – doručení na adresu", cena=Decimal("109.00"), odhad_dni=1, sledovani=1, dobirka=1),
+            ZpusobDopravy(doprava_id=2, dopravce_id=1, nazev="Zásilkovna – výdejna", cena=Decimal("69.00"), odhad_dni=2, sledovani=0, dobirka=0),
             # --- katalog ---
             Parfem(parfem_id=1, znacka_id=1, kategorie_id=2, nazev="Sauvage Eau de Parfum", koncentrace=Koncentrace.EDP, objem_ml=Decimal("100.0"), cena=Decimal("3190.00"), skladem=18, hodnoceni=Decimal("4.80"), popis="Aromatická vůně."),
             Parfem(parfem_id=2, znacka_id=2, kategorie_id=1, nazev="Coco Mademoiselle", koncentrace=Koncentrace.EDP, objem_ml=Decimal("100.0"), cena=Decimal("3690.00"), skladem=7, hodnoceni=Decimal("4.75"), popis="Elegantní dámská vůně."),
@@ -88,3 +89,121 @@ def client(session):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+# ============================================================================
+# Fáze 2 – pomocníci pro účty, košík a objednávky
+# ============================================================================
+
+_TEST_HESLO = "TestovaciHeslo123"
+
+
+def _hlicky(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def registrovat(client, email: str, heslo: str = _TEST_HESLO, jmeno: str = "Test", prijmeni: str = "Testovací"):
+    """Registruje zákazníka přes API a vrátí (status, json)."""
+    r = client.post(
+        "/api/auth/register",
+        json={
+            "jmeno": jmeno,
+            "prijmeni": prijmeni,
+            "email": email,
+            "heslo": heslo,
+            "telefon": "+420 600 000 000",
+        },
+    )
+    return r
+
+
+@pytest.fixture()
+def zakaznik(client):
+    """Zaregistrovaný zákazník → {'token', 'hlicky', 'uzivatel_id', 'zakaznik_id', 'email'}."""
+    r = registrovat(client, "zakaznik@test.example")
+    assert r.status_code == 201, r.text
+    data = r.json()
+    return {
+        "token": data["token"],
+        "hlicky": _hlicky(data["token"]),
+        "uzivatel_id": data["user"]["uzivatel_id"],
+        "zakaznik_id": data["user"]["zakaznik_id"],
+        "email": data["user"]["email"],
+    }
+
+
+@pytest.fixture()
+def druhy_zakaznik(client):
+    """Druhý zákazník pro testy izolace (cizí účet nesmí sahát na cizí data)."""
+    r = registrovat(client, "druhy@test.example")
+    assert r.status_code == 201, r.text
+    data = r.json()
+    return {
+        "token": data["token"],
+        "hlicky": _hlicky(data["token"]),
+        "uzivatel_id": data["user"]["uzivatel_id"],
+        "zakaznik_id": data["user"]["zakaznik_id"],
+        "email": data["user"]["email"],
+    }
+
+
+@pytest.fixture()
+def admin(client, session):
+    """Administrátor VŽDY vytvořený přímo v DB (CLI cesta) – API na vytváření
+    rolí žádný endpoint nemá. Vrací stejné klíče jako `zakaznik`."""
+    from app.models import Uzivatel, UzivatelRole, Zakaznik
+    from app.security import hash_heslo
+
+    zakaznik_obj = Zakaznik(
+        zakaznik_id=90,
+        jmeno="Ada",
+        prijmeni="Adminová",
+        email="admin@test.example",
+        telefon=None,
+        aktivni=1,
+    )
+    ucet = Uzivatel(
+        uzivatel_id=90,
+        zakaznik_id=90,
+        email="admin@test.example",
+        heslo_hash=hash_heslo(_TEST_HESLO),
+        role=UzivatelRole.admin,
+        aktivni=1,
+    )
+    session.add_all([zakaznik_obj, ucet])
+    session.commit()
+
+    r = client.post(
+        "/api/auth/login", json={"email": "admin@test.example", "heslo": _TEST_HESLO}
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()
+    return {
+        "token": data["token"],
+        "hlicky": _hlicky(data["token"]),
+        "uzivatel_id": data["user"]["uzivatel_id"],
+        "zakaznik_id": data["user"]["zakaznik_id"],
+        "email": data["user"]["email"],
+    }
+
+
+def checkout(client, hlicky, *, doprava_id=1, platba_metoda="platebni_karta", klic=None, **extra):
+    """Odešle checkout s platným UUID idempotency klíčem (nebo zadaným)."""
+    import uuid
+
+    telo = {
+        "dorucovaci_ulice": "Sladkovského 12",
+        "dorucovaci_mesto": "Brno",
+        "dorucovaci_psc": "602 00",
+        "dorucovaci_zeme": "CZ",
+        "doprava_id": doprava_id,
+        "platba_metoda": platba_metoda,
+        "idempotency_klic": klic or str(uuid.uuid4()),
+    }
+    telo.update(extra)
+    return client.post("/api/orders", json=telo, headers=hlicky)
+
+
+def pridat_do_kosiku(client, hlicky, parfem_id, pocet=1):
+    return client.post("/api/cart/items", json={"parfem_id": parfem_id, "pocet": pocet}, headers=hlicky)
+

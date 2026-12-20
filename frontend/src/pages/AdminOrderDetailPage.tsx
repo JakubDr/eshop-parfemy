@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { czk, fetchAdminOrder, formatUtcNaive, updateOrderStatus } from "../api";
+import { useAuth } from "../auth";
+import { ErrorBox, LoadingBox } from "../components/Status";
+import {
+  METODA_PLATBY_LABEL,
+  POVOLENE_PRECHODY,
+  STAV_OBJEDNAVKY_LABEL,
+  STAV_PLATBY_LABEL,
+  type OrderDetail,
+  type StavObjednavky,
+} from "../types";
+
+export default function AdminOrderDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { isAdmin, status } = useAuth();
+  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pending, setPending] = useState<StavObjednavky | null>(null);
+
+  const nacteni = useCallback(async () => {
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId) || numericId < 1) {
+      setError("Neplatná adresa objednávky.");
+      return;
+    }
+    try {
+      setOrder(await fetchAdminOrder(numericId));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Načtení objednávky se nepovedlo.");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (status === "authed" && isAdmin) nacteni().catch(() => undefined);
+  }, [status, isAdmin, nacteni]);
+
+  if (!isAdmin) {
+    return (
+      <div className="gate">
+        <h1>Administrace objednávky</h1>
+        <p>Přístup pouze pro administrátory.</p>
+        <Link to="/prihlaseni" className="btn btn--gold">
+          Přihlásit se
+        </Link>
+      </div>
+    );
+  }
+
+  if (error) return <ErrorBox error={error} onRetry={() => void nacteni()} />;
+  if (!order) return <LoadingBox text="Načítám objednávku…" />;
+
+  const prechody = POVOLENE_PRECHODY[order.stav];
+
+  const zmenStav = async (kam: StavObjednavky) => {
+    setActionError(null);
+    setPending(kam);
+    try {
+      const updated = await updateOrderStatus(order.objednavka_id, kam, note.trim() || null);
+      setOrder(updated);
+      setNote("");
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Změna stavu se nepovedla.");
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return (
+    <>
+      <div className="admin__head">
+        <Link to="/admin" className="detail__back">
+          ← zpět na přehled
+        </Link>
+        <h1 className="order__title">
+          Objednávka #{order.objednavka_id}
+          <span className={`pill pill--${order.stav}`}>{STAV_OBJEDNAVKY_LABEL[order.stav]}</span>
+        </h1>
+      </div>
+
+      {actionError ? <p className="auth__error">{actionError}</p> : null}
+
+      <div className="order__grid">
+        <section className="order__block">
+          <h2>Zboží</h2>
+          <table className="order-table">
+            <thead>
+              <tr>
+                <th>Produkt</th>
+                <th className="num">KS</th>
+                <th className="num">Součet</th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.polozky.map((p) => (
+                <tr key={p.polozka_id}>
+                  <td>
+                    <strong>{p.znacka_nazev}</strong> {p.nazev}
+                  </td>
+                  <td className="num">{p.pocet}</td>
+                  <td className="num">{czk.format(p.soucet)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Doprava – {order.doprava_nazev}</td>
+                <td />
+                <td className="num">{czk.format(order.cena_dopravy)}</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Celkem k úhradě</strong>
+                </td>
+                <td />
+                <td className="num">
+                  <strong>{czk.format(order.celkova_cena)}</strong>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <h2>Historie stavů</h2>
+          <ol className="timeline">
+            {order.historie.map((h) => (
+              <li key={h.historie_id}>
+                <span className="timeline__dot" />
+                <div>
+                  <p className="timeline__what">
+                    {h.stav_od ? `${STAV_OBJEDNAVKY_LABEL[h.stav_od]} → ` : ""}
+                    <strong>{STAV_OBJEDNAVKY_LABEL[h.stav_do]}</strong>
+                  </p>
+                  <p className="timeline__when">
+                    {formatUtcNaive(h.cas)}
+                    {h.uzivatel_id ? ` · uživatel #${h.uzivatel_id}` : ""}
+                  </p>
+                  {h.poznamka ? <p className="timeline__note">{h.poznamka}</p> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <aside className="order__side">
+          <section className="order__block">
+            <h2>Zákazník</h2>
+            <p className="order__muted">zakazník #{order.zakaznik_id}</p>
+            <p className="order__addr">
+              {order.dorucovaci_ulice}
+              <br />
+              {order.dorucovaci_psc} {order.dorucovaci_mesto} · {order.dorucovaci_zeme}
+            </p>
+            <p className="order__muted">
+              Dopravce: {order.dopravce_nazev}
+              {order.tracking_kod ? ` · tracking: ${order.tracking_kod}` : ""}
+            </p>
+            {order.poznamka ? <p className="order__note">Komentář zákazníka: {order.poznamka}</p> : null}
+          </section>
+
+          <section className="order__block">
+            <h2>Platba</h2>
+            {order.platba ? (
+              <p className="order__muted">
+                {METODA_PLATBY_LABEL[order.platba.metoda]} · {czk.format(order.platba.castka)} ·{" "}
+                {STAV_PLATBY_LABEL[order.platba.stav]}
+              </p>
+            ) : (
+              <p className="order__muted">bez platební evidence</p>
+            )}
+          </section>
+
+          <section className="order__block admin__status">
+            <h2>Změna stavu</h2>
+            {prechody.length === 0 ? (
+              <p className="order__muted">Tato objednávka je v koncovém stavu – už ji nelze měnit.</p>
+            ) : (
+              <>
+                <label className="field">
+                  <span>Poznámka (volitelná)</span>
+                  <textarea className="field__area" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} placeholder="důvod změny, např. peníze připsány" />
+                </label>
+                <div className="admin__actions">
+                  {prechody.map((kam) => (
+                    <button
+                      key={kam}
+                      type="button"
+                      className={`btn ${kam === "stornovana" ? "btn--danger" : "btn--gold"} btn--sm`}
+                      onClick={() => zmenStav(kam)}
+                      disabled={pending !== null}
+                    >
+                      {pending === kam ? "…" : `→ ${STAV_OBJEDNAVKY_LABEL[kam]}`}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}

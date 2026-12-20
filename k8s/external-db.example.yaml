@@ -1,0 +1,24 @@
+# =============================================================================
+# Varianta: MySQL NENÍ součástí clusteru – škola spravuje vlastní MySQL
+# (nebo spravovanou DB službu). Pak manifesty `db-statefulset.yaml`,
+# `db-service.yaml` a `backups/backup-cronjob.yaml` NEaplikuj – vyň je ze
+# seznamu `resources` v k8s/kustomization.yaml.
+#
+# Co je třeba:
+# 1) Upravit k8s/configmap.yaml (nebo vytvořit vlastní ConfigMap):
+#      DB_HOST: "<skolni-host-mysql>"     # např. mysql.skola.example.cz
+#      DB_PORT: "3306"
+#      DB_NAME: "eshop_parfemy"
+#      DB_USER: "<ucet>"                 # účet s právy SELECT/INSERT/UPDATE/
+#                                         # DELETE + potřebnými pro migrace
+# 2) Secret `eshop-secrets` musí obsahovat DB_PASSWORD + JWT_SECRET_KEY.
+#    MYSQL_ROOT_PASSWORD v něm zůstane (manifesty ho nevyužijí – harmless).
+# 3) Schéma: pokud DB už obsahuje data ze školního dumpu, migrační Job
+#    (`jobs/migrate-job.yaml`) proběhnou idempotentně – ověří tabulky,
+#    označí baseline a aplikuje revize. Pokud DB je prázdná, nahraj dump
+#    nástrojem školy (mysql CLI / Workbench) a pak spust Job.
+# 4) NetworkPolicy: `allow-ingress-to-db` pak nemá adresáta (žádný pod `db`)
+#    – je neškodný. Odchozí provoz backendu ven není omezován.
+# =============================================================================
+# Žádné objekty – tento soubor slouží jen jako dokumentace varianty.
+# (Pokud bys ho přece jen chtěl aplikovat, `kubectl apply -f` nic nevytvoří.)

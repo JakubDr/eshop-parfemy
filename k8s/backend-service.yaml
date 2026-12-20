@@ -1,0 +1,16 @@
+# Backend Service – ClusterIP. Frontend Nginx sem proxyuje /api přes jméno
+# `backend` (DNS uvnitř jmenného prostoru). Ingress může expose-ovat i přímo.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    app.kubernetes.io/component: backend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/component: backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http   # jméno portu z backend Podu (8000)

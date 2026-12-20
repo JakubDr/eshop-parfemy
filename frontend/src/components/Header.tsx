@@ -1,7 +1,20 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth";
+import { useCart } from "../cart";
 import ApiStatusBadge from "./ApiStatusBadge";
 
 export default function Header() {
+  const { status, user, isAdmin, logout } = useAuth();
+  const { cart } = useCart();
+  const navigate = useNavigate();
+
+  const prihlaseny = status === "authed" && user !== null;
+
+  function odhlasit() {
+    logout();
+    navigate("/");
+  }
+
   return (
     <header className="header">
       <div className="header__inner">
@@ -17,7 +30,53 @@ export default function Header() {
             <small>eshop_parfemy · MySQL · FastAPI</small>
           </span>
         </Link>
-        <ApiStatusBadge />
+
+        <nav className="header__nav" aria-label="Hlavní navigace">
+          <NavLink to="/" end className="header__link">
+            Katalog
+          </NavLink>
+          <NavLink to="/kosik" className="header__link header__link--cart">
+            Košík
+            {cart.pocet_polozek > 0 ? (
+              <span className="cart-badge" aria-label={`${cart.pocet_polozek} kusů v košíku`}>
+                {cart.pocet_polozek}
+              </span>
+            ) : null}
+          </NavLink>
+          {prihlaseny ? (
+            <NavLink to="/objednavky" className="header__link">
+              Moje objednávky
+            </NavLink>
+          ) : null}
+          {isAdmin ? (
+            <NavLink to="/admin" className="header__link header__link--admin">
+              Administrace
+            </NavLink>
+          ) : null}
+        </nav>
+
+        <div className="header__auth">
+          <ApiStatusBadge />
+          {prihlaseny ? (
+            <div className="header__user">
+              <span className="header__username" title={user.email}>
+                {user.jmeno} {user.prijmeni}
+              </span>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={odhlasit}>
+                Odhlásit
+              </button>
+            </div>
+          ) : (
+            <div className="header__guest">
+              <Link to="/prihlaseni" className="btn btn--ghost btn--sm">
+                Přihlásit
+              </Link>
+              <Link to="/registrace" className="btn btn--gold btn--sm">
+                Registrace
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

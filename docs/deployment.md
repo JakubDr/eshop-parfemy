@@ -1,0 +1,207 @@
+# Nasazení na Kubernetes (školský cluster) – kompletní postup
+
+> **Stav dokumentu:** manifesty v `k8s/` jsou připravené a strojem ověřené
+> (YAML syntax, existence odkazů, LF konceňky skriptu), ale **zatím
+> neaplikované na žádném clusteru** – tento stroj nemá Docker ani přístup
+> ke clusteru. Veškerý postup níže se smí provést **až s přístupem a
+> výslovným souhlasem**.
+
+## 0. Co si vyžádej od školy (rozhodnutí musí být známá PRED aplikací)
+
+| rozhodnutí | kde se nastavuje | příklad |
+|---|---|---|
+| namespace | `k8s/kustomization.yaml: namespace` + skript `-Namespace` | `eshop` |
+| StorageClass | nechat prázdné = defaultní třída; nebo odkomentovat v PVC | `local-path`, `csi-nfs` |
+| hostname ingressu | `k8s/ingress.yaml: host` | `eshop.skola.example.cz` |
+| ingress class | `k8s/ingress.yaml: ingressClassName` | `nginx`, `traefik` |
+| TLS certifikát | `k8s/ingress.yaml: tls` + anotace cert-manageru nebo ruční Secret | `letsencrypt` |
+| přístup na GHCR | public balíček, nebo `ghcr-pull` secret (komentář v deploymentech) | – |
+| MySQL uvnitř / vně clusteru | `k8s/external-db.example.yaml` | – |
+
+## 1. Obrazy (GHCR)
+
+Obrazy publikuje CI: `.github/workflows/ci.yml` (při push – tag podle
+vetve/SHA) a `.github/workflows/release.yml` (pri tagu `v*` – plné
+publikace). Jména:
+`ghcr.io/<OWNER>/<REPO>-backend`, `ghcr.io/<OWNER>/<REPO>-frontend`.
+
+Lokální build + push (až bude Docker):
+```powershell
+cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+docker build -f backend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-backend:v0.1.0 backend
+docker build -f frontend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-frontend:v0.1.0 frontend
+docker push ghcr.io/<OWNER>/<REPO>-backend:v0.1.0
+docker push ghcr.io/<OWNER>/<REPO>-frontend:v0.1.0
+```
+Balíček GHCR je výchoze **Private** – pro cluster ho buď nastavíš na
+**Public** (GitHub → Packages → <balíček> → Package settings → Make
+public), nebo vytvoříš `ghcr-pull` docker-registry secret (viz komentář
+v `k8s/backend-deployment.yaml`).
+
+## 2. Namespace, Secret a ConfigMap (PRED aplikací!)
+
+Tajemství se **nikdy** nedostávají do repozitáře. Doporučený postup:
+```powershell
+cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+.\k8s\create-resources.ps1        # ptá se na hesla skrytě (SecureString)
+```
+…nebo ručně (PowerShell):
+```powershell
+kubectl create namespace eshop
+kubectl -n eshop create configmap db-initdb `
+  --from-file=01-eshop_parfemy.sql=db/initdb/01-eshop_parfemy.sql
+kubectl -n eshop create secret generic eshop-secrets `
+  --from-literal=DB_PASSWORD='<heslo-uctu-eshop_app>' `
+  --from-literal=MYSQL_ROOT_PASSWORD='<root-heslo>' `
+  --from-literal=JWT_SECRET_KEY='<48 bajtů náhodných, např. openssl rand -base64 48>'
+```
+Přehled klíčů:
+- `DB_PASSWORD` – heslo účtu `eshop_app` (používá backend i migrace; MySQL
+  image účet vytvoří sám při prvním startu).
+- `MYSQL_ROOT_PASSWORD` – jen inicializace DB + zálohovací CronJob;
+  aplikace ho nepoužívá.
+- `JWT_SECRET_KEY` – podpis JWT. **Změna = odhlášení všech uživatelů**
+  (staré tokeny přestanou platit) – měň jen při mimořádné události.
+
+## 3. Upravit manifesty (školská specifika)
+
+1. `k8s/kustomization.yaml` – `images:` už obsahují skutečný název
+   `ghcr.io/JakubDr/eshop-parfemy-{backend,frontend}` (shoda s `release.yml`).
+   Měň je jen při přejmenování nebo forknutí repozitáře. `newTag:` je
+   `feature-phase-2-commerce`, což je tag, který CI pushuje na větev; po
+   releasu dej `v1.0.0`. Tag `latest` pro tuto větev na GHCR nevzniká
+   (vytváří se jen při push na `main`), proto se nesmí v manifestech použít.
+2. `k8s/ingress.yaml` – `host: <school hostname>`, `ingressClassName:
+   <school controller>`, blok `tls:` podle rozhodnutí školy.
+3. PVC (`db-statefulset.yaml`, `backups/backup-cronjob.yaml`) – nechat
+   bez `storageClassName` (defaultní třída), nebo odkomentovat řádek
+   s třídou školy.
+4. `k8s/configmap.yaml` – `CORS_ORIGINS` měň jen pokud API expose-uješ
+   samostatně na jinou origem (běžný režim: nginx frontendu proxyuje
+   `/api` na tutéž origem → CORS se neuplatní).
+5. Volitelně `imagePullSecrets` (komentáře v backend/frontend deploymentech
+   a v migračním Jobu).
+
+## 4. Aplikace + migrace (postup po sobě)
+
+```powershell
+cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+kubectl diff -k k8s                # preview – vždy zkontrolovat
+kubectl apply -k k8s
+kubectl -n eshop get pods -w       # náběh: db-0 nejdřív, pak backend/frontend
+kubectl -n eshop wait pod/db-0 --for=condition=ready --timeout=10m
+kubectl -n eshop wait job/migrate --for=condition=complete --timeout=10m
+kubectl -n eshop logs job/migrate  # ocekavej: "Migrace dokončeny. Aktuální revize: 0003_stock_history (head)"
+```
+Migrační Job je idempotentní (nejdřív ověří tabulky dumpu – viz
+`docs/migrations.md`). Pokud selže, protože MySQL ještě nenaskočila:
+```powershell
+kubectl -n eshop delete job migrate
+kubectl apply -f k8s/jobs/migrate-job.yaml
+```
+**Nikdy** nespouštěj ruční `alembic stamp` proti DB, jejíž obsah neznáš –
+skript v Jobu DB ověřuje za tebe.
+
+## 5. Ověření po nasazení
+
+```powershell
+kubectl -n eshop get deploy,svc,pvc,job,cronjob,netpol
+kubectl -n eshop rollout status deployment/backend
+kubectl -n eshop rollout status deployment/frontend
+Invoke-RestMethod https://<school-host>/api/health    # {"status":"ok","database":true}
+```
+Prohlížeč: `https://<school-host>/` – katalog, detail, registrace,
+přihlášení, košík, checkout, historie objednávek. První admin:
+```powershell
+kubectl -n eshop exec -it deployment/backend -- python -m app.cli_create_admin
+```
+(CLI se ptá na jméno/heslo interaktivně – bez `-it` to neprojde.)
+
+## 6. Aktualizace verze a rollback
+
+```powershell
+# k8s/kustomization.yaml: newTag: v0.2.0 (novy tag od CI)
+kubectl apply -k k8s
+kubectl -n eshop rollout status deployment/backend
+kubectl -n eshop rollout status deployment/frontend
+```
+Rollout backendu je `maxUnavailable: 0` → výpadek nehrozí. Pokud nová
+revize mění schéma, spusť migrační Job před rolloutem – revize jsou
+dopředně kompatibilní (jen přidávají), takže starší kód přes ně přejde.
+
+Rollback:
+```powershell
+kubectl -n eshop rollout undo deployment/backend
+kubectl -n eshop rollout undo deployment/frontend
+```
+`alembic downgrade` na živé DB **nikdy** – schémata jen přibývají.
+
+## 7. Zálohování a obnova
+
+Zálohy: CronJob `mysql-backup` každou noc 03:00 → `mysqldump` gz do PVC
+`backup-claim` (ponechává 7 posledních). Ruční spuštění:
+```powershell
+kubectl -n eshop create job --from=cronjob/mysql-backup zaloha-rucni-now
+kubectl -n eshop wait job/zaloha-rucni-now --for=condition=complete --timeout=10m
+kubectl -n eshop logs job/zaloha-rucni-now
+```
+Stažení zálohy mimo cluster (pomocný pod s PVC – pokud storage/CNI
+umožňuje):
+```powershell
+kubectl -n eshop run zal-hod --image=busybox --restart=Never --overrides='{
+  "spec": {
+    "securityContext": {"runAsNonRoot": true, "runAsUser": 1000},
+    "containers": [{"name": "c", "image": "busybox", "args": ["sleep", "3600"],
+                    "volumeMounts": [{"name": "bk", "mountPath": "/backups"}]}],
+    "volumes": [{"name": "bk", "persistentVolumeClaim": {"claimName": "backup-claim"}}]
+  }
+}'
+kubectl -n eshop cp zal-hod:/backups/<soubor>.sql.gz .\zaloha.sql.gz
+kubectl -n eshop delete pod zal-hod
+```
+**Off-site kopii pořizuj pravidelně** – záloha uvnitř stejného clusteru
+proti katastrofě nestačí.
+
+Obnova (POZOR – přepisuje DB):
+1. Pokud v DB něco je, **nejdřív zálohuj aktuální stav** (ruční Job výše).
+2. Obnovu vždy ověř na dočasné kopii (např. místní MySQL z compose) –
+   nikdy ne přímo na školní DB bez vyzkoušení.
+3. Nahraj rozbalený `.sql` soubor do MySQL (přes `kubectl cp` do podu
+   `db-0` a `mysql -u root -p"$MYSQL_ROOT_PASSWORD"` uvnitř), nebo
+   nástrojem školy. Dump obsahuje `DROP TABLE IF EXISTS` – obnova
+   tabulky **předepíše** zálohovaným stavem.
+
+## 8. Varianta: spravovaná MySQL školy (bez DB StatefulSetu)
+
+Viz `k8s/external-db.example.yaml` (komentáře + návod). Zkrátka:
+- vyň `db-statefulset.yaml`, `db-service.yaml` a `backups/backup-cronjob.yaml`
+  z `resources` v `k8s/kustomization.yaml`,
+- `DB_HOST/DB_NAME/DB_USER` uprav v `configmap.yaml`, `DB_PASSWORD` +
+  `JWT_SECRET_KEY` dej do Secretu (root heslo pak netřeba),
+- dump nahraj nástrojem školy (initdb volum tam neexistuje), pak spusť
+  migrační Job (skript ověří tabulky dumpu + stamp + upgrade).
+
+## 9. Troubleshooting (časté příznaky)
+
+| příznak | nejčastější příčina | co dělat |
+|---|---|---|
+| `ImagePullBackOff` | soukromý GHCR balíček | balíček Public, nebo `ghcr-pull` secret + `imagePullSecrets` |
+| `CreateContainerConfigError` | chybí Secret/ConfigMap (`eshop-secrets`, `db-initdb`, `backend-config`) | `kubectl -n eshop describe pod <pod>` |
+| `CrashLoopBackOff` + log "Access denied" | `DB_PASSWORD` v Secretu ≠ heslo účtu v MySQL | sjednotit (viz poznámka ke kroku 2) |
+| readiness probe vrací 503 | DB nedostupná / špatné `DB_HOST` | `kubectl -n eshop logs pod/db-0`; `DB_HOST` musí být `db` |
+| PVC `Pending` | žádná default StorageClass / RWO na jiném uzlu | `kubectl describe pvc`; nastavit `storageClassName` |
+| Job `migrate` selže ("DB neobsahuje očekávané tabulky") | dump nenahrán (PVC nebylo prázdné) | ověřit `db-initdb` + logs `db-0`; dump nahraj, pak Job zopakovat |
+| `AlreadyExists`/`immutable` při apply | Job/CronJob už existuje se starým spec | `kubectl -n eshop delete job migrate` (nebo cronjob) pak apply |
+| `502/503` z ingressu | špatná ingress class / hostname / probe | `kubectl -n eshop describe ingress eshop` |
+| token po restartu API neplatí | `JWT_SECRET_KEY` chybí v Secretu (aplikace si generuje vlastní) | nastavit `JWT_SECRET_KEY` v Secretu |
+| `409` u checkoutu | idempotency klíč už byl použit | záměrné chování – opakované použití stejného klíče je ochrana proti duplicitní objednávce; klient vždy generuje nový klíč |
+
+## 10. Co nikdy ne
+
+- `kubectl delete pvc` / `delete statefulset` bez zálohy – **trvalá ztráta dat**.
+- `alembic stamp`/`upgrade` proti DB neznámého obsahu ručně – vždy jen
+  přes ověřený Job (`k8s_migrate.sh` DB před stampem prověří).
+- `docker compose down -v` – maže vývojové volumy (platí i pro vývoj).
+- komitovat `.env`, Secret s reálnými hodnotami, či tokeny (viz `docs/github.md`).
+- `latest` tag v produkci – vždy konkrétní tag `v*`.
+- `git push` bez souhlasu – nikdy.

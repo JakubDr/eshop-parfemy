@@ -1,0 +1,39 @@
+# =============================================================================
+# PRODUKČNÍ obraz frontendu – vícestupňový.
+#  1) stage: Vite production build (statické assety)
+#  2) stage: neprivilegovaný Nginx servíruje assety + SPA fallback + /api proxy
+# Neprivilegovaný image (nginxinc/nginx-unprivileged) – defaultně naslouchá
+# na 8080 a běží pod uid 101, což sedí k `runAsNonRoot` v Kubernetes.
+# Vývojový `Dockerfile` (Vite dev server) tímto NENÍ dotčen.
+# =============================================================================
+
+# --- stage 1: sestavení -------------------------------------------------------
+FROM node:24-alpine AS build
+
+WORKDIR /app
+
+# Metadata nejdřív – cache vrstva pro `npm ci` (znovu se stahuje jen při změně).
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Zdrojový kód + sestavení. Vite použije relativní cesty `/api/...`, které
+# Za běhu servíruje Nginx (viz stage 2) – proto žádná hardkódovaná adresa backendu.
+COPY . .
+RUN npm run build
+
+# --- stage 2: servírování ---------------------------------------------------
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+
+# Sestavené statické soubory do kořene webu.
+COPY --from=build /app/dist /usr/share/nginx/html
+
+# Šablona Nginxu – oficiální image při startu nahradí ${BACKEND_HOST}/${BACKEND_PORT}
+# z prostředí (envsubst) do /etc/nginx/conf.d/default.conf.
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+
+# 8080 – neprivilegovaný port (Služba v K8s mapuje 80 → 8080).
+EXPOSE 8080
+
+# Zdravotní sonda na statický index (stačí HEAD na /).
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["/bin/sh", "-c", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]

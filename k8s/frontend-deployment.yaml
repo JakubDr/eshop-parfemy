@@ -1,0 +1,88 @@
+# =============================================================================
+# Frontend Deployment – Nginx servíruje statický build + SPA fallback + /api
+# reverzní proxy na backend. Obraz `eshop-frontend` je placeholder.
+# Nginx běží neprivilegovaně (uid 101), naslouchá na 8080.
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: eshop-frontend
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # Hodnoty se dosadí do šablony Nginxu přes envsubst (viz
+            # frontend/nginx/default.conf.template → proxy_pass).
+            - name: BACKEND_HOST
+              value: "backend"
+            - name: BACKEND_PORT
+              value: "80"   # port Služby `backend` (targetPort kontejneru je 8000)
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+      # Volitelné – pokud je balíček GHCR soukromý, vytvoř pull secret a odkomentuj:
+      #   kubectl -n eshop create secret docker-registry ghcr-pull \
+      #     --docker-server=ghcr.io --docker-username=<GitHub jméno> \
+      #     --docker-password=<PAT s oprávněním read:packages>
+      # imagePullSecrets:
+      #   - name: ghcr-pull

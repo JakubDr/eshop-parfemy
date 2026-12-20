@@ -20,6 +20,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -77,6 +78,18 @@ class StavPlatby(enum.StrEnum):
     zaplacena = "zaplacena"
     odmitnuta = "odmitnuta"
     vracena = "vracena"
+
+
+class UzivatelRole(enum.StrEnum):
+    zakaznik = "zakaznik"
+    admin = "admin"
+
+
+class TypPohybu(enum.StrEnum):
+    prodej = "prodej"
+    prijem = "prijem"
+    vraceni = "vraceni"
+    korekce = "korekce"
 
 
 class Zakaznik(Base):
@@ -203,14 +216,26 @@ class Objednavka(Base):
     dorucovaci_psc: Mapped[str] = mapped_column(String(10))
     dorucovaci_zeme: Mapped[str] = mapped_column(char_type(2), server_default=text("'CZ'"))
     poznamka: Mapped[Optional[str]] = mapped_column(Text)
+    # Fáze 2 – historická cena dopravy zachycená při vytvoření objednávky
+    # (aby změna ceníku dopravce nikdy nepřepsala minulost) a klíč proti
+    # duplicitnímu odeslání checkoutu.
+    cena_dopravy: Mapped[Decimal] = mapped_column(Numeric(10, 2), server_default=text("'0.00'"))
+    idempotency_klic: Mapped[Optional[str]] = mapped_column(String(36), unique=True)
 
     zakaznik: Mapped[Zakaznik] = relationship(back_populates="objednavky")
     doprava: Mapped[ZpusobDopravy] = relationship(back_populates="objednavky")
     polozky: Mapped[list["PolozkaObjednavky"]] = relationship(
-        back_populates="objednavka", cascade="all, delete-orphan"
+        back_populates="objednavka",
+        cascade="all, delete-orphan",
+        order_by="PolozkaObjednavky.polozka_id",
     )
     platba: Mapped[Optional["Platba"]] = relationship(
         back_populates="objednavka", uselist=False
+    )
+    historie: Mapped[list["HistorieObjednavky"]] = relationship(
+        back_populates="objednavka",
+        cascade="all, delete-orphan",
+        order_by="HistorieObjednavky.historie_id",
     )
 
 
@@ -260,3 +285,138 @@ class Platba(Base):
     transakce: Mapped[Optional[str]] = mapped_column(String(100), unique=True)
 
     objednavka: Mapped[Objednavka] = relationship(back_populates="platba")
+
+
+# ============================================================================
+# Fáze 2 – účty, košík, skladový ledger a historie objednávek.
+# Vznikají Alembic migracemi 0002/0003 (viz backend/alembic/versions).
+# ============================================================================
+
+
+class Uzivatel(Base):
+    """Uživatelský účet. Heslo je VŽDY jen Argon2id hash – jamais plaintext."""
+
+    __tablename__ = "uzivatel"
+
+    uzivatel_id: Mapped[int] = mapped_column(IntUnsigned, primary_key=True, autoincrement=True)
+    zakaznik_id: Mapped[int] = mapped_column(
+        IntUnsigned,
+        ForeignKey("zakaznik.zakaznik_id", ondelete="RESTRICT", onupdate="CASCADE"),
+        unique=True,  # jeden účet = jeden zákaznický profil
+    )
+    email: Mapped[str] = mapped_column(String(120), unique=True)
+    heslo_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[UzivatelRole] = mapped_column(
+        Enum(UzivatelRole, name="uzivatel_role"),
+        default=UzivatelRole.zakaznik,
+        server_default=text("'zakaznik'"),
+    )
+    aktivni: Mapped[int] = mapped_column(TinyInt, server_default=text("'1'"))
+    vytvoreno: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    posledni_prihlaseni: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+    zakaznik: Mapped[Zakaznik] = relationship()
+    kosik: Mapped[Optional["Kosik"]] = relationship(
+        back_populates="uzivatel", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class Kosik(Base):
+    """Trvalý nákupní košík – jeden na uživatele, přežije reload i logout."""
+
+    __tablename__ = "kosik"
+
+    kosik_id: Mapped[int] = mapped_column(IntUnsigned, primary_key=True, autoincrement=True)
+    uzivatel_id: Mapped[int] = mapped_column(
+        IntUnsigned,
+        ForeignKey("uzivatel.uzivatel_id", ondelete="CASCADE", onupdate="CASCADE"),
+        unique=True,
+    )
+    posledni_zmena: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), server_onupdate=func.now()
+    )
+
+    uzivatel: Mapped[Uzivatel] = relationship(back_populates="kosik")
+    polozky: Mapped[list["PolozkaKosiku"]] = relationship(
+        back_populates="kosik", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class PolozkaKosiku(Base):
+    """Položka košíku – jeden parfém NESMÍ být ve více řádcích (UNIQUE)."""
+
+    __tablename__ = "polozka_kosiku"
+
+    polozka_kosiku_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
+    kosik_id: Mapped[int] = mapped_column(
+        IntUnsigned,
+        ForeignKey("kosik.kosik_id", ondelete="CASCADE", onupdate="CASCADE"),
+    )
+    parfem_id: Mapped[int] = mapped_column(
+        IntUnsigned,
+        ForeignKey("parfem.parfem_id", ondelete="CASCADE", onupdate="CASCADE"),
+    )
+    pocet: Mapped[int] = mapped_column(SmallIntUnsigned)
+
+    __table_args__ = (
+        UniqueConstraint("kosik_id", "parfem_id", name="uq_polozka_kosiku_kosik_parfem"),
+    )
+
+    kosik: Mapped[Kosik] = relationship(back_populates="polozky")
+    parfem: Mapped[Parfem] = relationship()
+
+
+class SkladovyPohyb(Base):
+    """Ledger zásob – každý prodej/příjem/vrácení/korekce má svůj záznam.
+
+    `zmena` je podepsaná (prodej ⇒ záporná), `stav_po` je zásoba po zápisu.
+    Sloupec `parfem.skladem` se pak chová jako aktuální součet ledgeru.
+    """
+
+    __tablename__ = "skladovy_pohyb"
+
+    pohyb_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
+    parfem_id: Mapped[int] = mapped_column(
+        IntUnsigned,
+        ForeignKey("parfem.parfem_id", ondelete="RESTRICT", onupdate="CASCADE"),
+    )
+    objednavka_id: Mapped[Optional[int]] = mapped_column(
+        BigIntUnsigned,
+        ForeignKey("objednavka.objednavka_id", ondelete="RESTRICT", onupdate="CASCADE"),
+    )
+    typ: Mapped[TypPohybu] = mapped_column(Enum(TypPohybu, name="typ_pohybu"))
+    zmena: Mapped[int] = mapped_column(Integer)
+    stav_po: Mapped[int] = mapped_column(Integer)
+    uzivatel_id: Mapped[Optional[int]] = mapped_column(
+        IntUnsigned,
+        ForeignKey("uzivatel.uzivatel_id", ondelete="SET NULL", onupdate="CASCADE"),
+    )
+    poznamka: Mapped[Optional[str]] = mapped_column(String(255))
+    vytvoreno: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    parfem: Mapped[Parfem] = relationship()
+
+
+class HistorieObjednavky(Base):
+    """Audit každého přechodu stavu objednávky – kdo, kdy, z čeho na co."""
+
+    __tablename__ = "historie_objednavky"
+
+    historie_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
+    objednavka_id: Mapped[int] = mapped_column(
+        BigIntUnsigned,
+        ForeignKey("objednavka.objednavka_id", ondelete="CASCADE", onupdate="CASCADE"),
+    )
+    # první řádek má `stav_od = NULL` – objednávka právě vznikla do `stav_do`.
+    stav_od: Mapped[Optional[StavObjednavky]] = mapped_column(
+        Enum(StavObjednavky, name="stav_objednavky"), nullable=True
+    )
+    stav_do: Mapped[StavObjednavky] = mapped_column(Enum(StavObjednavky, name="stav_objednavky"))
+    uzivatel_id: Mapped[Optional[int]] = mapped_column(
+        IntUnsigned,
+        ForeignKey("uzivatel.uzivatel_id", ondelete="SET NULL", onupdate="CASCADE"),
+    )
+    cas: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    poznamka: Mapped[Optional[str]] = mapped_column(String(255))
+
+    objednavka: Mapped[Objednavka] = relationship(back_populates="historie")

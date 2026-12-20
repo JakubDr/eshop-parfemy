@@ -1,0 +1,219 @@
+"""
+Admin API – kontrola objednávek a řízení jejich stavů.
+
+ Stav mění POUZE administrátor (role v JWT + kontrola v kódu). Každá změna
+se zapisuje do `historie_objednavky` (kdo/kdy/z čeho na co) a skladové
+vrácení při stornu se píše do ledgeru `skladovy_pohyb`.
+
+Povolené přechody stavů (terminal stavy dorucena/stornovana už ne):
+    nova       → zaplacena | stornovana
+    zaplacena  → odeslana   | stornovana
+    odeslana   → dorucena
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..models import (
+    HistorieObjednavky,
+    Objednavka,
+    Parfem,
+    Platba,
+    PolozkaObjednavky,
+    SkladovyPohyb,
+    StavObjednavky,
+    StavPlatby,
+    TypPohybu,
+    Uzivatel,
+    Zakaznik,
+    ZpusobDopravy,
+)
+from ..schemas import (
+    AdminOrderOut,
+    OrderDetail,
+    Page,
+    StatusUpdateRequest,
+)
+from ..security import get_current_admin
+from ..timeutil import utc_now_naive
+from .orders import _detail
+
+router = APIRouter(prefix="/admin", tags=["Administrace"])
+
+POVOLENE_PRECHODY: dict[StavObjednavky, set[StavObjednavky]] = {
+    StavObjednavky.nova: {StavObjednavky.zaplacena, StavObjednavky.stornovana},
+    StavObjednavky.zaplacena: {StavObjednavky.odeslana, StavObjednavky.stornovana},
+    StavObjednavky.odeslana: {StavObjednavky.dorucena},
+    StavObjednavky.dorucena: set(),
+    StavObjednavky.stornovana: set(),
+}
+
+
+@router.get("/orders", response_model=Page[AdminOrderOut])
+def list_orders(
+    stav: StavObjednavky | None = Query(None, description="Filtr podle stavu"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    _: Uzivatel = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> Page[AdminOrderOut]:
+    """Paginovaný přehled všech objednávek + jméno zákazníka a dopravce."""
+    filters = []
+    if stav is not None:
+        filters.append(Objednavka.stav == stav)
+
+    total = db.execute(
+        select(func.count()).select_from(Objednavka).where(*filters)
+    ).scalar_one()
+
+    radky = db.execute(
+        select(
+            Objednavka.objednavka_id,
+            Objednavka.vytvoreno,
+            Objednavka.stav,
+            Objednavka.celkova_cena,
+            func.coalesce(func.sum(PolozkaObjednavky.pocet), 0).label("pocet_kusu"),
+            Zakaznik.jmeno,
+            Zakaznik.prijmeni,
+            Zakaznik.email,
+            ZpusobDopravy.nazev.label("doprava_nazev"),
+        )
+        .join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
+        .join(ZpusobDopravy, Objednavka.doprava_id == ZpusobDopravy.doprava_id)
+        .outerjoin(PolozkaObjednavky, Objednavka.objednavka_id == PolozkaObjednavky.objednavka_id)
+        .where(*filters)
+        .group_by(
+            Objednavka.objednavka_id,
+            Objednavka.vytvoreno,
+            Objednavka.stav,
+            Objednavka.celkova_cena,
+            Zakaznik.jmeno,
+            Zakaznik.prijmeni,
+            Zakaznik.email,
+            ZpusobDopravy.nazev,
+        )
+        .order_by(Objednavka.objednavka_id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+
+    pages = max(1, -(-total // page_size))  # nastropové dělení
+    items = [
+        AdminOrderOut(
+            objednavka_id=r._mapping["objednavka_id"],
+            vytvoreno=r._mapping["vytvoreno"].isoformat(),
+            stav=r._mapping["stav"],
+            celkova_cena=float(r._mapping["celkova_cena"]),
+            pocet_polozek=int(r._mapping["pocet_kusu"]),
+            zakaznik_jmeno=r._mapping["jmeno"],
+            zakaznik_prijmeni=r._mapping["prijmeni"],
+            zakaznik_email=r._mapping["email"],
+            doprava_nazev=r._mapping["doprava_nazev"],
+        )
+        for r in radky
+    ]
+    return Page[AdminOrderOut](items=items, total=total, page=page, page_size=page_size, pages=pages)
+
+
+@router.get("/orders/{objednavka_id}", response_model=OrderDetail)
+def admin_order_detail(
+    objednavka_id: int,
+    _: Uzivatel = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> OrderDetail:
+    """Detail libovolné objednávky pro administrátora (včetně historie)."""
+    objednavka = db.get(Objednavka, objednavka_id)
+    if objednavka is None:
+        raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
+    return _detail(db, objednavka)
+
+
+@router.patch("/orders/{objednavka_id}/status", response_model=OrderDetail)
+def update_status(
+    objednavka_id: int,
+    payload: StatusUpdateRequest,
+    admin: Uzivatel = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> OrderDetail:
+    """Změna stavu objednávky + auditní záznam. Při stornu vrátí zboží na sklad.
+
+    Transakčně: stav + historie + (návrat zásob + úprava platby) najedno,
+    při chybě rollback celé změny.
+    """
+    objednavka = db.get(Objednavka, objednavka_id)
+    if objednavka is None:
+        raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
+
+    od = objednavka.stav
+    kam = payload.stav
+    if kam not in POVOLENE_PRECHODY[od]:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Stav {od.value} nelze přepnout na {kam.value} – povolené přechody nejsou.",
+        )
+
+    now = utc_now_naive()
+    try:
+        # zboží zpět na sklad při stornu (pouze pokud ještě nebylo odesláno –
+        # dorucena/stornovana z odeslané už zakazujeme výše pouze částečně:
+        # odeslana → stornovana zakázána, takže sem se stornem dostanou jen
+        # nova/zaplacena, tedy zboží ještě fyzicky nevyjelo)
+        if kam == StavObjednavky.stornovana:
+            for polozka in db.execute(
+                select(PolozkaObjednavky)
+                .where(PolozkaObjednavky.objednavka_id == objednavka.objednavka_id)
+            ).scalars():
+                parfem = db.get(Parfem, polozka.parfem_id)
+                if parfem is None:  # mezitím smazaný produkt – přeskoč a pokračuj v rollbacku níže
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Produkt {polozka.parfem_id} mezitím zmizel – storno nelze dokončit.",
+                    )
+                parfem.skladem = parfem.skladem + polozka.pocet
+                pohyb = SkladovyPohyb(
+                    parfem_id=parfem.parfem_id,
+                    objednavka_id=objednavka.objednavka_id,
+                    typ=TypPohybu.vraceni,
+                    zmena=polozka.pocet,
+                    stav_po=parfem.skladem,
+                    uzivatel_id=admin.uzivatel_id,
+                    poznamka=f"storno objednávky #{objednavka.objednavka_id}",
+                )
+                db.add(pohyb)
+
+            # platba nikdy nebyla reálně provedena → po stornu končí jako
+            # odmitnuta (čekající) nebo vracena (pokud už byla adminem označena
+            # za zaplacenou a peníze by se vrací mimo systém)
+            if objednavka.platba is not None:
+                if objednavka.platba.stav == StavPlatby.zaplacena:
+                    objednavka.platba.stav = StavPlatby.vracena
+                elif objednavka.platba.stav == StavPlatby.cekajici:
+                    objednavka.platba.stav = StavPlatby.odmitnuta
+
+        # platba označená za zaplacenou JEN na explicitní pokyn administrátora
+        # (při přechodu nova → zaplacena) – nikdy automaticky
+        if kam == StavObjednavky.zaplacena and objednavka.platba is not None:
+            if objednavka.platba.stav == StavPlatby.cekajici:
+                objednavka.platba.stav = StavPlatby.zaplacena
+                objednavka.platba.datum_platby = now
+
+        objednavka.stav = kam
+        audit = HistorieObjednavky(
+            objednavka_id=objednavka.objednavka_id,
+            stav_od=od,
+            stav_do=kam,
+            uzivatel_id=admin.uzivatel_id,
+            poznamka=payload.poznamka,
+        )
+        db.add(audit)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception:
+        db.rollback()
+        raise
+
+    db.refresh(objednavka)
+    return _detail(db, objednavka)

@@ -9,7 +9,7 @@ Uvnitř kontejneru (`docker compose exec backend`):
 import os
 
 import pytest
-from sqlalchemy import column, create_engine, func, select, table
+from sqlalchemy import MetaData, Table, column, create_engine, func, select, table
 
 pytestmark = [
     pytest.mark.integration,
@@ -49,10 +49,14 @@ def test_all_nine_tables_exist(engine):
 @pytest.mark.parametrize("table_name,expected", sorted(EXPECTED_COUNTS.items()))
 def test_row_counts(engine, table_name, expected):
     """Původní školní data musí být v DB kompletní – počet řádků podle auditu."""
+    # Holý název tabulky do `select_from()` nesmí – SQLAlchemy 2.0 z něj dělá
+    # textový SQL výraz a odmítne ho (`ArgumentError: Textual SQL expression
+    # 'dopravce' should be explicitly declared as text('dopravce')`). Tabulku
+    # proto reflektujeme z dané DB (`autoload_with`); dotaz pak sedí na každy
+    # dialekt vcetne MySQL 8.4 s presnym backtickovym citovanim jmen.
     with engine.connect() as conn:
-        count = conn.execute(
-            select(func.count()).select_from(table_name)
-        ).scalar()
+        tabulka = Table(table_name, MetaData(), autoload_with=conn)
+        count = conn.execute(select(func.count()).select_from(tabulka)).scalar()
     assert count == expected, f"tabulka {table_name}: očekáváno {expected}, skutečně {count}"
 
 
