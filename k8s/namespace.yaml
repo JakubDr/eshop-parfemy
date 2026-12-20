@@ -1,0 +1,8 @@
+# Jmenný prostor pro celou aplikaci. Školní administrátor může jméno změnit
+# (a pak upravit i `namespace:` v kustomization.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eshop
+  labels:
+    app.kubernetes.io/part-of: eshop-app

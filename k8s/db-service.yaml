@@ -1,0 +1,40 @@
+# =============================================================================
+# MySQL Služby – dva dokumenty ve stejném souboru:
+#  1) `db` – HEADLESS služba (clusterIP: None). StatefulSet má `serviceName: db`
+#     – podle toho MySQL stabilní DNS jméno. Backend i migrační Job se
+#     připojují na `db:3306` (DNS nám přímo odpoví IP podu).
+#  2) `db-client` – běžná ClusterIP služba (volitelná). Poskytuje stabilní
+#     virtuální IP přes kube-proxy. Hodí se, pokud by školní politika
+#     vyžadovala přístup přes ClusterIP – pak stačí v ConfigMapu změnit
+#     DB_HOST na `db-client`.
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  labels:
+    app.kubernetes.io/component: db
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/component: db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-client
+  labels:
+    app.kubernetes.io/component: db
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/component: db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

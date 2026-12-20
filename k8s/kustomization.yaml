@@ -1,0 +1,69 @@
+# =============================================================================
+# Kustomize – jedinny bod pro nastavení jména jmenného prostoru, image
+# a tagů. Skolní hodnoty (namespace, storageClass, ingress host, obraz) se
+# mění POUZE zde nebo přes `kustomize edit` – jednotlive manifesty jsou generic.
+#
+# Použití (po úpravě obrazů/hosta):
+#   kubectl apply -k k8s
+#   kubectl -n eshop wait --for=condition=complete job/migrate  (počkej na migrace)
+# =============================================================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Jmenný prostor – uprav podle školního clusteru (nebo nech 'eshop').
+namespace: eshop
+
+# Společné labely na všechny objekty (identifikace projektu).
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: eshop-app
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - backend-deployment.yaml
+  - backend-service.yaml
+  - frontend-deployment.yaml
+  - frontend-service.yaml
+  - db-statefulset.yaml
+  - db-service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - jobs/migrate-job.yaml
+  - backups/backup-cronjob.yaml
+
+# ---------------------------------------------------------------------------
+# NAHRAZENÍ OBRAZŮ – v manifestech jsou placeholder jména `eshop-backend` /
+# `eshop-frontend`; zde se mapují na skutečné GHCR image. Nahraď OWNER/REPO.
+# ---------------------------------------------------------------------------
+images:
+  - name: eshop-backend
+    newName: ghcr.io/OWNER/REPO-backend
+    newTag: latest
+  - name: eshop-frontend
+    newName: ghcr.io/OWNER/REPO-frontend
+    newTag: latest
+
+# ---------------------------------------------------------------------------
+# SECRET – do Kustomize NENÍ součástí (aby se skutečné hodnoty nedostaly do
+# repozitáře). Vytvoř ho ručně před aplikací (viz docs/deployment.md):
+#   kubectl -n eshop create secret generic eshop-secrets \
+#     --from-literal=DB_PASSWORD='...' \
+#     --from-literal=MYSQL_ROOT_PASSWORD='...' \
+#     --from-literal=JWT_SECRET_KEY='...'
+# A pro inicializaci DB z dumpu:
+#   kubectl -n eshop create configmap db-initdb \
+#     --from-file=01-eshop_parfemy.sql=db/initdb/01-eshop_parfemy.sql
+#
+# POMŮCKA: k8s/create-resources.ps1 vytvoří namespace + db-initdb + eshop-secrets
+# interaktivně (hesla se nevypisují do výstupu). Doporučeno před `kubectl apply -k k8s`.
+#
+# VARIANTA EXTERNÍ DB (škola spravuje MySQL): viz k8s/external-db.example.yaml –
+# vyň db-statefulset.yaml, db-service.yaml a backups/backup-cronjob.yaml ze
+# seznamu `resources` výše.
+#
+# SOUKROMÝ GHCR: pokud je balíček na GHCR nastavený jako Private, vytvoř ve
+# jmenném prostoru pull secret `ghcr-pull` (viz docs/deployment.md) a odkomentuj
+# `imagePullSecrets` v backend/frontend Deploymentech a migračním Jobu.
+# ---------------------------------------------------------------------------

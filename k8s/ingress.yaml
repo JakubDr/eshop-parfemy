@@ -1,0 +1,48 @@
+# =============================================================================
+# Ingress – jediný veřejný vstup aplikace. Cesty:
+#   /api → backend   (služba backend:80)
+#   /    → frontend  (služba frontend:80)
+#
+# UPRAVIT podle školy: `host` (school hostname), `ingressClassName`
+# (school ingress controller) a případný TLS zdroj certifikátu.
+# Manifest ZÁMĚRNĚ neobsahuje školní specifika – mění se jen zde.
+#
+# Pozn.: i bez cesty /api tady funguje API – Nginx frontendu má vlastní
+# reverzní proxy na backend. /api zde je bonus pro přímé testování API.
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eshop
+  labels:
+    app.kubernetes.io/component: ingress
+  # Příklad anotací (sepiš blok `annotations:` až budou potřeba):
+  #   annotations:
+  #     nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  #     cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  # UPRAV: jméno school ingress controlleru (`kubectl get ingressclass`)
+  # ingressClassName: nginx
+  rules:
+    - host: eshop.example.com   # UPRAV – school hostname
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+  # Příklad TLS (certifikát ve Secretu `eshop-tls`, ať už cert-manager nebo ručně):
+  # tls:
+  #   - hosts:
+  #       - eshop.example.com
+  #     secretName: eshop-tls
