@@ -40,12 +40,15 @@ resources:
 
 images:
   # GHCR vyzaduje MALA pismena v referenci (Velka `JakubDr` by byla InvalidImageName)
+  # v1.0.1 (2026-12-20): release PR #2 – stabilizacni a cz UX opravy;
+  # nasazeno rolling updatem POUZE obou Deploymentu (migracni Job se nespousti,
+  # schema bez zmen – revize 0003 zustava head). Rollback = predchozi revize.
   - name: eshop-backend
     newName: ghcr.io/jakubdr/eshop-parfemy-backend
-    newTag: "1.0.0"
+    newTag: "1.0.1"
   - name: eshop-frontend
     newName: ghcr.io/jakubdr/eshop-parfemy-frontend
-    newTag: "1.0.0"
+    newTag: "1.0.1"
 
 patches:
   - path: ingress-patch.yaml
