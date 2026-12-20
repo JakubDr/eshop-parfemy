@@ -1,6 +1,7 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
+import { cetnost } from "../cz";
 import ApiStatusBadge from "./ApiStatusBadge";
 
 export default function Header() {
@@ -27,7 +28,7 @@ export default function Header() {
           </svg>
           <span className="header__title">
             E-shop s parfémy
-            <small>eshop_parfemy · MySQL · FastAPI</small>
+            <small>školní demonstrační projekt</small>
           </span>
         </Link>
 
@@ -38,7 +39,7 @@ export default function Header() {
           <NavLink to="/kosik" className="header__link header__link--cart">
             Košík
             {cart.pocet_polozek > 0 ? (
-              <span className="cart-badge" aria-label={`${cart.pocet_polozek} kusů v košíku`}>
+              <span className="cart-badge" aria-label={`${cetnost(cart.pocet_polozek, "kus", "kusy", "kusů")} v košíku`}>
                 {cart.pocet_polozek}
               </span>
             ) : null}
