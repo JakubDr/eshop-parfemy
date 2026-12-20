@@ -3,9 +3,10 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { czk, fetchProductDetail } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
+import { cetnost } from "../cz";
 import FlaconPlaceholder from "../components/FlaconPlaceholder";
 import { ErrorBox, LoadingBox } from "../components/Status";
-import type { ProductDetail } from "../types";
+import { URCENI_LABEL, type ProductDetail } from "../types";
 
 function formatHodnoceni(value: number | null): string {
   return value === null ? "zatím nehodnoceno" : `★ ${value.toFixed(2).replace(".", ",")}`;
@@ -41,7 +42,7 @@ export default function ProductDetailPage() {
   useEffect(() => {
     const numericId = Number(id);
     if (!Number.isInteger(numericId) || numericId < 1) {
-      setError("Neplatná adresa produktu — ID musí být kladné celé číslo.");
+      setError("Neplatná adresa produktu – takové zboží v katalogu nenajdeme.");
       return;
     }
     const controller = new AbortController();
@@ -78,7 +79,7 @@ export default function ProductDetailPage() {
       </div>
       <div>
         <Link className="detail__back" to="/">
-          ← zpět na katalog
+          ← Zpět na katalog
         </Link>
         <p className="detail__brand">
           {product.znacka.nazev}
@@ -89,11 +90,11 @@ export default function ProductDetailPage() {
           <span className="badge badge--conc">{product.koncentrace}</span>
           <span className="badge badge--conc">{product.objem_ml} ml</span>
           <span className="badge badge--conc">
-            {product.kategorie.nazev} · {product.urceni}
+            {product.kategorie.nazev} · {URCENI_LABEL[product.urceni]}
           </span>
           <span className="badge badge--conc">{formatHodnoceni(product.hodnoceni)}</span>
           <span className={`badge ${product.skladem > 0 ? "badge--stock" : "badge--none"}`}>
-            {product.skladem > 0 ? `skladem ${product.skladem} ks` : "vyprodáno"}
+            {product.skladem > 0 ? `skladem ${cetnost(product.skladem, "kus", "kusy", "kusů")}` : "vyprodáno"}
           </span>
         </div>
         <p className="detail__price">{czk.format(product.cena)}</p>
@@ -148,7 +149,7 @@ export default function ProductDetailPage() {
         {product.popis ? (
           <p className="detail__desc">{product.popis}</p>
         ) : (
-          <p className="detail__desc">Popis výrobce zatím nebyl v databázi zadán.</p>
+          <p className="detail__desc">Popis výrobce zatím není k dispozici.</p>
         )}
         <table className="detail__table">
           <tbody>
@@ -160,7 +161,7 @@ export default function ProductDetailPage() {
                   <>
                     {" – "}
                     <a href={product.znacka.web} target="_blank" rel="noreferrer">
-                      web značky
+                      webové stránky značky
                     </a>
                   </>
                 ) : null}
@@ -179,19 +180,11 @@ export default function ProductDetailPage() {
               <td>{product.kategorie.nazev}</td>
             </tr>
             <tr>
-              <th scope="row">Učení</th>
-              <td>{product.urceni}</td>
-            </tr>
-            <tr>
-              <th scope="row">Kategorie aktivní</th>
-              <td>{product.kategorie.aktivni ? "ano" : "ne"}</td>
+              <th scope="row">Určení</th>
+              <td>{URCENI_LABEL[product.urceni]}</td>
             </tr>
           </tbody>
         </table>
-        <p className="detail__desc" style={{ marginTop: "1.4rem" }}>
-          * Obrázek je důstojná ilustrační náhrada — databáze zatím neobsahuje
-          tabulku s produktovými fotografiemi.
-        </p>
       </div>
     </div>
   );

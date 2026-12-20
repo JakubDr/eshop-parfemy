@@ -6,8 +6,9 @@ import { CartProvider } from "./cart";
 import App from "./App";
 import "./styles.css";
 
-// StrictMode v DEV dvakrát volá efekty – díky AbortSignalu to harmless.
-// Pořadí providerů: AuthProvider MUSÍ být nad CartProviderem (košík čte auth).
+// StrictMode v DEV volá efekty dvakrát – díky správaní AbortSignalu je
+// druhé volání v pořádku. Pořadí providerů: AuthProvider MUSÍ být nad
+// CartProviderem, protože košík čte stav přihlášení.
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>

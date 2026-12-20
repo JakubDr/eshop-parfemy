@@ -32,7 +32,7 @@ export default function ApiStatusBadge() {
     <div className="header__status" title="Stav API + databáze">
       <span className={`status-dot ${status === "ok" ? "status-dot--ok" : ""}`} />
       {status === "checking"
-        ? "zjišťuji stav…"
+        ? "ověřuji dostupnost…"
         : status === "ok"
           ? "API + databáze běží"
           : "API nedostupné"}

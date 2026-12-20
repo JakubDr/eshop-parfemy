@@ -74,7 +74,7 @@ export default function AdminOrderDetailPage() {
     <>
       <div className="admin__head">
         <Link to="/admin" className="detail__back">
-          ← zpět na přehled
+          ← Zpět na přehled
         </Link>
         <h1 className="order__title">
           Objednávka #{order.objednavka_id}
@@ -82,7 +82,11 @@ export default function AdminOrderDetailPage() {
         </h1>
       </div>
 
-      {actionError ? <p className="auth__error">{actionError}</p> : null}
+      {actionError ? (
+        <p className="auth__error" role="alert">
+          {actionError}
+        </p>
+      ) : null}
 
       <div className="order__grid">
         <section className="order__block">
@@ -91,7 +95,7 @@ export default function AdminOrderDetailPage() {
             <thead>
               <tr>
                 <th>Produkt</th>
-                <th className="num">KS</th>
+                <th className="num">Kusů</th>
                 <th className="num">Součet</th>
               </tr>
             </thead>
@@ -156,7 +160,7 @@ export default function AdminOrderDetailPage() {
             </p>
             <p className="order__muted">
               Dopravce: {order.dopravce_nazev}
-              {order.tracking_kod ? ` · tracking: ${order.tracking_kod}` : ""}
+              {order.tracking_kod ? ` · sledovací kód: ${order.tracking_kod}` : ""}
             </p>
             {order.poznamka ? <p className="order__note">Komentář zákazníka: {order.poznamka}</p> : null}
           </section>

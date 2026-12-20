@@ -27,11 +27,11 @@ publikace). Jména:
 
 Lokální build + push (až bude Docker):
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
-docker build -f backend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-backend:v0.1.0 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-frontend:v0.1.0 frontend
-docker push ghcr.io/<OWNER>/<REPO>-backend:v0.1.0
-docker push ghcr.io/<OWNER>/<REPO>-frontend:v0.1.0
+cd <kořen repozitáře>/eshop-app
+docker build -f backend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-backend:v1.0.1 backend
+docker build -f frontend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-frontend:v1.0.1 frontend
+docker push ghcr.io/<OWNER>/<REPO>-backend:v1.0.1
+docker push ghcr.io/<OWNER>/<REPO>-frontend:v1.0.1
 ```
 Balíček GHCR je výchoze **Private** – pro cluster ho buď nastavíš na
 **Public** (GitHub → Packages → <balíček> → Package settings → Make
@@ -42,7 +42,7 @@ v `k8s/backend-deployment.yaml`).
 
 Tajemství se **nikdy** nedostávají do repozitáře. Doporučený postup:
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+cd <kořen repozitáře>/eshop-app
 .\k8s\create-resources.ps1        # ptá se na hesla skrytě (SecureString)
 ```
 …nebo ručně (PowerShell):
@@ -88,7 +88,7 @@ Přehled klíčů:
 ## 4. Aplikace + migrace (postup po sobě)
 
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+cd <kořen repozitáře>/eshop-app
 kubectl diff -k k8s                # preview – vždy zkontrolovat
 kubectl apply -k k8s
 kubectl -n eshop get pods -w       # náběh: db-0 nejdřív, pak backend/frontend
@@ -164,7 +164,7 @@ Ověřeno 2026-12-20 (VERIFIED): `https://eshop.kube.sspu-opava.cz/` – katalog
 ## 6. Aktualizace verze a rollback
 
 ```powershell
-# k8s/kustomization.yaml: newTag: v0.2.0 (novy tag od CI)
+# k8s/kustomization.yaml: newTag: v1.0.1 (novy tag od CI)
 kubectl apply -k k8s
 kubectl -n eshop rollout status deployment/backend
 kubectl -n eshop rollout status deployment/frontend

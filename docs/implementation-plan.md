@@ -11,16 +11,20 @@
 - [x] Frontend: katalog + detail produktu, načtení z API, stavy načtení/chyba/prázdný výsledek
 - [x] pytest (logika nad náhradou SQLite + marker `integration` pro MySQL)
 - [x] dokumentace (README, architecture, kubernetes-plan)
-- [ ] ověření reálným Dockerem (na tomto stroji Docker chybí – viz report)
-- [ ] `alembic stamp` + `upgrade` proti běžící DB (až po Dockeru / K8s)
+- [x] ověření reálným Dockerem – provedeno v CI na GitHubu (testy + build)
+      a nasazením na školním clusteru (2026-12-20)
+- [x] `alembic stamp` + `upgrade` proti běžící DB – provedeno migračním
+      Jobem na clusteru (2026-12-20)
 
 ## Fáze 2 – účty, košík, objednávka zapsaná do DB (HOTOVO)
 
 - [x] tabulka `uzivatel` (1:0..1 na zakaznik) + role, Argon2id hash, přihlášení JWT
 - [x] idempotency klíč proti duplicitní objednávce (vlastnictví ošetřeno – replay cizího klíče je 409)
 - [x] `POST /api/orders` v transakci + `SELECT ... FOR UPDATE` na `parfem.skladem`
-- [x] správa katalogu (admin) s Pydantic validacemi formátu (e-mail, PSČ, telefon)
-- [x] historie objednávek zákazníka + detail + přechody stavu (pravidla na backendu)
+- [x] Pydantic validace formátu (e-mail, PSČ, telefon) – vstup od zákazníka
+- [ ] správa katalogu přes admin API – ve plánu (admin API zatím spravuje jen objednávky)
+- [x] historie objednávek zákazníka + detail; přechody stavu mění admin přes
+      `/api/admin/orders/{id}/status` (pravidla hájí backend)
 - [x] `/api/shipping` – checkout si ceny dopravy bere z DB (ne hardcode)
 - [x] admin CLI `python -m app.cli_create_admin` (registrace vždy jen zakaznik)
 - [x] frontend: přihlášení/registrace, košík, checkout, historie objednávek, admin rozhraní
@@ -34,9 +38,10 @@
 - [x] hlídání `celkova_cena` vs. položky – aplikacní stráž (výpočet backendem
       při checkoutu; trigger dump nic takového neobsahuje)
 
-## Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – READY FOR DEPLOYMENT
+## Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – DOKONČENO 2026-12-20 (NASAZENO + OVĚŘENO)
 
-- [x] konečný stav testů: 108 unit + 12 integration (skip bez MySQL), tsc/build čisté
+- [x] konečný stav testů: 118 unit + 12 integration (lokálně skip bez MySQL –
+      vyžadují env `TEST_MYSQL_URL`; v CI všech 130 PASS), pokrytí unit testy 92 %
 - [x] bezpečnostní review (vlastnictví zdrojů, idempotency scoped, ceny počítané
       z DB, JWT/sessionStorage, CORS, DSN bez hesla v logu) + oprava 2 nalezených bugů
 - [x] produkční Docker: `backend/Dockerfile.prod` (non-root, HEALTHCHECK),
@@ -49,9 +54,13 @@
       zálohovací CronJob, varianta externí DB
 - [x] dokumentace: README, architecture, deployment, github, release-checklist,
       migrations, kubernetes-plan, implementation-plan (aktualizace)
-- [ ] push na GitHub + první běh CI (čeká na souhlas – zatím nic nepushnuto)
-- [ ] publikace image na GHCR (až po souhlasu + zeleném CI)
-- [ ] nasazení na školní K8s (čeká na přístup + souhlas; postup `docs/deployment.md`)
+- [x] push na GitHub + běh CI – zelený (poslední běh `main` SUCCESS, 2026-12-20)
+- [x] publikace image na GHCR – workflow „Publish Images (GHCR)“ na tagu
+      `v1.0.0` SUCCESS: `ghcr.io/jakubdr/eshop-parfemy-backend:1.0.0`,
+      `ghcr.io/jakubdr/eshop-parfemy-frontend:1.0.0`
+- [x] nasazení na školní K8s – k3s cluster `https://eshop.kube.sspu-opava.cz/`
+      (node `sspu-worker-5`), ověřeno 2026-12-20; GitHub Release
+      „v1.0.0 – e-shop s parfemy (nasazeno + overeno)“ publikován
 
 ## Fáze 4 – obsahová rozšíření (NEHOTOVO)
 
@@ -59,10 +68,12 @@
 - [ ] `adresa_zakaznika` (více adres, default flag), `slevovy_kupon`, `hodnoceni_parfemu`
 - [ ] přesun `urceni` z kategorie na parfém (migrace + datový přesun)
 
-## Fáze 5 – Kubernetes (škola) – realizace započata
+## Fáze 5 – Kubernetes (škola) – DOKONČENO 2026-12-20
 - manifesty + Kustomize + skripty jsou v `k8s/` (Fáze nasazení výše);
-  nasazení samotné + ověření prohlížečem proběhnou až po přístupu ke clusteru
-  a souhlasu – viz `docs/deployment.md` + `docs/release-checklist.md`
+  nasazení na školní k3s cluster + ověření proběhly 2026-12-20
+  (`https://eshop.kube.sspu-opava.cz/`, node `sspu-worker-5`); denní zálohy
+  běží přes CronJob (PVC, retention 7 kopií) – postup viz
+  `docs/deployment.md` + `docs/release-checklist.md`
 
 ## Pracovní zvyklosti
 - Každá fáze = samostatné commity (větev + PR styl).

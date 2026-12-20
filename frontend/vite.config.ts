@@ -17,6 +17,16 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_API_PROXY || "http://localhost:8001",
           changeOrigin: true,
         },
+        // Rychlá pomůcka pro ladění – Swagger UI FastAPI je dostupné i zde,
+        // aby odkaz v patičce fungoval stejně jako v produkci přes nginx.
+        "/docs": {
+          target: env.VITE_API_PROXY || "http://localhost:8001",
+          changeOrigin: true,
+        },
+        "/openapi.json": {
+          target: env.VITE_API_PROXY || "http://localhost:8001",
+          changeOrigin: true,
+        },
       },
     },
     preview: {

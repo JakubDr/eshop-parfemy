@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Brand, Category, Filters, SortOption } from "../types";
+import { URCENI_LABEL } from "../types";
 
 const SORTS: { value: SortOption; label: string }[] = [
   { value: "cena_asc", label: "cena ↑ (nejlevnější)" },
@@ -78,7 +79,7 @@ export default function FilterBar({ brands, categories, filters, onPatch, onRese
           <option value="">všechny</option>
           {categories.map((cat) => (
             <option key={cat.kategorie_id} value={cat.kategorie_id}>
-              {cat.nazev} ({cat.urceni})
+              {cat.nazev} ({URCENI_LABEL[cat.urceni]})
             </option>
           ))}
         </select>

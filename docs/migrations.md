@@ -1,14 +1,17 @@
 # Správa schématu přes Alembic – návod po zpřístupnění Dockeru
 
-Stav dosud: migrace jsou **napsané a strojem ověřené** (`alembic upgrade head --sql`
-vyrenderoval kompletní MySQL DDL bez chyby) a jsou **zabudované do automatických
-cest** – CI je aplikuje živě na dočasné MySQL 8.4 (`.github/workflows/ci.yml`:
-dump → integrační testy → `stamp 0001_baseline` → `upgrade head` → kontrola
-vzniklých tabulek) a Kubernetes migrační Job je aplikuje idempotentně
-(`k8s/jobs/migrate-job.yaml` + `backend/k8s_migrate.sh`, který **nejdřív
-ověří tabulky dumpu**). Na tomto stroji však MySQL neběží a **proti žádné
-skutečné databázi (školské ani vývojové) zatím nic provedeno nebylo** –
-platí proto všechna níže uvedená pravidla.
+Stav dosud: migrace jsou **napsané, strojem ověřené a živě vyzkoušené na
+izolované MySQL 8.4.2** (chain `stamp 0001_baseline` → `upgrade head` →
+`downgrade` → novamente `upgrade head` proběhl bez chyby na čerstvé
+kopii školního dumpu; viz `docs/PROJECT_STATUS.md`). Jsou **zabudované do
+automatických cest** – CI je aplikuje živě na dočasné MySQL 8.4
+(`.github/workflows/ci.yml`: dump → integrační testy → `stamp 0001_baseline`
+→ `upgrade head` → kontrola vzniklých tabulek) a Kubernetes migrační Job je
+aplikuje idempotentně (`k8s/jobs/migrate-job.yaml` +
+`backend/k8s_migrate.sh`, který **nejdřív ověří tabulky dumpu**). Živě běží
+na produkční DB nasazené na student-cluster (Job proběhl při nasazení
+v1.0.0). **Na školské ani vývojové DB nic provedeno nebylo** – platí proto
+všechna níže uvedená pravidla.
 
 ## Situace po `docker compose up -d --build`
 
@@ -21,7 +24,7 @@ platí proto všechna níže uvedená pravidla.
 ## Přesný postup označení baseline + aplikace rozšíření
 
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+cd <kořen repozitáře>/eshop-app
 docker compose up -d --build
 docker compose ps                          # db je healthy
 
@@ -74,8 +77,8 @@ kroku znamená chybnou migraci dřív, než se vůbec sahá na databázi.
 1. **CI** – `.github/workflows/ci.yml`, job `backend-integration`:
    dočasná MySQL služba → nahraje školní dump → spustí integrační testy
    na čistém dumpu → `alembic stamp 0001_baseline` + `upgrade head` → ověří
-   vznik tabulek fáze 2. DB je po jobu zahozena. Je to první ověřená
-   živá aplikace migrací na MySQL 8.4 – proběhne při prvním push na GitHub.
+   vznik tabulek fáze 2. DB je po jobu zahozena. Ověřeno živě na MySQL 8.4
+   při každém push na GitHub (CI běží od nasazení v1.0.0).
 2. **Kubernetes** – `k8s/jobs/migrate-job.yaml` spouští
    `backend/k8s_migrate.sh` (zapečen v produkčním backend image):
    - krok 1: ověří přes SQLAlchemy `inspect`, že v DB skutečně jsou

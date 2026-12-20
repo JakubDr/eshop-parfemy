@@ -205,6 +205,31 @@ a:hover { text-decoration: underline; }
 .field input:focus, .field select:focus, .field__area:focus { outline: 2px solid color-mix(in srgb, var(--gold) 60%, transparent); border-color: var(--gold); }
 .field__area { resize: vertical; min-height: 46px; }
 .field__hint { display: block; margin-top: 0.3rem; font-size: 0.75rem; color: var(--ivory-dim); }
+
+/* Chyba po poli – čtečka + zrak obě. */
+.field--invalid input, .field--invalid select { border-color: var(--danger); }
+.field__error { display: block; margin-top: 0.3rem; font-size: 0.78rem; color: #e6b3b3; }
+
+/* pole hesla s tlačítkem zobrazit/skrýt uvnitř – pole zůstává plné šířky */
+.heslo-obdelka { position: relative; display: block; }
+.heslo-obdelka input { width: 100%; padding-right: 5.5rem; }
+.heslo-prepinac {
+  position: absolute; right: 0.45rem; top: 50%; transform: translateY(-50%);
+  padding: 0.3rem 0.55rem; border: 0; border-radius: 7px; background: transparent;
+  color: var(--gold-soft); font-size: 0.75rem; font-weight: 600; cursor: pointer;
+}
+.heslo-prepinac:hover { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+
+/* decentní trvalý pruh – školní demo (neobtěžuje, neblokuje klikání) */
+.demo-ribbon {
+  position: sticky; top: 0; z-index: 50; text-align: center;
+  padding: 0.3rem 0.8rem; font-size: 0.74rem; letter-spacing: 0.06em;
+  background: color-mix(in srgb, var(--gold) 14%, var(--bg)); color: var(--gold-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 30%, var(--line));
+}
+
+/* viditelný fokus i pro klávesnici – a11ybaseline napříč UI */
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 @media (max-width: 560px) { .form__row { grid-template-columns: 1fr; } }
 
@@ -265,8 +290,12 @@ a:hover { text-decoration: underline; }
 }
 
 /* === flash u karetních / detailních tlačítek ========================= */
-.card__link { position: absolute; inset: 0; z-index: 1; border-radius: var(--radius); }
+/* Overlay odkazu NESMí seřiznout tlačítka karty – viz audit P0 (kliki na
+   „Do košíku“ propadal skrz neviditelný odkaz celé karty). Overlay je pod
+   ovládacími prvky, text a obrázek zůstávají kliknutelné pro navigaci. */
+.card__link { position: absolute; inset: 0; z-index: 0; border-radius: var(--radius); }
 .card { position: relative; }
+.card__row, .card__flash { position: relative; z-index: 1; }
 .card__flash { margin: 0; font-size: 0.78rem; padding: 0.35rem 0.55rem; border-radius: 8px; }
 .card__flash--ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: #c3e0bf; }
 .card__flash--err { background: color-mix(in srgb, var(--danger) 16%, transparent); color: #e6b3b3; }

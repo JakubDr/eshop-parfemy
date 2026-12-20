@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { czk } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
-import type { ProductBrief } from "../types";
+import { cetnost } from "../cz";
+import { URCENI_LABEL, type ProductBrief } from "../types";
 import FlaconPlaceholder from "./FlaconPlaceholder";
 
 export default function ProductCard({ product }: { product: ProductBrief }) {
@@ -39,14 +40,14 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
       <span className="card__brand">{product.znacka_nazev}</span>
       <h3 className="card__name">{product.nazev}</h3>
       <span className="card__meta">
-        {product.kategorie_nazev} · {product.urceni} · {product.objem_ml} ml
+        {product.kategorie_nazev} · {URCENI_LABEL[product.urceni]} · {product.objem_ml} ml
       </span>
       <div className="card__row">
         <span className="card__meta">
           {hodnoceni ? `★ ${hodnoceni}` : "zatím nehodnoceno"}
         </span>
         <span className={`badge ${product.skladem > 0 ? "badge--stock" : "badge--none"}`}>
-          {product.skladem > 0 ? `skladem ${product.skladem} ks` : "vyprodáno"}
+          {product.skladem > 0 ? `skladem ${cetnost(product.skladem, "kus", "kusy", "kusů")}` : "vyprodáno"}
         </span>
       </div>
       <div className="card__row">
@@ -56,7 +57,7 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
           className="btn btn--gold btn--sm"
           onClick={pridat}
           disabled={product.skladem === 0 || busy}
-          title={product.skladem === 0 ? "Vyprodáno" : "Přidat 1 ks do košíku"}
+          title={product.skladem === 0 ? "Vyprodáno" : "Přidat 1 kus do košíku"}
         >
           {product.skladem === 0 ? "Vyprodáno" : "Do košíku"}
         </button>

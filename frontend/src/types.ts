@@ -123,6 +123,13 @@ export const METODA_PLATBY_LABEL: Record<MetodaPlatby, string> = {
   hotovost: "Hotovost při předání",
 };
 
+/** Český label pro databázové enum `urceni` – v UI nikdy nezobrazujeme syrovou hodnotu. */
+export const URCENI_LABEL: Record<Urceni, string> = {
+  damska: "Dámská",
+  panska: "Pánská",
+  unisex: "Unisex",
+  detska: "Dětská",
+};
 /** Povolené přechody stavů – MUSÍ zůstat zrcadlem POVOLENE_PRECHODY v backendu. */
 export const POVOLENE_PRECHODY: Record<StavObjednavky, StavObjednavky[]> = {
   nova: ["zaplacena", "stornovana"],

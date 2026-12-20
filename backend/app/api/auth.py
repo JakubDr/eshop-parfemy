@@ -28,6 +28,12 @@ logger = logging.getLogger("eshop.auth")
 router = APIRouter(prefix="/auth", tags=["Autentizace"])
 
 
+def _maskovany_email(email: str) -> str:
+    """E-mail pro log bez PII: ponecháme jen první znak a doménu."""
+    local, _, domena = email.partition("@")
+    return f"{local[:1]}***@{domena}" if domena else "***"
+
+
 def _user_out(user: Uzivatel) -> UserOut:
     return UserOut(
         uzivatel_id=user.uzivatel_id,
@@ -80,7 +86,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
         raise HTTPException(
             status_code=409, detail="Tento e-mail už je zaregistrovaný."
         ) from None
-    logger.info("Nový zákaznický účet %s", ucet.email)
+    logger.info("Nový zákaznický účet %s", _maskovany_email(ucet.email))
     return _vydani_tokenu(ucet)
 
 
@@ -90,7 +96,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     odpověď bez prozrazení, jestli existuje e-mail."""
     ucet = db.execute(select(Uzivatel).where(Uzivatel.email == payload.email)).scalar_one_or_none()
     if ucet is None or not overeni_hesla(ucet.heslo_hash, payload.heslo):
-        logger.warning("Neúspěšné přihlášení na e-mail %s", payload.email)
+        logger.warning("Neúspěšné přihlášení – e-mail %s", _maskovany_email(payload.email))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Nesprávný e-mail nebo heslo.",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchBrands, fetchCategories, fetchProducts } from "../api";
+import { cetnost } from "../cz";
 import FilterBar from "../components/FilterBar";
 import Pagination from "../components/Pagination";
 import ProductCard from "../components/ProductCard";
@@ -72,9 +73,9 @@ export default function CatalogPage() {
       <div className="page-head">
         <div>
           <h1>Katalog parfémů</h1>
-          <p>Vůně se načítají přímo z databáze — žádné nasleposazené vzorky.</p>
+          <p>Vůně se zobrazují z aktuální nabídky – žádné naslepo nasazené vzorky.</p>
         </div>
-        {products ? <span className="result-count">{products.total} parfémů ve výběru</span> : null}
+        {products ? <span className="result-count">{cetnost(products.total, "parfém", "parfémy", "parfémů")} ve výběru</span> : null}
       </div>
 
       {metaError ? (

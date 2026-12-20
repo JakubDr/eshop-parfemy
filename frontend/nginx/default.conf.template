@@ -35,6 +35,19 @@ server {
         proxy_set_header X-Forwarded-Proto   $scheme;
     }
 
+    # Dokumentace API – Swagger UI FastAPI + its schema. Odkaz v patičce
+    # tak funguje stejně v produkci jako při lokálním vývoji přes Vite.
+    location = /docs {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+    location = /openapi.json {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+    }
+
     # React Router (SPA) – neznámá cesta vrátí index.html, ten vyrenderuje route.
     location / {
         try_files $uri $uri/ /index.html;
