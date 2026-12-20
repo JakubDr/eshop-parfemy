@@ -140,6 +140,12 @@ Co overlay řeší (proti upstream `k8s/`):
   po opravě pluginu školy lze odstranit)
 - `base/frontend-deployment.yaml`: `nginx-conf` emptyDir na `/etc/nginx/conf.d`
   (stejný fix je kini i upstream)
+- `base/backup-cronjob.yaml` + `backup-nodeaffinity-patch.yaml`: zálohy
+  `mysqldump` přes TCP každou noc 03:00 do PVC `backup-claim` (2 Gi,
+  csi-rbd-sc, retention 7 souborů); patch přidává `fsGroup: 1000` (zápis do
+  Ceph RBD PVC) a `nodeAffinity NotIn workernew2-stud`. Ověřeno testovacím
+  jobem 2026-12-20: dump 7,3 kB gzip / 31,7 kB raw, 15× CREATE TABLE,
+  `gzip -t` OK.
 
 Vytvořeno out-of-band (ne v overlayi, aby se hodnoty nedostaly do Gitu):
 `eshop-secrets` (DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET_KEY – generováno

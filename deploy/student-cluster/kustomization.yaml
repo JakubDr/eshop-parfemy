@@ -1,10 +1,11 @@
 # =============================================================================
 # OVERLAY pro skolni k3s cluster (Rancher projekt p-6dsz7, ns hodiny).
-# Neni soucasti repozitare – neni commitnuty. Hodnoty ziskany diagnostikou:
+# Hodnoty ziskany diagnostikou clusteru (nic je hádán):
 #   ingress class: nginx, wildcard DNS *.kube.sspu-opava.cz,
 #   cert-manager ClusterIssuer `letsencrypt-prod` (pouziva ho i skolni app `xxx`),
 #   default StorageClass csi-rbd-sc (Ceph RBD).
-# Pouziti:  kubectl -n hodiny ... +  kubectl apply -k deploy/student-cluster
+# Nasazeno + overeno 2026-12-20 (E2E 15/15 PASS pres verejnou HTTPS URL).
+# Pouziti:  $env:KUBECONFIG=<school kubeconfig>  +  kubectl apply -k deploy/student-cluster
 # =============================================================================
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -28,6 +29,9 @@ resources:
   - base/db-service.yaml
   - base/migrate-job.yaml
   - base/ingress.yaml
+  # Zálohy: mysqldump pres TCP do vlastního PVC (DB PVC se n mountuje),
+  # RWO – viz patch niže (nodeAffinity + fsGroup).
+  - base/backup-cronjob.yaml
   # NetworkPolicy jen ve skalovanych variantach (BEZ default-deny – v ns hodiny
   # zije jina skolni aplikace `xxx`, kterou by globalni deny zabil).
   - np-allow-frontend.yaml
@@ -52,3 +56,7 @@ patches:
     target:
       kind: ConfigMap
       name: backend-config
+  - path: backup-nodeaffinity-patch.yaml
+    target:
+      kind: CronJob
+      name: mysql-backup

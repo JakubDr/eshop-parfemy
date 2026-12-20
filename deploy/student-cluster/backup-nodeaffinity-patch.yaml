@@ -1,0 +1,33 @@
+# =============================================================================
+# Patch nad CronJobem `mysql-backup` – skolni specifika:
+#  1) nodeAffinity NotIn workernew2-stud – node plugin Ceph CSI na tomto uzlu
+#     ma trvale zaseknutou MountDevice (Aborted: already exists); job by tam
+#     natrvalo uvizl. Po oprave pluginu skoly lze odstranit (stejne jako u db).
+#  2) fsGroup 1000 – PVC `backup-claim` je na Ceph RBD mountnuty jako root,
+#     neprivilegovany user 1000 by bez fsGroup nemel do /backups psat.
+# =============================================================================
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: NotIn
+                        values:
+                          - workernew2-stud
