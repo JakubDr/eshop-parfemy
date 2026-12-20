@@ -1,12 +1,18 @@
 # Release checklist – před každým nasazením (školský Kubernetes)
 
+> **Stav (2026-12-20):** verze 1.0.0 nasazena na školním k3s clusteru
+> `https://eshop.kube.sspu-opava.cz/` (node `sspu-worker-5`) – ověřeno.
+> Tento checklist je opakovaný postup pro další nasazení / aktualizaci.
+
 Projdi všech 10 bloků. Bod, který na tomto stroji ověřit nelze (Docker,
 cluster), převezmi od toho, kdo přístup má (CI / správce školy) – nic
 nevynechávat.
 
 ## 1. Kód a testy (lokálně)
 - [ ] `git status` – čistý pracovní strom
-- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → **108 passed, 12 skipped**
+- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → **118 passed, 12 skipped**
+      (12 vyžaduje MySQL – marker `integration`, env `TEST_MYSQL_URL`;
+      pokrytí unit testy 92 %)
 - [ ] `cd frontend; cmd /c npm run typecheck` → bez chyby
 - [ ] `cmd /c npm run build` → produkční build bez chyby
 - [ ] `git diff --check` → prázdný (žádné whitespace chyby)
@@ -54,7 +60,8 @@ nevynechávat.
 - [ ] `kubectl -n <ns> get pods` – všechny Running/Completed
 
 ## 7. Funkční ověření po nasazení
-- [ ] `https://<school-host>/api/health` → `{"status":"ok","database":true}`
+- [ ] `https://<school-host>/api/health` → `{"status":"ok","db":"ok","db_check_ms":<ms>}`
+      (pro ověřenou verzi 1.0.0: `https://eshop.kube.sspu-opava.cz/api/health`)
 - [ ] katalog načítá produkty z DB (ne prázdný seznam)
 - [ ] registrace + přihlášení fungují; token je v sessionStorage (ne cookie)
 - [ ] košík: přidání položky přežije F5 (sessionStorage)
@@ -80,5 +87,6 @@ nevynechávat.
 ## 10. Po skončení (předání stavu)
 - [ ] tag `v*` + poznámka k releasu (co se změnilo, odkaz na CI běh)
 - [ ] zápis do `docs/`, pokud bylo něco zjištěno (např. školní specifika)
-- [ ] stav v protokolu školy: "NASAZENO" teprve po ověření §7
-      (do té doby jen "READY FOR DEPLOYMENT")
+- [ ] stav v protokolu školy: „NASAZENO“ teprve po ověření §7
+      (do té doby jen „READY FOR DEPLOYMENT“) – u verze 1.0.0 splněno a
+      zápis proběhl (2026-12-20)

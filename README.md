@@ -4,10 +4,12 @@ Vývojový projekt vycházející ze školního databázového návrhu
 (`docs/original/` – read-only archiv, SHA-256 ověřeno). Tři vrstvy:
 **MySQL 8.4 → FastAPI → React/TS**.
 
-> **Stav: READY FOR DEPLOYMENT.** Kód, testy, produkční Docker obrazy,
-> CI/CD workflow i Kubernetes manifesty jsou dokončeny a strojem ověřeny.
-> **Nic není nasazeno** – tento stroj nemá Docker ani přístup ke školnímu
-> clusteru; co musí ověřit člověk, je v sekci „Co zatím ověřeno není“.
+> **Stav: VERZE 1.0.0 NASAZENA A OVĚŘENA (2026-12-20).** Aplikace běží na
+> školním k3s clusteru `https://eshop.kube.sspu-opava.cz/` (node
+> `sspu-worker-5`). CI je zelený (poslední běh `main` SUCCESS), obrazy jsou
+> publikovány na GHCR a GitHub Release `v1.0.0` je publikován; DB zálohy
+> běží denně přes CronJob uvnitř clusteru. Podrobnosti v sekci
+> „Co je ověřeno (2026-12-20)“ níže.
 
 ## Co je hotovo
 
@@ -21,12 +23,13 @@ Vývojový projekt vycházející ze školního databázového návrhu
 - registrace a přihlášení: Argon2id + JWT (token žije v paměti + sessionStorage)
 - trvalý košík v DB (UNIQUE kosík×parfém), transakční checkout s
   `SELECT ... FOR UPDATE` (MySQL) a idempotency klíčem proti duplicitě
-- historie objednávek zákazníka, admin API (katalog + objednávky + zákazníci),
+- historie objednávek zákazníka, admin API (zatím objednávky – správa
+  katalogu a zákazníků je ve plánu),
   CLI `python -m app.cli_create_admin` pro prvního admina
 - skladový ledger `skladovy_pohyb` + audit přechodů stavu objednávky
 - Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history`
 
-**Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy)**
+**Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – DOKONČENO 2026-12-20, NASAZENO + OVĚŘENO**
 - `backend/Dockerfile.prod` – uvicorn, neprivilegovaný uživatel, HEALTHCHECK
 - `frontend/Dockerfile.prod` – vícestupňový build → `nginx-unprivileged`
   (SPA fallback + reverzní proxy na backend, konfigurovatelná env)
@@ -47,7 +50,7 @@ Vývojový projekt vycházející ze školního databázového návrhu
 ## 1) Lokální vývoj (Docker Compose)
 
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+cd <kořen repozitáře>/eshop-app
 copy .env.example .env          # + doplň vygenerovaná hesla (viz README níže)
 docker compose up -d --build
 docker compose ps               # všechny služby healthy/running
@@ -68,7 +71,8 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -q
-# → 108 passed, 12 skipped (12 vyžaduje MySQL – marker `integration`)
+# → 118 passed, 12 skipped (12 vyžaduje MySQL – marker `integration`,
+#   env TEST_MYSQL_URL; pokrytí unit testy 92 %)
 ```
 ```powershell
 cd frontend
@@ -77,7 +81,8 @@ cmd /c npm run typecheck
 cmd /c npm run build
 ```
 Stejné kroky běží automaticky v CI + navíc 12 integračních testů nad MySQL 8.4
-s reálnou aplikací migrací (`.github/workflows/ci.yml`).
+s reálnou aplikací migrací (`.github/workflows/ci.yml`) – CI je zelený
+(poslední běh `main` SUCCESS, 2026-12-20).
 
 ## 3) Produkční obrazy
 
@@ -87,7 +92,11 @@ docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:v0.0
 ```
 Publikaci na GHCR řeší workflow `release.yml` (tag `v*`) – viz `docs/github.md`.
 
-## 4) Kubernetes – připraveno, nenasazeno
+## 4) Kubernetes – NASAZENO (verze 1.0.0, 2026-12-20)
+
+Balíček je aplikován na školním k3s clusteru `https://eshop.kube.sspu-opava.cz/`
+(node `sspu-worker-5`) a ověřen. Příkazový postup níže slouží pro opětovné
+nasazení nebo aktualizaci:
 
 ```powershell
 .\k8s\create-resources.ps1     # namespace + ConfigMap s dumpem + Secret (interaktivně)
@@ -98,7 +107,7 @@ kubectl -n eshop wait pod/db-0 --for=condition=ready --timeout=10m
 kubectl -n eshop wait job/migrate --for=condition=complete --timeout=10m
 ```
 Kompletní postup, zálohy, obnova, varianta externí DB: **`docs/deployment.md`**.
-Před každým nasazením projdi **`docs/release-checklist.md`**.
+Před každým **dalším** nasazením projdi **`docs/release-checklist.md`**.
 
 ## Bezpečnostní pravidla (držme je)
 
@@ -151,14 +160,19 @@ eshop-app/
 | `docs/audit-summary.md` | shrnutí auditu školních podkladů |
 | `docs/original/` | archiv školních podkladů – **NESAHAT** (read-only) |
 
-## Co zatím ověřeno není (musí člověk/cluster)
+## Co je ověřeno (2026-12-20 – nasazení verze 1.0.0)
 
-1. `docker compose up -d --build` + plný prohlížečový flow (stroj nemá Docker).
-2. Integrační testy proti školní MySQL (v CI poběží na dočasné službě
-   při prvním pushi – ten zatím bez souhlasu neproběhl).
-3. Sestavení + push image na GHCR (až po souhlasu a prvním zeleném CI).
-4. Nasazení na školní cluster – postup v `docs/deployment.md`, před ním
-   `docs/release-checklist.md`; škola musí sdělit hostname, ingress class,
-   StorageClass a přístupová práva (viz tamtéž).
-5. Živý `alembic stamp`/`upgrade` proti školní DB (skript `k8s_migrate.sh`
-   DB před stampem sám ověří – použij jen jeho, nikdy ruční stamp naslepo).
+1. CI na GitHubu – zelený (poslední běh `main` SUCCESS), včetně 12
+   integračních testů nad MySQL 8.4 s reálnou aplikací migrací.
+2. Build + push image na GHCR přes workflow „Publish Images (GHCR)“ na tagu
+   `v1.0.0` (běh SUCCESS): `ghcr.io/jakubdr/eshop-parfemy-backend:1.0.0`,
+   `ghcr.io/jakubdr/eshop-parfemy-frontend:1.0.0`.
+3. GitHub Release „v1.0.0 – e-shop s parfemy (nasazeno + overeno)“ publikován.
+4. Nasazení na školní k3s cluster `https://eshop.kube.sspu-opava.cz/`
+   (node `sspu-worker-5`) + ověření chodu aplikace.
+5. Denní zálohy DB běží přes CronJob uvnitř clusteru (PVC, retention 7 kopií).
+6. Živá migrace Alembicem proběhla migračním Jobem (idempotentní
+   `k8s_migrate.sh`: ověření dumpu → `stamp 0001_baseline` → `upgrade head`).
+   Nikdy nepoužívej ruční `alembic stamp head` – přeskočil by migrace.
+
+Co zbývá: obsahová rozšíření (Fáze 4) – viz `docs/implementation-plan.md`.

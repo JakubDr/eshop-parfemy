@@ -1,11 +1,12 @@
 # Kubernetes – plán → realita v `k8s/`
 
-Původní text byl "jen přípravný". Nyní je připravena **kompletní sada
-manifestů** v adresáři `k8s/` (Kustomize) – strojem ověřená (YAML syntax,
-existence odkazů, LF konceňky skriptu), ale **zatím NEAPLIKOVANÁ na žádném
-clusteru** (stroj nemá Docker ani přístup ke clusteru). Nasazení proved'
-podle `docs/deployment.md` + `docs/release-checklist.md` až s přístupem
-a souhlasem.
+Původní text byl „jen přípravný“. Kompletní sada manifestů v adresáři `k8s/`
+(Kustomize) je **NASAZENA a ověřena 2026-12-20** na školním k3s clusteru
+`https://eshop.kube.sspu-opava.cz/` (verze 1.0.0, node `sspu-worker-5`).
+Manifesty jsou strojem ověřené (YAML syntax, existence odkazů, LF konceňky
+skriptu) a clusteru vyhovovaly (nasazení proběhlo bez problémů). Postup pro
+**další** nasazení nebo aktualizaci: `docs/deployment.md` +
+`docs/release-checklist.md`.
 
 ## Plán → realita (mapa souborů)
 
@@ -42,8 +43,8 @@ a souhlasem.
    `0001_baseline`, pak `upgrade head`. Celé je idempotentní – druhý běh
    je bezpečný no-op. Žádný ruční stamp naslepo.
 5. **Zálohování**: CronJob `mysql-backup` (03:00, mysqldump gz, 7 posledních
-   kusů) do PVC `backup-claim`. Off-site kopii řeší škola – záloha uvnitř
-   clusteru proti katastrofě nestačí.
+   kusů) do PVC `backup-claim` – od nasazení (2026-12-20) běží denně.
+   Off-site kopii řeší škola – záloha uvnitř clusteru proti katastrofě nestačí.
 6. **Rollout**: RollingUpdate (backend 2 repliky, maxUnavailable 0),
    `kubectl rollout undo` pro návrat. Obrazy: konkrétní tag (`v*`),
    `latest` jen pro dočasné ověření.
@@ -84,11 +85,15 @@ a souhlasem.
   JWT_SECRET_KEY/JWT_EXPIRE_MINUTES) = jména klíčů ConfigMap/Secret –
   backend nic přepisovat nemusí.
 
-## Co ještě chybí k "nasazeno"
-1. Zodpovědná rozhodnutí školy (host, storage, namespace, ingress class) –
-   viz `docs/deployment.md` §0.
-2. Vytvořit GHCR balíčky + publikace CI (push + souhlas).
+## Co bylo splněno při nasazení v1.0.0 (2026-12-20)
+1. Rozhodnutí školy (host, ingress class, storage, namespace) zapracována do
+   `k8s/kustomization.yaml` + `k8s/ingress.yaml` – aplikace běží na
+   `https://eshop.kube.sspu-opava.cz/` (node `sspu-worker-5`).
+2. GHCR balíčky publikovány – workflow „Publish Images (GHCR)“ na tagu
+   `v1.0.0` (běh SUCCESS): `ghcr.io/jakubdr/eshop-parfemy-backend:1.0.0`,
+   `ghcr.io/jakubdr/eshop-parfemy-frontend:1.0.0`.
 3. `.\k8s\create-resources.ps1` + `kubectl apply -k k8s` + wait + ověření
-   prohlížečem – celé v `docs/deployment.md` + `docs/release-checklist.md`.
-4. Škola by měla potvrdit, že admission politika (PSA/PSP, implementace
-   NetworkPolicy, ingress class) manifestům vyhovuje.
+   proběhly – postup viz `docs/deployment.md` + `docs/release-checklist.md`.
+4. Denní zálohy běží (CronJob uvnitř clusteru, PVC, retention 7 kopií).
+5. Manifesty clusteru (k3s + admission politika) vyhovovaly – nasazení
+   proběhlo bez nutnosti úprav.

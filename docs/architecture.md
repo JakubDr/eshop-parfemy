@@ -1,4 +1,7 @@
-# Architektura – e-shop s parfémy (Fáze 1–2 + produkční příprava)
+# Architektura – e-shop s parfémy (Fáze 1–2 + produkční nasazení)
+
+> **Stav (2026-12-20):** verze 1.0.0 nasazena na školním k3s clusteru
+> `https://eshop.kube.sspu-opava.cz/` (node `sspu-worker-5`) – ověřeno.
 
 ## Vývojová vrstva (Docker Compose – běžný způsob vývoje)
 
@@ -15,10 +18,10 @@ MySQL 8.4 (inicializace školním dumpem)   :3307→3306
    datový svazek eshop_mysql_data (persistentní)
 ```
 
-## Produkční vrstva (Kubernetes – manifest v `k8s/`, zatím nenasazeno)
+## Produkční vrstva (Kubernetes – manifest v `k8s/`, NASAZENO na školním k3s clusteru 2026-12-20)
 
 ```
-Prohlížeč → Ingress (host + TLS – UPRAVIT podle školy)
+Prohlížeč → Ingress (eshop.kube.sspu-opava.cz – HTTPS, nasazeno)
               ├─ /    → frontend Service :80 → nginx-unprivileged :8080
               │         (statické assety + SPA fallback + reverzní proxy /api)
               └─ /api → backend Service :80 → uvicorn :8000 (2 repliky)
@@ -77,7 +80,7 @@ Poznámky:
 
 | metoda | cesta | význam |
 |---|---|---|
-| GET | `/api/health` | API + `SELECT 1` na DB (503 když DB nesedí) |
+| GET | `/api/health` | `{"status":"ok","db":"ok","db_check_ms":<ms>}` – API + `SELECT 1` na DB (503 když DB nesedí) |
 | GET | `/api/products` | katalog s filtry, řazením, stránkováním |
 | GET | `/api/products/{id}` | detail parfému (znacka + kategorie) |
 | GET | `/api/brands`, `/api/categories` | seznamy + počty |
@@ -85,11 +88,11 @@ Poznámky:
 | POST | `/api/auth/register` | registrace (vždy role zakaznik) |
 | POST | `/api/auth/login` | přihlášení – JWT + profil |
 | GET | `/api/auth/me` | aktuální profil |
-| GET/POST/PUT/DELETE | `/api/cart*` | košík přihlášeného uživatele |
+| GET/POST/PATCH/DELETE | `/api/cart*` | košík přihlášeného uživatele (PATCH mění množství položky) |
 | POST | `/api/orders` | checkout (transakce + `FOR UPDATE` + idempotency klíč) |
 | GET | `/api/orders`, `/api/orders/{id}` | historie + detail (jen vlastní objednávky) |
-| PATCH | `/api/orders/{id}/status` | přechod stavu (vlastní + pravidla na backendu) |
-| admin `/api/admin/*` | katalog, objednávky, zákazníci | jen role admin (`get_current_admin`) |
+| PATCH | `/api/admin/orders/{id}/status` | přechod stavu objednávky – **pouze administrátor** (backend to ověřuje přes `get_current_admin`; pravidla přechodů hájá backend) |
+| admin `/api/admin/*` | zatím objednávky (seznam, detail, změna stavu) – správa katalogu a zákazníků je ve plánu | jen role admin (`get_current_admin`) |
 
 Vše je popsáno v OpenAPI (`/docs`). Parita frontendového klienta ↔ OpenAPI je
 chráněna testem `tests/test_api_parity.py` (19 volání, žádný mrtvý endpoint).
@@ -108,8 +111,8 @@ Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
 - JWT token žije v paměti + `sessionStorage` (přežije F5, zmizí po zavření
   tabu); nikdy cookie/localStorage → žádný CSRF útok na token.
 - Role rozhoduje výhradně backend; frontend indikátor je ozdobný.
-- Vlastnictví zdrojů: zákazník čte jen svoje objednávky; admin má plný
-  přístup přes `/api/admin/*`.
+- Vlastnictví zdrojů: zákazník čte jen svoje objednávky; stav objednávek mění
+  správce přes `/api/admin/*` (katalog a zákazníci ve správě zatím ve plánu).
 - Validace vstupu Pydanticem (e-mail, PSČ, telefon, objemy, koncentrace) →
   422; neexistující zdroj → 404; DB down → 503.
 - `SELECT ... FOR UPDATE` chrání zásoby proti dvojprodeji (na MySQL;

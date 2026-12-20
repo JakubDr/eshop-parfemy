@@ -1,35 +1,40 @@
 # GitHub – repozitář, CI, GHCR, releasy
 
 > **Stav (2026-12-20):** repozitář `https://github.com/JakubDr/eshop-parfemy`
-> je vytvořen (prázdný, Private). Vše je zatím jen lokálně – **nic nebylo
-> odesláno**. Push vyžaduje tvůj souhlas (a přihlášení k účtu).
+> je na GitHubu a **je odeslán a zprovozněn** – CI je zelený (poslední běh
+> `main` SUCCESS), workflow „Publish Images (GHCR)“ na tagu `v1.0.0` proběhl
+> úspěšně (obrazy `ghcr.io/jakubdr/eshop-parfemy-backend:1.0.0` a
+> `ghcr.io/jakubdr/eshop-parfemy-frontend:1.0.0` publikovány) a GitHub Release
+> „v1.0.0 – e-shop s parfemy (nasazeno + overeno)“ je publikován.
 
-## 1. Připojení lokálního repozitáře k GitHubu
+## 1. Připojení lokálního repozitáře k GitHubu (provedeno)
 
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
-git remote -v   # musí být prázdný, než přidáme origin
+cd <kořen repozitáře>/eshop-app
+git remote -v   # připojeno: origin → https://github.com/JakubDr/eshop-parfemy.git
 git remote add origin https://github.com/JakubDr/eshop-parfemy.git
 ```
 Přidání `origin` je nenásilné – pokud by tam už něco bylo, nic nepřepisovat.
 
-## 2. První push vývojové větve (až dáš souhlas)
+## 2. Push větví (provedeno)
+
+Pushnuto je – `main` i vývojové větve jsou na GitHubu a CI u posledního běhu
+`main` vyšel zeleně (SUCCESS). Pravidlo „push jen po souhlasu“ platí i pro
+další pushy.
 
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
-git push -u origin feature/phase-2-commerce
+cd <kořen repozitáře>/eshop-app
+git push -u origin <větev>
 ```
-`main` (fáze 1, commit `14ff27c`) zatím na GitHub nedávej – držíme ji lokálně
-jako stabilní základ; na GitHub jde vývojová větev. Až bude hotová a CI
-zelený, slouč přes Pull Request.
 
 ## 3. Co kontrola CI dělá (`.github/workflows/ci.yml`)
 
-Při pushi na `main`/`feature/**` a u každého PR běží 4 joby:
+Při pushi na `main`/`feature/**` a u každého PR běží 4 joby
+(poslední běh `main` SUCCESS, 2026-12-20):
 
 | job | co ověří |
 |---|---|
-| `backend-unit` | 108 unit testů (SQLite náhrada, bez DB) |
+| `backend-unit` | 118 unit testů (SQLite náhrada, bez DB) |
 | `backend-integration` | MySQL 8.4 + školní dump + 12 integračních testů + **živá aplikace migrací** (`stamp 0001_baseline` → `upgrade head` → kontrola vzniklých tabulek) na dočasné DB |
 | `frontend` | `tsc --noEmit` + `vite build` + archiv artefaktu |
 | `docker-build` | build obou `Dockerfile.prod`; **push na GHCR jen při push na main/feature (ne u PR)** |
@@ -45,6 +50,10 @@ Oprávnění: `contents: read` (default), `packages: write` jen u docker-jobu
   `ghcr.io/JakubDr/eshop-parfemy-frontend` (tagy: verze, `major.minor`,
   `latest` při tag pushi, SHA).
 - Používá `GITHUB_TOKEN` – **žádné uložené klíče v repozitáři**.
+- Provedeno 2026-12-20 – běh na tagu `v1.0.0` SUCCESS; publikovány obrazy
+  `ghcr.io/jakubdr/eshop-parfemy-backend:1.0.0` a
+  `ghcr.io/jakubdr/eshop-parfemy-frontend:1.0.0` (GHCR owner se normalizuje
+  na malá písmena).
 
 ### Viditelnost balíčku (důležité pro cluster)
 GHCR balíček je výchoze **Private**. Cluster si ho stáhne jen:
@@ -56,25 +65,29 @@ b) přes pull secret `ghcr-pull` (docker-registry + PAT s `read:packages`) –
 
 ## 5. Branch model
 
-- `main` – stabilní základ (fáze 1). Doporučená ochrana na GitHubu:
-  Settings → Branches → Add rule: vyžadovat PR + status checks (CI joby),
-  zakázat force push.
-- `feature/phase-2-commerce` – vývojová větev (fáze 2 + příprava nasazení).
-- Příští práce: další větev `feature/<název>` z `main` (až bude `main`
-  po sloučení aktuální) nebo pokračuj na stávající – domluv.
+- `main` – stabilní základ (obsahuje tag `v1.0.0`, nasazeno + ověřeno).
+  Ochrana na GitHubu: Settings → Branches → Add rule: vyžadovat PR + status
+  checks (CI joby), zakázat force push.
+- Vývojové větve `feature/**` (fáze 2 + příprava nasazení) – history:
+  `feature/phase-2-commerce`.
+- Opravárenské větve `fix/**` – aktuálně `fix/v1.0.1`.
+- Příští práce: další větev `feature/<název>` nebo `fix/<název>` z aktuální
+  `main` – domluv.
 - **`git push` jen po tvém souhlasu** – pravidlo projektu.
 
 ## 6. Tag nové verze
 
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+cd <kořen repozitáře>/eshop-app
 git tag -a v1.0.0 -m "Fáze 1+2 + produkční prepare"
 git push origin v1.0.0        # až po souhlasu – spustí release.yml → GHCR
 ```
 Pak v `k8s/kustomization.yaml` nastav `newTag: "1.0.0"` (ne `latest`).
 Na GHCR tag vzniká BEZ prefixu `v` (`metadata-action` ho ořezává) – release
 `v1.0.0` tedy vytvoří image tagy `1.0.0`, `1.0`, `latest`, `main`, `sha-*`.
-(Provedeno 2026-12-20 – tag `v1.0.0` na `0e5d383`, oba image na GHCR ověřeny.)
+(Provedeno 2026-12-20 – tag `v1.0.0` na `0e5d383`, oba image na GHCR ověřeny,
+`newTag` nastaven ve `k8s/kustomization.yaml` a GitHub Release „v1.0.0 –
+e-shop s parfemy (nasazeno + overeno)“ publikován.)
 
 ## 7. Co MUSÍ zůstat mimo GitHub
 
@@ -85,7 +98,7 @@ Na GHCR tag vzniká BEZ prefixu `v` (`metadata-action` ho ořezává) – releas
   **okamžitě je rotuj** (vyměň) – historie Gitu je spolehlivě neodstraní.
 - Kontrola tajemství před commitem (vždy):
 ```powershell
-cd C:\Users\x\AI-Work\JinyProjekt\eshop-app
+cd <kořen repozitáře>/eshop-app
 git grep -nI -E 'eyJ[A-Za-z0-9_-]{20,}|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}' -- . ':(exclude)docs/original'
 git ls-files .env
 ```
