@@ -7,20 +7,15 @@ Vývojový projekt vycházející ze školního databázového návrhu
 > **Běžící aplikace:** <https://eshop.kube.sspu-opava.cz/> – školní demo na
 > k3s clusteru; data jsou fiktivní, platební brána záměrně chybí.
 >
-> **Stav (2026-12-21):** **v1.0.0 i v1.0.1 jsou nasazeny a ověřeny** (CI zelený,
-> obrazy na GHCR, GitHub Release, denní zálohy CronJobem; `main` @ `1904e51`).
-> Opravná vlna 1.0.1 byla mergnuta přes Pull Request (#2/#3).
-> Nová verze **v1.1.0 (redesign VELORA) je hotová na lokální větvi
-> `feature/velora-v1.1.0` a čeká na review, merge a nasazení** – nic se
-> netlačí bez souhlasu člověka (viz `AGENTS.md`).
+> **21. 12. 2026** · [VELORA v1.1.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) běží na [školním clusteru](https://eshop.kube.sspu-opava.cz/).
+> Aplikace byla sloučena v PR #6, nastavení obrazů v PR #7. Výsledky ověření jsou v [PROJECT_STATUS](docs/PROJECT_STATUS.md).
 
 ## Známá omezení (přiznaná, ne skrytá)
 
 - **Alembic:** downgrade chain revizí `0002`/`0003` nejde sestavit pozpátku
   (upgrade cesty jsou ověřeny živě); `alembic check` hlásí drobný drift
   názvů/indexů – viz `docs/PROJECT_STATUS.md`.
-- **Provoz:** v1.0.1 nasazena na cluster a ověřena; nasazení **v1.1.0**
-  zatím proběhnout nemohlo – čeká na schválený merge + release.
+- Nový frontend vyžaduje API 1.1.0. Při aktualizaci přejděte nejprve na nový backend.
 - **Validace 422:** u neznámých validačních chyb může pydantic echoed
   `input` v `detail` odpovědi (interní konvence FastAPI); frontend
   syrový detail nikdy nezobrazuje uživateli, jen mapuje chyby po polích.
@@ -91,7 +86,7 @@ Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
   výpisy z UI
 - nový regresní test souběžného storna nad MySQL 8.4.2; sladění verzí na 1.0.1
 
-**Verze 1.1.0 – redesign VELORA (větev `feature/velora-v1.1.0`, připraveno, nenasazeno)**
+**Verze 1.1.0 – redesign VELORA (nasazeno 21. 12. 2026)**
 - prémiová vizuální identita (paleta, typografie čistě lokálními pismy,
   hlavička s vyhledáváním, karty, patička, skip-link, demo pruh) – bez změny
   funkcí ani API
@@ -99,8 +94,7 @@ Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
   (`import.meta.glob`, `docs/PRODUCT_IMAGES.md`) – bez změny schématu
 - stránky Značky a O projektu; přístupnost (focus prstenec, touch-cíle 44 px,
   `prefers-reduced-motion`); korektura textů (např. „Dokončení nákupu“)
-- ověřeno: build 0 chyb, `pytest -q` 118/13, Playwright + mock API na 5
-  rozlišeních (30 screenshotů v `artifacts/`, nekommitují se); nasazení čeká
+- V izolovaném prostředí prošlo 119 unit a 13 integračních testů. Na veřejné adrese jsme ověřili katalog, detail, filtry, mobilní menu a formuláře bez odeslání.
 
 **Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – DOKONČENO 2026-12-20, NASAZENO + OVĚŘENO**
 - `backend/Dockerfile.prod` – uvicorn, neprivilegovaný uživatel, HEALTHCHECK
@@ -228,7 +222,7 @@ eshop-app/
 | soubor | obsah |
 |---|---|
 | `AGENTS.md` | pravidla práce pro agenty i vývojáře (včetně git brzd) |
-| `CHANGELOG.md` | historie verzí (1.0.0 + 1.0.1 nasazeno, 1.1.0 připravena na větvi) |
+| `CHANGELOG.md` | historie vydání do v1.1.0 |
 | `docs/WORK_PROGRESS.md` | pracovní deník aktuální session (Etapy A–G, stavy VERIFIED) |
 | `docs/REPORT-VELORA-v1.1.0.md` | report z session v1.1.0 – co bylo uděláno a ověřeno |
 | `docs/PRODUCT_IMAGES.md` | seznam očekávaných názvů fotek produktů (20 z dumpu) |
@@ -271,9 +265,8 @@ eshop-app/
    (důkazy v `docs/PROJECT_STATUS.md`).
 9. Nasazení na cluster + ověření produkce proběhlo po schváleném merge.
 
-**Verze 1.1.0 (větev `feature/velora-v1.1.0`, připraveno – nasazení čeká):**
-10. `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped –
-    backend logika nedotčena (jen metadata verze a titulek API);
+**Verze 1.1.0 (PR #6 a #7)**
+10. CI ověřilo sestavení, SQLite a MySQL. Backend kontroluje dobírku a počítá součty s dopravou.
 11. Playwright + mock API: 5 rozlišení bez přetečení, hero + chipy + stránkování,
     překryv tlačítka „Do košíku“ drží, kontrast 11–19:1, `:focus-visible`,
     skip-link, `prefers-reduced-motion`, touch-cíle 44 px, nákupní koloběh,
@@ -282,7 +275,7 @@ eshop-app/
 12. foto-pipeline prověřen dočasným souborem (`import.meta.glob` → `<img>`,
     záloha SVG u zbývajících produktů); skutečné fotky dosud žádné.
 
-Co zbývá: nasadit 1.1.0 (po schválení člověkem), doplnit fotografie a
+Zbývá doplnit fotografie a
 obsahová rozšíření – viz `docs/ROADMAP.md` (1.2.0 administrace + fotky,
 1.3.0 dashboard/analytics).
 

@@ -2,7 +2,11 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
-## [1.1.0] – 2026-12-21 (větev `feature/velora-v1.1.0`, dosud nenasazeno – nasazení jen po schválení člověkem)
+## [1.1.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) – 2026-12-21
+
+### Nasazení
+- Školní e-shop používá backend i frontend 1.1.0 (PR #6 a #7). Nasazení proběhlo bez migrací, nejprve backend a potom frontend.
+- Na veřejné adrese jsme ověřili katalog, proklik detailu, hledání, filtry a mobilní navigaci. Registraci a přihlášení jsme kontrolovali bez odeslání.
 
 ### Před vydáním
 - Obrázek i název otevírají detail. Tlačítko košíku má vlastní ovládání. Pruh dema po posunu uvolní místo navigaci.
@@ -60,7 +64,6 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.
-- Nasazení v1.1.0 na produkci zatím **ne** – čeká na výslovné schválení člověkem.
 
 ## [1.0.1] – 2026-12-20 (mergnuto přes PR #2/#3 do `main`, nasazeno na školní k3s + ověřeno)
 

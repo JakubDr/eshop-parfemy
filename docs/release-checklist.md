@@ -1,11 +1,6 @@
 # Release checklist – před každým nasazením (školský Kubernetes)
 
-> **Stav (2026-12-21):** verze **1.0.0 i 1.0.1** nasazeny na školním k3s
-> clusteru `https://eshop.kube.sspu-opava.cz/` (node `sspu-worker-5`) – ověřeno.
-> Verze **1.1.0 (redesign VELORA)** je připravena na lokální větvi
-> `feature/velora-v1.1.0` – stav **READY FOR DEPLOYMENT**, čeká na souhlas
-> člověka s merge/push/release. Tento checklist je opakovaný postup pro další
-> nasazení / aktualizaci.
+> VELORA 1.1.0 byla nasazena 21. 12. 2026. Výsledky uvádí `PROJECT_STATUS.md`. Tento seznam slouží pro další vydání.
 
 Projdi všech 10 bloků. Bod, který na tomto stroji ověřit nelze (Docker,
 cluster), převezmi od toho, kdo přístup má (CI / správce školy) – nic
@@ -13,7 +8,7 @@ nevynechávat.
 
 ## 1. Kód a testy (lokálně)
 - [ ] `git status` – čistý pracovní strom
-- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → **118 passed, 13 skipped**
+- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → pro 1.1.0 **119 passed, 13 skipped**
       (13 vyžaduje MySQL – marker `integration`, env `TEST_MYSQL_URL`;
       pokrytí unit testy 92 %)
 - [ ] `cd frontend; cmd /c npm run typecheck` → bez chyby
@@ -54,12 +49,8 @@ nevynechávat.
 - [ ] `JWT_SECRET_KEY` v Secretu nastaven (bez něj se tokeny po restartu resetují)
 
 ## 6. Aplikace (jen s přístupem + souhlasem!)
-- [ ] `kubectl diff -k k8s` – zkontrolovaný
-- [ ] `kubectl apply -k k8s`
-- [ ] `kubectl -n <ns> wait pod/db-0 --for=condition=ready --timeout=10m`
-- [ ] `kubectl -n <ns> wait job/migrate --for=condition=complete --timeout=10m`
-- [ ] `kubectl -n <ns> logs job/migrate` → "Migrace dokončeny. Aktuální revize: 0003_stock_history (head)"
-- [ ] `kubectl -n <ns> rollout status deployment/backend` + `frontend`
+- [ ] V `hodiny` ověřit Ingress, poslední zálohu, původní revize a serverový diff podle `deployment.md` §6.
+- [ ] U verze 1.1.0 měnit jen oba Deploymenty bez migrace. Nejprve ověřit backend a nové API, potom frontend.
 - [ ] `kubectl -n <ns> get pods` – všechny Running/Completed
 
 ## 7. Funkční ověření po nasazení
@@ -90,15 +81,11 @@ nevynechávat.
 ## 10. Po skončení (předání stavu)
 - [ ] tag `v*` + poznámka k releasu (co se změnilo, odkaz na CI běh)
 - [ ] zápis do `docs/`, pokud bylo něco zjištěno (např. školní specifika)
-- [ ] stav v protokolu školy: „NASAZENO“ teprve po ověření §7
-      (do té doby jen „READY FOR DEPLOYMENT“) – u verzí 1.0.0 i 1.0.1 splněno a
-      zápis proběhl (2026-12-20); u 1.1.0 zatím jen „READY FOR DEPLOYMENT“
-      (čeká na souhlas s merge/push)
+- [ ] Zapsat stav po ověření podle §7 a uvést rozsah neprovedených testů.
 
-## 11. Specifikum pro 1.1.0 (frontend-only redesign VELORA)
-- [ ] potvrzeno, že **schéma ani migrace se neměnily** (sekce 3 proto jen
-      „žádná revize – nic nového“) – ověřeno `git diff main..HEAD -- backend/alembic`
-- [ ] `k8s/kustomization.yaml` newTag nastaven na **v1.1.0** (ne 1.0.1)
+## 11. Specifika 1.1.0
+- [x] Schéma ani migrace se nezměnily.
+- [x] `deploy/student-cluster/kustomization.yaml` uvádí dvakrát `newTag: "1.1.0"`.
 - [ ] po nasazení zkontrolovat UI na clusteru (ne proti mocku):
   - [ ] katalog + hero + karty se 8 různými tvary flakonů
   - [ ] překryv tlačítka „Do košíku“ (střed tlačítka = tlačítko) – desktop i mobil
