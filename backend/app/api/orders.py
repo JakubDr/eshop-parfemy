@@ -176,12 +176,12 @@ def checkout(
     # 2) košík
     kosik = _kosik_s_polozkami(db, user)
     if kosik is None:
-        raise HTTPException(status_code=409, detail="Košík je prázdný – nemáš co kupovat.")
+        raise HTTPException(status_code=409, detail="Košík je prázdný – přidejte prosím zboží.")
 
     # 3) doprava z DB (historická cena se zmrazí do objednávky)
     doprava = db.get(ZpusobDopravy, payload.doprava_id)
     if doprava is None:
-        raise HTTPException(status_code=404, detail="Zvolený způsob dopravy neexistuje.")
+        raise HTTPException(status_code=404, detail="Zvolený způsob dopravy není v nabídce – vyberte prosím jiný.")
 
     # 4) zamknout řádkky produktů (MySQL FOR UPDATE; SQLite zámek neumí)
     parfem_ids = [p.parfem_id for p in kosik.polozky]
@@ -199,15 +199,15 @@ def checkout(
             db.rollback()
             raise HTTPException(
                 status_code=409,
-                detail=f"Produkt {polozka.parfem_id} mezitím z nabídky zmizel – obnov košík.",
+                detail=f"Produkt {polozka.parfem_id} už bohužel není v nabídce – obnovte prosím košík.",
             )
         if polozka.pocet > parfem.skladem:
             db.rollback()
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Produkt {parfem.nazev}: požadavek {polozka.pocet} ks, "
-                    f"na skladě jen {parfem.skladem} ks – objednávka nebyla vytvořena."
+                    f"Produkt {parfem.nazev}: na skladě je právě {parfem.skladem} ks – "
+                    f"upravte prosím počet kusů (požadováno {polozka.pocet} ks)."
                 ),
             )
         soucet = _round2(Decimal(parfem.cena) * polozka.pocet)
@@ -311,8 +311,7 @@ def checkout(
         raise HTTPException(
             status_code=409,
             detail=(
-                "Tento idempotency klíč už byl použit (jiným účtem) nebo se "
-                "objednávku nepodařilo dokončit – vygeneruj nový klíč."
+                "Odeslání objednávky se nepodařilo dokončit – zkuste to prosím znovu."
             ),
         ) from None
 

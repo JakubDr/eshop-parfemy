@@ -53,7 +53,7 @@ def _kosik_nebo_vytvor(db: Session, user: Uzivatel) -> Kosik:
 def _parfem(db: Session, parfem_id: int) -> Parfem:
     parfem = db.get(Parfem, parfem_id)
     if parfem is None:
-        raise HTTPException(status_code=404, detail=f"Parfém s id {parfem_id} nebyl nalezen.")
+        raise HTTPException(status_code=404, detail=f"Produkt s číslem {parfem_id} jsme v katalogu nenašli.")
     return parfem
 
 
@@ -152,8 +152,8 @@ def pridej_polozku(
         raise HTTPException(
             status_code=409,
             detail=(
-                f"Na skladě je jen {parfem.skladem} ks produktu {parfem.nazev} – "
-                f"nelze přidat celkem {novy_pocet} ks."
+                f"Produkt {parfem.nazev}: na skladě je jen {parfem.skladem} ks – "
+                f"do košíku lze celkem nejvýše {parfem.skladem} ks."
             ),
         )
 
@@ -179,7 +179,7 @@ def pridej_polozku(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="Položka byla v košíku právě změněna jiným požadavkem – obnov košík.",
+            detail="O košík právě proběhla změna z jiného místa – obnovte prosím stránku.",
         ) from None
     return _kosik_out(db, kosik)
 
@@ -194,22 +194,22 @@ def zmen_pocet(
     """Nastaví celkový počet kusů (ne přírostek). Sleduje skladovou zásobu."""
     kosik = _najdi_kosik(db, user)
     if kosik is None:
-        raise HTTPException(status_code=404, detail="V košíku zatím nic nemáš.")
+        raise HTTPException(status_code=404, detail="Košík je zatím prázdný.")
     polozka = db.execute(
         select(PolozkaKosiku)
         .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
         .where(PolozkaKosiku.parfem_id == parfem_id)
     ).scalar_one_or_none()
     if polozka is None:
-        raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáš.")
+        raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáte.")
 
     parfem = _parfem(db, parfem_id)
     if payload.pocet > parfem.skladem:
         raise HTTPException(
             status_code=409,
             detail=(
-                f"Na skladě je jen {parfem.skladem} ks produktu {parfem.nazev} – "
-                f"nelze nastavit {payload.pocet} ks."
+                f"Produkt {parfem.nazev}: na skladě je jen {parfem.skladem} ks – "
+                f"počet kusů lze nastavit maximálně {parfem.skladem}."
             ),
         )
     polozka.pocet = payload.pocet
@@ -227,14 +227,14 @@ def odeber_polozku(
     """Odstraní položku z košíku. 204 = úspěch bez těla odpovědi."""
     kosik = _najdi_kosik(db, user)
     if kosik is None:
-        raise HTTPException(status_code=404, detail="V košíku zatím nic nemáš.")
+        raise HTTPException(status_code=404, detail="Košík je zatím prázdný.")
     polozka = db.execute(
         select(PolozkaKosiku)
         .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
         .where(PolozkaKosiku.parfem_id == parfem_id)
     ).scalar_one_or_none()
     if polozka is None:
-        raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáš.")
+        raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáte.")
     db.delete(polozka)
     kosik.posledni_zmena = _cas_now()
     db.commit()

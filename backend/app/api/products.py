@@ -137,7 +137,7 @@ def get_product(
     )
     row = db.execute(stmt).first()
     if row is None:
-        raise HTTPException(status_code=404, detail=f"Parfém s id {parfem_id} nebyl nalezen.")
+        raise HTTPException(status_code=404, detail=f"Produkt s číslem {parfem_id} jsme v katalogu nenašli.")
 
     parfem_obj = row[0]  # celá ORM entita – ze ní vezmeme základní sloupce i vztahy
     data = {
