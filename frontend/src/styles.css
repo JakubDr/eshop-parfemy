@@ -164,6 +164,8 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 .header__user { display: flex; align-items: center; gap: 0.6rem; }
 .header__username { font-size: 0.85rem; color: var(--text); white-space: nowrap; }
 .header__guest { display: flex; align-items: center; gap: 0.5rem; }
+/* Přihlášení/Registrace v hamburger menu – na desktopu skryté (jsou v header__auth). */
+.nav-auth { display: none; }
 
 /* Hamburger – pouze na mobilu */
 .nav-toggle {
@@ -197,6 +199,8 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 }
 @media (max-width: 480px) {
   .header__search { display: none; }
+  .header__guest { display: none; }
+  .nav-auth { display: block; }
   .logo__word { font-size: 1.2rem; letter-spacing: 0.28em; }
   .logo__tag { font-size: 0.52rem; letter-spacing: 0.32em; }
 }

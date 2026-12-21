@@ -67,6 +67,16 @@ export default function Header() {
               Administrace
             </NavLink>
           ) : null}
+          {prihlaseny ? null : (
+            <>
+              <Link to="/prihlaseni" className="header__link nav-auth" onClick={close}>
+                Přihlásit se
+              </Link>
+              <Link to="/registrace" className="header__link header__link--admin nav-auth" onClick={close}>
+                Registrace
+              </Link>
+            </>
+          )}
         </nav>
 
         <div className="header__search">
