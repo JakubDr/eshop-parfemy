@@ -18,7 +18,7 @@ import { addToCart, fetchCart, removeFromCart, setCartQuantity } from "./api";
 import { useAuth } from "./auth";
 import type { Cart } from "./types";
 
-const EMPTY_CART: Cart = { polozky: [], pocet_polozek: 0, celkem_cena: 0 };
+const EMPTY_CART: Cart = { polozky: [], pocet_polozek: 0, celkem_cena: 0, celkem_s_dopravou: {} };
 
 interface CartValue {
   cart: Cart;

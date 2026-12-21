@@ -19,7 +19,7 @@ def test_kosik_vyzaduje_prihlaseni(client):
 def test_prazdny_kosik_vrati_nulu(client, zakaznik):
     r = client.get("/api/cart", headers=zakaznik["hlicky"])
     assert r.status_code == 200
-    assert r.json() == {"polozky": [], "pocet_polozek": 0, "celkem_cena": 0.0}
+    assert r.json() == {"polozky": [], "pocet_polozek": 0, "celkem_cena": 0.0, "celkem_s_dopravou": {}}
 
 
 def test_pridani_polozky_se_vypocita_cena_z_db(client, zakaznik):
@@ -27,6 +27,7 @@ def test_pridani_polozky_se_vypocita_cena_z_db(client, zakaznik):
     assert r.status_code == 200, r.text
     kosik = r.json()
     assert kosik["pocet_polozek"] == 2
+    assert kosik["celkem_s_dopravou"] == {"1": 6489.0, "2": 6449.0}
     assert kosik["celkem_cena"] == 6380.0  # 2 x 3190,00 – cena z DB, ne z klienta
     polozka = kosik["polozky"][0]
     assert polozka["parfem_id"] == 1
@@ -115,7 +116,7 @@ def test_neplatny_pocet_je_422(client, zakaznik):
 def test_kosik_je_izolovany_mezi_uzivateli(client, zakaznik, druhy_zakaznik):
     pridat_do_kosiku(client, zakaznik["hlicky"], parfem_id=1, pocet=3)
     r = client.get("/api/cart", headers=druhy_zakaznik["hlicky"])
-    assert r.json() == {"polozky": [], "pocet_polozek": 0, "celkem_cena": 0.0}
+    assert r.json() == {"polozky": [], "pocet_polozek": 0, "celkem_cena": 0.0, "celkem_s_dopravou": {}}
     # druhý uživatel nesmí měnit cizí košík
     assert client.patch("/api/cart/items/1", json={"pocet": 1}, headers=druhy_zakaznik["hlicky"]).status_code == 404
     assert client.delete("/api/cart/items/1", headers=druhy_zakaznik["hlicky"]).status_code == 404

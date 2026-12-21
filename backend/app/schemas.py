@@ -192,6 +192,7 @@ class CartOut(BaseModel):
     polozky: list[CartItemOut]
     pocet_polozek: int
     celkem_cena: float
+    celkem_s_dopravou: dict[int, float] = Field(default_factory=dict)
 
 
 # ============================================================================

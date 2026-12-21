@@ -32,3 +32,6 @@ logs/
 *.log
 coverage/
 htmlcov/
+
+# === Artefaktová ověření (screenshoty, exporty) – nesmí do Gitu ===
+artifacts/

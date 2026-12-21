@@ -1,15 +1,76 @@
-# PROJECT_STATUS – aktuální stav (k verzi 1.0.1, 2026-12-20)
+# PROJECT_STATUS – aktuální stav (k verzi 1.1.0, 2026-12-21)
 
 Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
-## Git a release
+## Stav k verzi 1.1.0 (větev `feature/velora-v1.1.0`, nenasazeno)
+- **Co je**: kompletní frontend redesign VELORA (paleta, typografie, hlavička,
+  karty, detail, mobilní menu, patička), vizualizační systém flakonů + připravenost
+  na fotografie, stránky Značky a O projektu, skip-link, demo pruh. Detail v
+  `CHANGELOG.md` a `docs/WORK_PROGRESS.md`.
+- **Verze**: `frontend/package.json` i `backend/app/main.py` = **1.1.0**.
+- **Předrelease opravy po `ff1a096`** jsou lokální. Nový frontend pro dokončení nákupu vyžaduje backend s polem `celkem_s_dopravou`. Při aktualizaci nasadit nejprve backend. Databázové schéma se nemění.
+- **Ověření oprav** – build prošel, 65 cílených SQLite testů prošlo. Playwright na 360, 390, 768, 1366 a 1920 px ověřil karty, klávesnici a navigaci. Přihlášení, košík a změna dopravy ověřeny se syntetickými odpověďmi API. MySQL a CI pro nové commity dosud neověřeny.
+- **Původní commity redesignu**
+  `7e28ec2` redesign + vizualizace (19 souborů), `2c32f7e` verze + dokumentace + Skills,
+  `cb16a82`/`c760e7c` drobné opravy a doplnění ověření, `7071919` typografie čistě lokální,
+  `be276a8` „Dokončení nákupu“, `9c854cc` korektura dokumentace, `354474b` synchronizace
+  dokumentace na 1.1.0, `6dd8cc0` dynamický titulek hero fallbacku, `8e84299` fix hostovské
+  hlavičky na mobilu (přihlášení/registrace do hamburger menu), `838057d`/`8fdbfe9` dokumentace,
+  `fix(backend)` zákaznické hlášky, `fix(frontend)` texty bez žargonu,
+  `feat(frontend)` mobilní filtry + náhledy zboží.
+- **VERIFIED před závěrečnými opravami (2026-12-21)**:
+  - `npm run build` (tsc --noEmit + vite) → **bez chyb**, 70 modulů, CSS 34,7 kB, JS 343,6 kB (gzip 106 kB);
+  - `pytest -q` (SQLite unit) → **118 passed, 13 skipped** – backend logika nedotčena;
+  - Playwright (mock API, syntetická data): přetečení 0 na 360/390/768/1366/1920,
+    mřížka 1/1/3/4 sloupce, mobilní menu 6 odkazů, hero + skrytí při filtrech,
+    chipy z URL, prázdný stav katalogu, překryv tlačítka „Do košíku“ (fix 1.0.1) drží,
+    kontrast 11–19:1, `:focus-visible`, skip-link první fokus,
+    `prefers-reduced-motion` respektován, touch-cíle ≥ 44 px při `pointer: coarse`,
+    koloběh přihlášení→košík→checkout→potvrzení, administrace přechody stavů,
+    404, stránka Značky (8 karet), stránka O projektu – **0 chyb konzole**;
+  - hostovský tok: „Do košíku“ od hosta → `/prihlaseni` → po přihlášení návrat na
+    produkt a přídavek proběhne (badge souhlasí); hero fallback: bez Dioru se
+    titulek jmenuje podle skutečné vůně (žádný cizí produkt se netváří jako Dior);
+  - fix hostovské hlavičky na mobilu: pod 480 px skryta tlačítka „Přihlásit“ +
+    „Registrace“ (přetékala o 65 px na 390), do hamburger menu přidány odkazy
+    „Přihlásit se“/„Registrace“ jen pro hosta; čisté ověření na čerstvé stránce:
+    host přetečení 0 na 360/390/480, menu obsahuje přihlášení+registraci;
+    přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána;
+  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů, nekommitují se).
+- **VERIFIED (2026-12-21, FAZE 4B – skutečný backend + MySQL, bez mocku)**:
+  - `pytest -m integration` s `TEST_MYSQL_URL` → **13 passed** na izolované
+    MySQL 8.4.2 (port 13306, DB `qa_int` – školní dump + Alembic `0001`→`head`);
+  - E2E Playwright proti reálnému uvicorn (port 8001) + DB `qa_v110` (školní
+    dump + syntetické účty pro prohlížeč): katalog, hledání, řazení, filtry,
+    stránkování, prázdný stav, registrace s per-field validací, login/logout,
+    košík s náhledy, objednávka s dopravou, historie, administrace + UI storno;
+  - parita částek UI ↔ API ↔ DB u všech 15 objednávek (`celkem = zboží +
+    doprava`, platba = celkem), ledger prodej/vrácení exactly-once, administrátorský
+    detail školní objednávky #1 bez NaN (5 189 Kč / 109 Kč) – nález „NaN Kč“
+    z mock session nebyl reálnou chybou backendu;
+  - mobil 390×844: sbalitelné filtry za tlačítkem „Filtry“, hamburger menu,
+    hledání přes filtry, košík i dokončení nákupu bez přetečení; tablet 768:
+    3 sloupce, filtry rozbalené; konzole 0 chyb krom záměrných 409/401;
+  - screenshoty: `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
+- **NOT VERIFIED**:
+  - vložení skutečných fotografií – žádné fotky nejsou k dispozici (postup:
+    `docs/PRODUCT_IMAGES.md`);
+  - (původní bullet „chybí TEST_MYSQL_URL“ platil jen pro jarní mock-stav; FAZE 4B
+    integration ověřila na portabilní MySQL 8.4.2, viz blok výše);
+  - nasazení 1.1.0 na školní cluster – nenasazeno, čeká na schválení člověkem.
+- **Prostředí ověření**: mock-fáze běžela na `vite preview` (slouží `dist/`) +
+  Playwright MCP s API mocknutým na úrovni prohlížeče. FAZE 4B pak běžela na
+  portabilní MySQL 8.4.2 (port 13306, izolované DB `qa_int`/`qa_v110`), reálném
+  uvicorn (8001) a vite dev serveru (5173). Žádná produkce, žádný kubectl.
+
+## Historie – stav k verzi 1.0.1 (2026-12-20)
 - Hlavní větev `main` @ `b34006e` = **v1.0.0 nasazeno** na `https://eshop.kube.sspu-opava.cz/` (GHCR obrazy, release na GitHubu, health JSON `{"status":"ok","db":"ok","db_check_ms":…}`).
-- Větev `fix/v1.0.1` obsahuje opravy verze 1.0.1 (viz CHANGELOG) – **publikována jako Pull Request do `main`, čeká na review a merge; produkce zatím běží na 1.0.0.**
+- Větev `fix/v1.0.1` obsahující opravy verze 1.0.1 (viz CHANGELOG) byla **mergnuta do `main` přes Pull Request (#2/#3) a nasazena**; `main` @ `1904e51`, produkce běžela na 1.0.1. (Tento řádek byl původně psán „čeká na review“ – zastaralý.)
 - `docs/original/` nezměněno.
 
-## Testy (VERIFIED na izolované MySQL 8.4.2, 2026-12-20)
+### Testy (VERIFIED na izolované MySQL 8.4.2, 2026-12-20)
 - **Unit (SQLite, in-memory)**: `pytest -q` → **118 passed, 13 skipped** (12 integrace + 1 konkurenční test se skipuje bez MySQL). Pokrytí 92 % (pytest-cov, lokální).
 - **Integrace (skutečná MySQL 8.4.2, port 13306, izolovaně)**: `pytest -m integration` s `TEST_MYSQL_URL` → **13 passed** na čerstvé kopii školního dumpu (`qa_int`): 12 auditních (tabulky, počty, joins, součty objednávek) + **1 nový regresní test souběžného storna** `test_dva_soubtezni_storna_vrati_zasobu_prave_jednou` – dvě vlákna volají `update_status` přes barrier; výsledek: právě jeden 200 + jeden 409, právě jeden ledger `vraceni`, zásoba +1 jen jednou, jedna historie, platba `odmitnuta`.
 - **Frontend build**: `npm.cmd run build` (tsc --noEmit + vite) → **bez chyb**, 66 modulů, CSS 21.9 kB, JS 320 kB (gzip 99 kB).
@@ -27,7 +88,7 @@ přiznané dluhy.
   - **console errors: jen 2 – obě záměrné (409 duplicitní registrace, 401 špatné heslo); žádná JS chyba.**
 - Screenshoty důkazů: `e2e-v101-01…05` (výchozí adresář Playwright MCP).
 
-## Prostředí / známé rozdíly
+### Prostředí / známé rozdíly
 - Lokální venv je **Python 3.14**, produkční image je **3.12** – testováno na 3.14, v image běží 3.12; CI běží na 3.12. Pro shodu prostředí spusť testy v docker image backendu.
 - MySQL pro testy je izolovaná instance na 13306 (ne školská, ne produkční); po skončení byla zastavena. QA databáze `eshop_parfemy`, `qa_int`, `qa_conc*`, `qa_empty` jsou jen lokální.
 - `alembic check` hlásí drobný drift (indexy/jména constraintů, viz FAZE 1 audit) – zatím ponecháno, žádná data tím nejsou ohrožena.

@@ -65,12 +65,14 @@ b) přes pull secret `ghcr-pull` (docker-registry + PAT s `read:packages`) –
 
 ## 5. Branch model
 
-- `main` – stabilní základ (obsahuje tag `v1.0.0`, nasazeno + ověřeno).
+- `main` – stabilní základ (tag `v1.0.0`, mergnuto přes #2/#3 – opravná vlna
+  1.0.1, nasazeno + ověřeno).
   Ochrana na GitHubu: Settings → Branches → Add rule: vyžadovat PR + status
   checks (CI joby), zakázat force push.
 - Vývojové větve `feature/**` (fáze 2 + příprava nasazení) – history:
-  `feature/phase-2-commerce`.
-- Opravárenské větve `fix/**` – aktuálně `fix/v1.0.1`.
+  `feature/phase-2-commerce`; aktuálně `feature/velora-v1.1.0` (redesign
+  VELORA, zatím **jen lokálně**, bez pushe).
+- Opravárenské větve `fix/**` – history: `fix/v1.0.1` (mergnuto).
 - Příští práce: další větev `feature/<název>` nebo `fix/<název>` z aktuální
   `main` – domluv.
 - **`git push` jen po tvém souhlasu** – pravidlo projektu.

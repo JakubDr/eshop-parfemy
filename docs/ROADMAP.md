@@ -3,20 +3,27 @@
 Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po schválení
 člověkem**; tato dokumentace nic neimplimentuje.
 
-## [1.0.1] – hotovo na větvi `fix/v1.0.1` (čeká na merge/push/release)
+## [1.0.1] – hotovo, mergnuto do `main` (#2/#3) a nasazeno
 - P0: overlay tlačítek na kartách, odkaz na docs, souběžné storno (FOR UPDATE),
   maskování e-mailů v logách, 404 validní HTML, abort signal objednávek.
 - P1: per-field validace registrace/přihlášení/checkoutu, české labely +
   skloňování, ribbon dema, focus-visible, pryč technické výpisy z UI.
 - Sladění verzí na 1.0.1 + regresní test souběžného storna.
 
-## [1.1.0] – prémiový redesign + fotografie + animace
-- Prémiový vizuální redesign katalogu i detailu (typografie, mezery, hloubka),
-  bez změny funkcí ani API.
-- Doplnit **fotografie všech 20 parfémů** (nová tabulka `parfem_foto` přes
-  Alembic revizi + nahrávání souborů; licence fotek vyřešit předem).
-- Jemné animace (nástupy karet, hover, přechody stránek) respektující
-  `prefers-reduced-motion`.
+## [1.1.0] – hotovo na větvi `feature/velora-v1.1.0` (nasazení čeká na schválení člověkem)
+- Prémiový vizuální redesign katalogu i detailu (paleta VELORA, serifová
+  typografie, hlavička, karty, patička). ✅
+- Před vydáním doplněna kontrola dobírky a součty s dopravou v odpovědi košíku. ✅
+- Jemné animace (nástupy karet, hover, přechody) respektující
+  `prefers-reduced-motion`. ✅
+- Vizuální systém flakonů (8 tvarů × 7 palet) + **připravenost na fotografie**
+  (`import.meta.glob`, `docs/PRODUCT_IMAGES.md`) – bez změny schématu. ✅
+- Navíc nad rozsah: stránky **Značky** a **O projektu** (původně plánované až
+  ve 1.3.0), skip-link, demo pruh, filtry čtené z URL. ✅
+- **Přesunuto do 1.2.0**: skutečné fotografie všech 20 parfémů a tabulka
+  `parfem_foto` + nahrávání – vyžadují změnu schématu (Alembic) a licence fotek,
+  což tato fáze výslovně zakazovala.
+- Ověřeno mockem (viz `docs/WORK_PROGRESS.md`); integrace MySQL + nasazení zatím ne.
 
 ## [1.2.0] – plná administrace
 - **Trvalý administrátorský účet** (CLI bootstrap + rotace hesla), žádné
@@ -32,7 +39,7 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 ## [1.3.0] – dashboard/analytics + dokumentace projektu
 - **Dashboard/analytics** postavený na **SQL views** (tržby dny/týdny,
   oblíbené značky, obrat zásob) + stránka správy.
-- Stránka **O projektu** (popis pro návštěvníky + školní kontext).
+- ~~Stránka **O projektu**~~ – splněno dříve ve 1.1.0 (popis pro návštěvníky + školní kontext).
 - **ER diagram** schématu (aktualizovaný po každé revizi).
 
 ## Průběžné technické dluhy (zařadit kdykoli)

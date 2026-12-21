@@ -1,4 +1,4 @@
-# E-shop s parfémy – `eshop-app`
+# E-shop s parfémy VELORA – `eshop-app`
 
 Vývojový projekt vycházející ze školního databázového návrhu
 (`docs/original/` – read-only archiv, SHA-256 ověřeno). Tři vrstvy:
@@ -7,18 +7,20 @@ Vývojový projekt vycházející ze školního databázového návrhu
 > **Běžící aplikace:** <https://eshop.kube.sspu-opava.cz/> – školní demo na
 > k3s clusteru; data jsou fiktivní, platební brána záměrně chybí.
 >
-> **Stav (2026-12-20):** **v1.0.0 je nasazena a ověřena** (CI zelený, obrazy
-> na GHCR, GitHub Release `v1.0.0`, denní zálohy CronJobem). Opravná verze
-> **v1.0.1 je připravena na větvi `fix/v1.0.1` a čeká na review/merge v Pull
-> Requestu – produkce zatím běží na 1.0.0.**
+> **Stav (2026-12-21):** **v1.0.0 i v1.0.1 jsou nasazeny a ověřeny** (CI zelený,
+> obrazy na GHCR, GitHub Release, denní zálohy CronJobem; `main` @ `1904e51`).
+> Opravná vlna 1.0.1 byla mergnuta přes Pull Request (#2/#3).
+> Nová verze **v1.1.0 (redesign VELORA) je hotová na lokální větvi
+> `feature/velora-v1.1.0` a čeká na review, merge a nasazení** – nic se
+> netlačí bez souhlasu člověka (viz `AGENTS.md`).
 
 ## Známá omezení (přiznaná, ne skrytá)
 
 - **Alembic:** downgrade chain revizí `0002`/`0003` nejde sestavit pozpátku
   (upgrade cesty jsou ověřeny živě); `alembic check` hlásí drobný drift
   názvů/indexů – viz `docs/PROJECT_STATUS.md`.
-- **Provoz:** nasazení v1.0.1 na cluster zatím **nebylo provedeno ani
-  ověřeno** – proběhne až po schváleném merge + release.
+- **Provoz:** v1.0.1 nasazena na cluster a ověřena; nasazení **v1.1.0**
+  zatím proběhnout nemohlo – čeká na schválený merge + release.
 - **Validace 422:** u neznámých validačních chyb může pydantic echoed
   `input` v `detail` odpovědi (interní konvence FastAPI); frontend
   syrový detail nikdy nezobrazuje uživateli, jen mapuje chyby po polích.
@@ -78,16 +80,27 @@ Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
 - skladový ledger `skladovy_pohyb` + audit přechodů stavu objednávky
 - Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history`
 
-**Verze 1.0.1 – opravná vlna (větev `fix/v1.0.1`, PR → review)**
+**Verze 1.0.1 – opravná vlna (mergnuto přes PR #2/#3, nasazeno)**
 - P0: klikatelná tlačítka na kartách (overlay fix), funkční odkaz na API docs
-  (Vite + nginx kini `/docs` + `/openapi.json`), zámek `FOR UPDATE` proti
-  dvojitému vrácení zásob při souběžném stornu, maskování e-mailů v logách,
-  404 bez neplatného HTML, správný abort signal
+  (Vite dev proxy i nginx produkčně proxyují `/docs` + `/openapi.json`), zámek
+  `FOR UPDATE` proti dvojitému vrácení zásob při souběžném stornu, maskování
+  e-mailů v logách, 404 bez neplatného HTML, správný abort signal
 - P1: validace registrace/přihlášení/checkoutu po jednotlivých polích
   (české hlášky, fokus, zachování hodnot, show/hide hesla), české labely +
   skloňování počtů, ribbon „školní demo“, `:focus-visible`, pryč technické
   výpisy z UI
 - nový regresní test souběžného storna nad MySQL 8.4.2; sladění verzí na 1.0.1
+
+**Verze 1.1.0 – redesign VELORA (větev `feature/velora-v1.1.0`, připraveno, nenasazeno)**
+- prémiová vizuální identita (paleta, typografie čistě lokálními pismy,
+  hlavička s vyhledáváním, karty, patička, skip-link, demo pruh) – bez změny
+  funkcí ani API
+- vizualizace produktů: 8 tvarů flakonu × 7 palet + připravenost na fotografie
+  (`import.meta.glob`, `docs/PRODUCT_IMAGES.md`) – bez změny schématu
+- stránky Značky a O projektu; přístupnost (focus prstenec, touch-cíle 44 px,
+  `prefers-reduced-motion`); korektura textů (např. „Dokončení nákupu“)
+- ověřeno: build 0 chyb, `pytest -q` 118/13, Playwright + mock API na 5
+  rozlišeních (30 screenshotů v `artifacts/`, nekommitují se); nasazení čeká
 
 **Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – DOKONČENO 2026-12-20, NASAZENO + OVĚŘENO**
 - `backend/Dockerfile.prod` – uvicorn, neprivilegovaný uživatel, HEALTHCHECK
@@ -151,8 +164,8 @@ prohlížečem – viz `docs/PROJECT_STATUS.md`.
 ## 3) Produkční obrazy
 
 ```powershell
-docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:v1.0.1 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:v1.0.1 frontend
+docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:v1.1.0 backend
+docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:v1.1.0 frontend
 ```
 Publikaci na GHCR řeší workflow `release.yml` (tag `v*`) – viz `docs/github.md`.
 
@@ -215,10 +228,13 @@ eshop-app/
 | soubor | obsah |
 |---|---|
 | `AGENTS.md` | pravidla práce pro agenty i vývojáře (včetně git brzd) |
-| `CHANGELOG.md` | historie verzí (1.0.0 nasazeno, 1.0.1 v review) |
+| `CHANGELOG.md` | historie verzí (1.0.0 + 1.0.1 nasazeno, 1.1.0 připravena na větvi) |
+| `docs/WORK_PROGRESS.md` | pracovní deník aktuální session (Etapy A–G, stavy VERIFIED) |
+| `docs/REPORT-VELORA-v1.1.0.md` | report z session v1.1.0 – co bylo uděláno a ověřeno |
+| `docs/PRODUCT_IMAGES.md` | seznam očekávaných názvů fotek produktů (20 z dumpu) |
 | `docs/PROJECT_CONTEXT.md` | školní zadání + nadstavba + klíčová rozhodnutí |
 | `docs/PROJECT_STATUS.md` | aktuální stav s VERIFIED/NOT VERIFIED a důkazy |
-| `docs/ROADMAP.md` | plán: v1.1.0 redesign+fotky, v1.2.0 administrace, v1.3.0 analytics |
+| `docs/ROADMAP.md` | plán: 1.1.0 redesign (hotový), 1.2.0 administrace + fotky, 1.3.0 analytics |
 | `docs/HANDOVER.md` | předání projektu bez předchozí konverzace + pasti |
 | `analyza-kvalita-f1.md` | audit kvality FAZE 1 (P0–P2 nálezy) |
 | `docs/architecture.md` | vrstvy (dev + prod), datový model, API povrch, zabezpečení |
@@ -231,7 +247,7 @@ eshop-app/
 | `docs/audit-summary.md` | shrnutí auditu školních podkladů |
 | `docs/original/` | archiv školních podkladů – **NESAHAT** (read-only) |
 
-## Co je ověřeno (2026-12-20)
+## Co je ověřeno (průběžně aktualizováno, 2026-12-21)
 
 **Produkce v1.0.0 (nasazeno, běží):**
 1. CI na GitHubu – zelený (poslední běh `main` SUCCESS), včetně 12
@@ -247,16 +263,28 @@ eshop-app/
    `k8s_migrate.sh`: ověření dumpu → `stamp 0001_baseline` → `upgrade head`).
    Nikdy nepoužívej ruční `alembic stamp head` – přeskočil by migrace.
 
-**Verze 1.0.1 (připravena v PR, zatím NEnasazeno):**
+**Verze 1.0.1 (mergnuto #2/#3, nasazeno na cluster):**
 7. unit 118/118 + integrace 13/13 na MySQL 8.4.2 (včetně regresního testu
    souběžného storna), frontend build bez chyb;
 8. Playwright E2E: registrace per-field chyby → úspěch, show/hide hesla,
    nákupní koloběh + storno jako admin, mobil 390×844, console errors 0
    (důkazy v `docs/PROJECT_STATUS.md`).
-9. Nasazení na cluster + ověření produkce proběhnou až po schváleném merge.
+9. Nasazení na cluster + ověření produkce proběhlo po schváleném merge.
 
-Co zbývá: obsahová rozšíření – viz `docs/ROADMAP.md` (v1.1.0 redesign +
-fotografie, v1.2.0 plná administrace, v1.3.0 dashboard/analytics).
+**Verze 1.1.0 (větev `feature/velora-v1.1.0`, připraveno – nasazení čeká):**
+10. `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped –
+    backend logika nedotčena (jen metadata verze a titulek API);
+11. Playwright + mock API: 5 rozlišení bez přetečení, hero + chipy + stránkování,
+    překryv tlačítka „Do košíku“ drží, kontrast 11–19:1, `:focus-visible`,
+    skip-link, `prefers-reduced-motion`, touch-cíle 44 px, nákupní koloběh,
+    administrace, 404 – 0 chyb konzole; 30 screenshotů v `artifacts/`
+    (nekommitují se);
+12. foto-pipeline prověřen dočasným souborem (`import.meta.glob` → `<img>`,
+    záloha SVG u zbývajících produktů); skutečné fotky dosud žádné.
+
+Co zbývá: nasadit 1.1.0 (po schválení člověkem), doplnit fotografie a
+obsahová rozšíření – viz `docs/ROADMAP.md` (1.2.0 administrace + fotky,
+1.3.0 dashboard/analytics).
 
 ## Využití AI (transparentně)
 

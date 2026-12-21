@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { odhadDodani } from "../cz";
 import { LoadingBox } from "../components/Status";
+import ProductImage from "../components/ProductImage";
 import { chybyZAdresy, validujAdresu, type ChybyPoli } from "../validation";
 import { METODA_PLATBY_LABEL, type MetodaPlatby, type ShippingMethod } from "../types";
 
@@ -65,7 +66,7 @@ export default function CheckoutPage() {
   if (status !== "authed") {
     return (
       <div className="gate">
-        <h1>Checkout</h1>
+        <h1>Dokončení nákupu</h1>
         <p>Než dokončíte nákup, musíte se přihlásit.</p>
         <Link to="/prihlaseni" state={{ z: "/checkout" }} className="btn btn--gold">
           Přihlásit se
@@ -74,7 +75,7 @@ export default function CheckoutPage() {
     );
   }
 
-  if (loading && cart.polozky.length === 0) return <LoadingBox text="Připravuji checkout…" />;
+  if (loading && cart.polozky.length === 0) return <LoadingBox text="Připravuji dokončení nákupu…" />;
 
   if (cart.polozky.length === 0) {
     return (
@@ -88,8 +89,9 @@ export default function CheckoutPage() {
     );
   }
 
-  const zbrana = shipping?.find((s) => s.doprava_id === dopravaId);
-  const celkem = cart.celkem_cena + (zbrana?.cena ?? 0);
+  const doprava = shipping?.find((s) => s.doprava_id === dopravaId);
+  const celkem = doprava ? cart.celkem_s_dopravou?.[doprava.doprava_id] : undefined;
+  const platby = PLATBY.filter((m) => m !== "dobirka" || doprava?.dobirka);
 
   const odeslat = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,7 +104,7 @@ export default function CheckoutPage() {
       if (prvni) refs.current[prvni]?.focus();
       return;
     }
-    if (dopravaId === null) {
+    if (dopravaId === null || celkem === undefined) {
       setSubmitError("Vyberte prosím způsob dopravy.");
       return;
     }
@@ -146,8 +148,8 @@ export default function CheckoutPage() {
     <div className="checkout">
       <div className="page-head">
         <div>
-          <h1>Checkout</h1>
-          <p>Ceny produktů i dopravy počítá backend – zde je jen kontrola Vašeho výběru.</p>
+          <h1>Dokončení nákupu</h1>
+          <p>Zkontrolujte výběr zboží, dopravy a platby. Všechny ceny bereme z aktuální nabídky.</p>
         </div>
       </div>
 
@@ -252,6 +254,7 @@ export default function CheckoutPage() {
               </p>
             ) : null}
             {!shipping && !shippingError ? <LoadingBox text="Načítám způsoby dopravy…" /> : null}
+            {shipping?.length === 0 ? <p role="alert">Žádný způsob dopravy není dostupný.</p> : null}
             {shipping ? (
               <div className="ship">
                 {shipping.map((s) => (
@@ -264,14 +267,17 @@ export default function CheckoutPage() {
                       name="doprava"
                       value={s.doprava_id}
                       checked={dopravaId === s.doprava_id}
-                      onChange={() => setDopravaId(s.doprava_id)}
+                      onChange={() => {
+                        setDopravaId(s.doprava_id);
+                        if (!s.dobirka && platba === "dobirka") setPlatba("platebni_karta");
+                      }}
                     />
                     <span className="ship__body">
                       <span className="ship__name">{s.nazev}</span>
                       <span className="ship__meta">
                         {s.dopravce_nazev} · {odhadDodani(s.odhad_dni)}
                         {s.sledovani ? " · sledovatelné" : ""}
-                        {s.dobirka ? " · dobírku lze" : ""}
+                        {s.dobirka ? " · možnost dobírky" : ""}
                       </span>
                     </span>
                     <span className="ship__price">{czk.format(s.cena)}</span>
@@ -290,7 +296,7 @@ export default function CheckoutPage() {
                 value={platba}
                 onChange={(e) => setPlatba(e.target.value as MetodaPlatby)}
               >
-                {PLATBY.map((m) => (
+                {platby.map((m) => (
                   <option key={m} value={m}>
                     {METODA_PLATBY_LABEL[m]}
                   </option>
@@ -326,10 +332,13 @@ export default function CheckoutPage() {
           <ul className="mini">
             {cart.polozky.map((item) => (
               <li key={item.polozka_id}>
-                <span>
+                <span className="mini__thumb" aria-hidden="true">
+                  <ProductImage productId={item.parfem_id} brand={item.znacka_nazev} name={item.nazev} />
+                </span>
+                <span className="mini__name">
                   {item.pocet}× {item.nazev}
                 </span>
-                <span>{czk.format(item.soucet)}</span>
+                <span className="mini__price">{czk.format(item.soucet)}</span>
               </li>
             ))}
           </ul>
@@ -340,24 +349,26 @@ export default function CheckoutPage() {
             </div>
             <div>
               <dt>Doprava</dt>
-              <dd>{zbrana ? czk.format(zbrana.cena) : "—"}</dd>
+              <dd>{doprava ? czk.format(doprava.cena) : "—"}</dd>
             </div>
           </dl>
+          {doprava && celkem === undefined && (
+            <p role="alert">Celkovou cenu se nepodařilo načíst. Obnovte prosím stránku.</p>
+          )}
           <p className="cart__grand">
             <span>Celkem k úhradě</span>
-            <strong>{czk.format(celkem)}</strong>
+            <strong>{celkem === undefined ? "—" : czk.format(celkem)}</strong>
           </p>
           <button
             type="submit"
             className="btn btn--gold btn--block"
-            disabled={submitting || busy || dopravaId === null}
+            disabled={submitting || busy || celkem === undefined}
           >
             {submitting ? "Odesílám objednávku…" : "Vytvořit objednávku"}
           </button>
           <p className="checkout__fine">
-            Odesláním vznikne objednávka. Pokud kliknutí zopakujete (např. po
-            výpadku sítě), nedojde ke dvojímu vytvoření – backend si odeslání
-            pamatuje podle interního klíče, který vám v rozhraní neukazujeme.
+            Pokud objednávku odešlete opakovaně (například po výpadku sítě),
+            vznikne vždy jen jedna – na opakování pamatujeme.
           </p>
           <Link to="/kosik" className="btn btn--ghost btn--block">
             ← Zpět na košík

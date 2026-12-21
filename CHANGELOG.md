@@ -2,7 +2,67 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
-## [1.0.1] – 2026-12-20 (větev `fix/v1.0.1`, publikováno jako Pull Request – čeká na review/merge)
+## [1.1.0] – 2026-12-21 (větev `feature/velora-v1.1.0`, dosud nenasazeno – nasazení jen po schválení člověkem)
+
+### Před vydáním
+- Obrázek i název otevírají detail. Tlačítko košíku má vlastní ovládání. Pruh dema po posunu uvolní místo navigaci.
+- Košík vrací `celkem_s_dopravou` podle ID dopravy. Server při vytvoření objednávky znovu načte ceny a odmítne nepodporovanou dobírku (HTTP 409). Frontend takovou volbu skryje.
+- Patička odpovídá přihlášení a roli. Banner uvádí název vůně. Sjednoceny popisky registrace, opraveny české texty a zvětšeny mobilní ovladače množství.
+
+### Nově – redesign VELORA (profesionální vizuální identita)
+- **Paleta a typografie**: hluboká tmavá základna (#0D0D0F / #17171A), teplé platinové pozadí scén, zlato #C9A66B / #E6CB98, serifové nadpisy z **čistě lokálních písem** (Didot → Georgia → Times, žádný CDN) + bezpatkové tělo (system-ui), vše vlastní CSS, žádný CSS framework, žádná nová závislost, žádné externí požadavky z prohlížeče.
+- **Nová hlavička**: monogramové logo, navigace Katalog / Značky / O projektu / Košík / Moje objednávky / Administrace, plné vyhledávání přes URL (`/?q=…`), mobilní menu se 6 odkazy (44×44 px cíl).
+- **Katalog**: úvodní kampaňový hero (Dior Sauvage, fallback na první produkt), skeletony při načítání, aktivní chipy filtrů se dvěma kliky k resetu, filtry a stránkování čtené z URL → sdílené odkazy a hlavičkové hledání jsou jedno.
+- **Karty a detail**: výrazné karty na světlé „scéně“, související vůně na detailu, badge zásoby se skloňováním.
+- **Stránka Značky** (`/znacky`) a **stránka O projektu** (`/projekt`): školní zadání, entitně relační model, 9 původních entit, vysvětlení mezilehlé tabulky položek (zmrazená cena), oddělení školního jádra od nadstavby, architektura, technologie, odkaz na repozitář, transparentní poznámka o použití AI.
+- **Patička** s odkazy (SPA `Link`), **skip-link** pro klávesnici, trvalý diskrétní pruh „školní demonstrační projekt – fiktivní zboží, žádné skutečné platby“.
+
+### Nově – vizualizace produktů a připravenost na fotografie
+- **8 distinctních tvarů flakonu** (sloupek, kulatý, čtverec, sudý, klenba, kapka, oválný, šestiúhelík) × **7 palet** skla a uzávěru; každý parfém má stabilní tvar podle `parfem_id` – karty se navzájem liší, žádný „jeden tvar s jiným písmenem“.
+- **Podpora skutečných fotek bez změny kódu**: `ProductImage` načítá `frontend/src/assets/products/<id>-<znacka>-<nazev>.webp` přes `import.meta.glob`; dokud fotka není, kreslí se dekorativní SVG. Seznam očekávaných souborů: `docs/PRODUCT_IMAGES.md`, pravidla v `frontend/src/assets/products/README.md`.
+
+### Změněno
+- **Odstraněn badge o stavu API/DB z hlavičky** – interní technický stav nepatří zákazníkům (zmizí i `ApiStatusBadge.tsx`).
+- Verze sladěny na **1.1.0** (`frontend/package.json`, `backend/app/main.py`); titulek API „VELORA – API parfumerie“ (metadata, žádná změna chování).
+- `artifacts/` (output ověřování) nově v `.gitignore` – screenshoty se nekommitují.
+
+### Opraveno / uhlazeno
+- Korektura textů: hlavička katalogu („Aktuální nabídka vůní – přehledně na jednom místě“), nadpis sekce „Poznámky na závěr“ na stránce O projektu, text na stránce Značky („vůně, jejichž“).
+- Anglický nadpis „Checkout“ nahrazen češtinou „Dokončení nákupu“ (oba výskyty); adresa `/checkout` se nemění.
+- Dotykové cíle: `.nav-toggle` min 44 × 44 px při `pointer: coarse` (vedle `.btn--sm`, `.chip`, `.qty`, stránkování).
+- Kampaňový hero: slogan „Síla soumraku“ je vyhrazen Dior Sauvage – u fallback produktu se titulek skládá z názvu vůně (dříve se i cizí produkt tvářil jako Dior).
+- Hostovská hlavička na mobilu: tlačítka „Přihlásit“ + „Registrace“ přetékala o 65 px na šířce 390 → pod 480 px skryta, do hamburger menu přidány odkazy „Přihlásit se“/„Registrace“ (jen pro hosta).
+
+### Změněno – uživatelské texty a mobilní komfort (FAZE 4B, znovuověření na reálném backendu)
+- **Chybové hlášky backendu**: zákaznické `detail` texty přepsány do spisovné češtiny na vykání; pryč interní pojmy (idempotency klíč, backend, API) – např. „Košík je prázdný – přidejte prosím zboží“, „Zvolený způsob dopravy není v nabídce – vyberte prosím jiný“, „Produkt s číslem … jsme v katalogu nenašli“. Stavová kódování ani chování se nemění.
+- **Texty frontendu**: sjednocené hlášky pro výpadek spojení i timeout (bez kódů a ladících dotazů); pryč žargon „checkout“ i interní poznámky o backendu z košíku a souhrnu objednávky; vysvětlení rolí účtů na přihlášení zákaznicky (bez terminologie CLI); z patičky pryč „relační databáze“ i odkaz na `/docs` – technická poznámka patří do stránky O projektu.
+- **Sbalitelné mobilní filtry**: pod 760 px se pole filtrů schová za tlačítko „Filtry (N)“ (`aria-expanded`, počet aktivních filtrů); tablet i desktop beze změny.
+- **Náhledy zboží v košíku a souhrnu objednávky**: miniatury produktů (SVG ilustrace nebo fotka) pro lepší orientaci při placení.
+- **Kompaktní banner na mobilu**: pod 480 px se popis kampaně skrývá, scéna i paddingy zmenšeny; nákupní tlačítko má při `pointer: coarse` dotykový cíl ≥ 44 px.
+
+### Ověřeno před závěrečnými opravami (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
+- `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped (backend logika nedotčena).
+- 5 rozlišení (360/390/768/1366/1920): přetečení 0, mřížka 1/1/3/4 sloupce, mobilní menu funkční.
+- Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).
+- Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
+- Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
+- Hostovský tok: „Do košíku“ bez přihlášení odvede na přihlášení a po něm se vrátí zpět na produkt; přídavek pak proběhne. Hero fallback: bez Diora se ukazuje název skutečné vůně.
+- Závěrečné čisté ověření na čerstvé stránce: hostovské přetečení 0 na 360/390/480 (po fixu hlavičky), menu obsahuje přihlášení+registraci; přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána.
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů, lokální, nekommitují se).
+
+### Ověřeno (FAZE 4B – skutečný FastAPI + MySQL 8.4.2, bez mocku; 2026-12-21)
+- `pytest -q` → **118 passed, 13 skipped**; `pytest -m integration` s `TEST_MYSQL_URL` → **13 passed** na izolované DB `qa_int` (školní dump + Alembic `0001`→`head`).
+- E2E Playwright (desktop 1920, mobil 390, tablet 768) proti reálnému backendu (uvicorn 8001) + DB `qa_v110` (školní dump + syntetické účty): katalog, hledání, řazení, filtry, stránkování, prázdný stav, hostovský gate, registrace s per-field validací, login/logout, košík (přidání/odebrání/změna množství), objednávka s dopravou, potvrzení, historie, administrace (seznam, detail objednávky, UI storno + ledger).
+- **Parita částek UI ↔ API ↔ DB** u všech 15 objednávek: `celkem = zboží + doprava`, nulové rozdíly; platba souhlasí s celkem; administrátorský detail zobrazuje zmrazené dopravy (žádné NaN ani nuly) – nález „NaN Kč“ z mock session se na reálné MySQL **neobjevil** (příčinou byl mock, ne backend).
+- Ledger: prodej i vráceni zapsány právě jednou (UI storno: čistá změna zásoby 0, 2× `vraceni`, 2× `prodej`).
+- Konzole: 0 chyb krom záměrných 409/401 z negativních testů.
+- Screenshoty: `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
+
+### Neověřeno / omezení
+- Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.
+- Nasazení v1.1.0 na produkci zatím **ne** – čeká na výslovné schválení člověkem.
+
+## [1.0.1] – 2026-12-20 (mergnuto přes PR #2/#3 do `main`, nasazeno na školní k3s + ověřeno)
 
 ### Opraveno (P0)
 - **Karty produktu**: neviditelný overlay odkazu už nepolyká tlačítka „Do košíku“ – tlačítko je nad overlay (`z-index`), karta zůstává klikatelná pro navigaci. Ověřeno Playwright: klik na tlačítko přidá do košíku bez navigace.

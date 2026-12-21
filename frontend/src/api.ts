@@ -61,7 +61,7 @@ interface RequestOptions {
  * neukazujeme; syrový detail si ponecháváme jen na mapování chyb po polích.
  */
 async function nactiChybu(response: Response): Promise<{ text: string; detail: unknown }> {
-  let text = `Na serveru došlo k chybě (kód ${response.status}).`;
+  let text = "Na serveru došlo k chybě. Zkuste to prosím později.";
   let detail: unknown = null;
   try {
     const body = (await response.json()) as { detail?: unknown };
@@ -139,9 +139,11 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
       // Zrušeno VOLATELEM (např. novější hledání nahradilo starší) – původní
       // AbortError necháme projít, aby se nedal zaměnit s timeoutem.
       if (signal?.aborted) throw error;
-      throw new ApiError(0, "API neodpovídá do 15 s – je spuštěné? Je databáze zdravá?");
+      console.warn("API request timed out (15 s)");
+      throw new ApiError(0, "Odpověď se nevrátila ani do 15 sekund – zkuste to prosím později.");
     }
-    throw new ApiError(0, "Nepodařilo se navázat spojení s API (je spuštěné?)");
+    console.warn("API unreachable", error);
+    throw new ApiError(0, "Nepodařilo se spojit se serverem – zkuste to prosím později.");
   } finally {
     clearTimeout(timeout);
   }

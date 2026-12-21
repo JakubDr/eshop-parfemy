@@ -195,6 +195,7 @@ export interface Cart {
   polozky: CartItem[];
   pocet_polozek: number;
   celkem_cena: number;
+  celkem_s_dopravou: Record<number, number>;
 }
 
 export interface OrderItem {
