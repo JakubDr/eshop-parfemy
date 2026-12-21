@@ -45,10 +45,10 @@ images:
   # schema bez zmen – revize 0003 zustava head). Rollback = predchozi revize.
   - name: eshop-backend
     newName: ghcr.io/jakubdr/eshop-parfemy-backend
-    newTag: "1.1.0"
+    newTag: "1.2.0"
   - name: eshop-frontend
     newName: ghcr.io/jakubdr/eshop-parfemy-frontend
-    newTag: "1.1.0"
+    newTag: "1.2.0"
 
 patches:
   - path: ingress-patch.yaml
