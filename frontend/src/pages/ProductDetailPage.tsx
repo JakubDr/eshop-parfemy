@@ -138,11 +138,11 @@ export default function ProductDetailPage() {
               {product.kategorie.nazev} · {URCENI_LABEL[product.urceni]}
             </span>
             <span className="badge badge--conc">{formatHodnoceni(product.hodnoceni)}</span>
-            <span className={`badge ${product.skladem > 0 ? "badge--stock" : "badge--none"}`}>
-              {product.skladem > 0
-                ? `skladem ${cetnost(product.skladem, "kus", "kusy", "kusů")}`
-                : "vyprodáno"}
-            </span>
+            {product.skladem > 0 && (
+              <span className="badge badge--stock">
+                skladem {cetnost(product.skladem, "kus", "kusy", "kusů")}
+              </span>
+            )}
           </div>
           <p className="detail__price">{czk.format(product.cena)}</p>
           {product.skladem > 0 ? (
@@ -177,7 +177,7 @@ export default function ProductDetailPage() {
                 </button>
               </div>
               <button type="button" className="btn btn--gold" onClick={pridat} disabled={busy}>
-                Přidat do košíku · {czk.format(product.cena * qty)}
+                Přidat do košíku
               </button>
               <Link to="/kosik" className="btn btn--ghost">
                 Jít do košíku

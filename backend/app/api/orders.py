@@ -23,6 +23,7 @@ from ..db import get_db
 from ..models import (
     HistorieObjednavky,
     Kosik,
+    MetodaPlatby,
     Objednavka,
     Parfem,
     Platba,
@@ -48,6 +49,7 @@ from ..timeutil import utc_now_naive
 
 router = APIRouter(prefix="/orders", tags=["Objednávky"])
 
+_VYTVORENI = "Objednávka vytvořena zákazníkem z košíku."
 _NULA = Decimal("0.00")
 _KRAJ_ = Decimal("0.01")
 
@@ -120,7 +122,7 @@ def _detail(db: Session, o: Objednavka) -> OrderDetail:
             stav_do=h.stav_do,
             cas=h.cas.isoformat(),
             uzivatel_id=h.uzivatel_id,
-            poznamka=h.poznamka,
+            poznamka=_VYTVORENI if h.poznamka == "vytvorena zakaznikem z kosiku" else h.poznamka,
         )
         for h in o.historie
     ]
@@ -183,7 +185,10 @@ def checkout(
     if doprava is None:
         raise HTTPException(status_code=404, detail="Zvolený způsob dopravy není v nabídce – vyberte prosím jiný.")
 
-    # 4) zamknout řádkky produktů (MySQL FOR UPDATE; SQLite zámek neumí)
+    if payload.platba_metoda == MetodaPlatby.dobirka and not doprava.dobirka:
+        raise HTTPException(status_code=409, detail="Zvolený způsob dopravy neumožňuje platbu dobírkou.")
+
+    # 4) zamknout řádky produktů (MySQL FOR UPDATE; SQLite zámek neumí)
     parfem_ids = [p.parfem_id for p in kosik.polozky]
     lock_stmt = select(Parfem).where(Parfem.parfem_id.in_(parfem_ids))
     if db.bind and db.bind.dialect.name == "mysql":
@@ -279,7 +284,7 @@ def checkout(
             stav_od=None,
             stav_do=StavObjednavky.nova,
             uzivatel_id=user.uzivatel_id,
-            poznamka="vytvorena zakaznikem z kosiku",
+            poznamka=_VYTVORENI,
         )
         db.add(prvni_stav)
 

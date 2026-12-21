@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Kategorie, Kosik, Parfem, PolozkaKosiku, Uzivatel, Znacka
+from ..models import Kategorie, Kosik, Parfem, PolozkaKosiku, Uzivatel, Znacka, ZpusobDopravy
 from ..schemas import (
     CartItemAddRequest,
     CartItemOut,
@@ -114,6 +114,10 @@ def _kosik_out(db: Session, kosik: Kosik) -> CartOut:
         polozky=polozky,
         pocet_polozek=sum(p.pocet for p in polozky),
         celkem_cena=float(celkem),
+        celkem_s_dopravou={
+            doprava_id: float(celkem + cena)
+            for doprava_id, cena in db.execute(select(ZpusobDopravy.doprava_id, ZpusobDopravy.cena))
+        },
     )
 
 
@@ -179,7 +183,7 @@ def pridej_polozku(
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="O košík právě proběhla změna z jiného místa – obnovte prosím stránku.",
+            detail="Obsah košíku se mezitím změnil. Obnovte prosím stránku.",
         ) from None
     return _kosik_out(db, kosik)
 

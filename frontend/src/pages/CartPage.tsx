@@ -70,7 +70,7 @@ export default function CartPage() {
                       {item.znacka_nazev} · {item.koncentrace} · {item.objem_ml} ml
                     </span>
                     <span className="cart__unit">
-                      jednotková cena {czk.format(item.cena)} · skladem{" "}
+                      {item.pocet > 1 && `${czk.format(item.cena)} za kus · `}skladem{" "}
                       {cetnost(item.skladem, "kus", "kusy", "kusů")}
                     </span>
                   </div>
@@ -126,8 +126,8 @@ export default function CartPage() {
             <h3>Rekapitulace</h3>
             <dl className="totals">
               <div>
-                <dt>Zboží ({cetnost(cart.pocet_polozek, "kus", "kusy", "kusů")})</dt>
-                <dd>{czk.format(cart.celkem_cena)}</dd>
+                <dt>Množství</dt>
+                <dd>{cetnost(cart.pocet_polozek, "kus", "kusy", "kusů")}</dd>
               </div>
               <div>
                 <dt>Doprava</dt>

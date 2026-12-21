@@ -27,6 +27,20 @@ def _pridat_2_polozky(client, zakaznik):
     pridat_do_kosiku(client, zakaznik["hlicky"], parfem_id=3, pocet=1)
 
 
+def test_dobirka_pouze_u_podporovane_dopravy(client, zakaznik):
+    _pridat_2_polozky(client, zakaznik)
+    headers = zakaznik["hlicky"]
+    zamitnuto = checkout(client, headers, doprava_id=2, platba_metoda="dobirka")
+    assert zamitnuto.status_code == 409
+    assert "dobírkou" in zamitnuto.json()["detail"]
+
+    # Zamítnutí ponechá celý košík pro novou volbu dopravy.
+    prijato = checkout(client, headers, doprava_id=1, platba_metoda="dobirka")
+    assert prijato.status_code == 201
+    assert prijato.json()["platba"]["metoda"] == "dobirka"
+    assert prijato.json()["celkova_cena"] == 5089.0
+
+
 def test_checkout_vytvori_objednavku_vsechno_najednou(client, session, zakaznik):
     _pridat_2_polozky(client, zakaznik)
     r = checkout(client, zakaznik["hlicky"])
@@ -56,6 +70,7 @@ def test_checkout_vytvori_objednavku_vsechno_najednou(client, session, zakaznik)
     assert len(data["historie"]) == 1
     assert data["historie"][0]["stav_od"] is None
     assert data["historie"][0]["stav_do"] == "nova"
+    assert data["historie"][0]["poznamka"] == "Objednávka vytvořena zákazníkem z košíku."
 
     # sklad se reálně snížil + ledger sedí
     p1 = session.get(Parfem, 1)

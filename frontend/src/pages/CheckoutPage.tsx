@@ -89,8 +89,9 @@ export default function CheckoutPage() {
     );
   }
 
-  const zbrana = shipping?.find((s) => s.doprava_id === dopravaId);
-  const celkem = cart.celkem_cena + (zbrana?.cena ?? 0);
+  const doprava = shipping?.find((s) => s.doprava_id === dopravaId);
+  const celkem = doprava ? cart.celkem_s_dopravou?.[doprava.doprava_id] : undefined;
+  const platby = PLATBY.filter((m) => m !== "dobirka" || doprava?.dobirka);
 
   const odeslat = async (e: FormEvent) => {
     e.preventDefault();
@@ -103,7 +104,7 @@ export default function CheckoutPage() {
       if (prvni) refs.current[prvni]?.focus();
       return;
     }
-    if (dopravaId === null) {
+    if (dopravaId === null || celkem === undefined) {
       setSubmitError("Vyberte prosím způsob dopravy.");
       return;
     }
@@ -253,6 +254,7 @@ export default function CheckoutPage() {
               </p>
             ) : null}
             {!shipping && !shippingError ? <LoadingBox text="Načítám způsoby dopravy…" /> : null}
+            {shipping?.length === 0 ? <p role="alert">Žádný způsob dopravy není dostupný.</p> : null}
             {shipping ? (
               <div className="ship">
                 {shipping.map((s) => (
@@ -265,14 +267,17 @@ export default function CheckoutPage() {
                       name="doprava"
                       value={s.doprava_id}
                       checked={dopravaId === s.doprava_id}
-                      onChange={() => setDopravaId(s.doprava_id)}
+                      onChange={() => {
+                        setDopravaId(s.doprava_id);
+                        if (!s.dobirka && platba === "dobirka") setPlatba("platebni_karta");
+                      }}
                     />
                     <span className="ship__body">
                       <span className="ship__name">{s.nazev}</span>
                       <span className="ship__meta">
                         {s.dopravce_nazev} · {odhadDodani(s.odhad_dni)}
                         {s.sledovani ? " · sledovatelné" : ""}
-                        {s.dobirka ? " · dobírku lze" : ""}
+                        {s.dobirka ? " · možnost dobírky" : ""}
                       </span>
                     </span>
                     <span className="ship__price">{czk.format(s.cena)}</span>
@@ -291,7 +296,7 @@ export default function CheckoutPage() {
                 value={platba}
                 onChange={(e) => setPlatba(e.target.value as MetodaPlatby)}
               >
-                {PLATBY.map((m) => (
+                {platby.map((m) => (
                   <option key={m} value={m}>
                     {METODA_PLATBY_LABEL[m]}
                   </option>
@@ -344,17 +349,20 @@ export default function CheckoutPage() {
             </div>
             <div>
               <dt>Doprava</dt>
-              <dd>{zbrana ? czk.format(zbrana.cena) : "—"}</dd>
+              <dd>{doprava ? czk.format(doprava.cena) : "—"}</dd>
             </div>
           </dl>
+          {doprava && celkem === undefined && (
+            <p role="alert">Celkovou cenu se nepodařilo načíst. Obnovte prosím stránku.</p>
+          )}
           <p className="cart__grand">
             <span>Celkem k úhradě</span>
-            <strong>{czk.format(celkem)}</strong>
+            <strong>{celkem === undefined ? "—" : czk.format(celkem)}</strong>
           </p>
           <button
             type="submit"
             className="btn btn--gold btn--block"
-            disabled={submitting || busy || dopravaId === null}
+            disabled={submitting || busy || celkem === undefined}
           >
             {submitting ? "Odesílám objednávku…" : "Vytvořit objednávku"}
           </button>
