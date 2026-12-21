@@ -22,17 +22,59 @@ Rozlišujeme stavy: **VERIFIED** / **IMPLEMENTED** / **FAILED** / **BLOCKED** / 
 ## Stav etap
 | Etapa | Stav | Poznámka |
 |---|---|---|
-| A – redesign | NOT VERIFIED | dosud nezačato |
-| B – obrázky | NOT VERIFIED | dosud nezačato |
-| C – korektura | NOT VERIFIED | dosud nezačato |
-| D – komfort | NOT VERIFIED | dosud nezačato |
-| E – O projektu | NOT VERIFIED | dosud nezačato |
-| F – testy | NOT VERIFIED | dosud nezačato |
-| G – dokumentace | NOT VERIFIED | dosud nezačato |
+| A – redesign | **VERIFIED** (místy) | build prošel; Playwright ověřilo hlavičku, hero, mřížku 1–4 sloupce, překryv tlačítka, kontrast, focus, patičku. Zbytek (detailní CSS ladění) IMPLEMENTED. |
+| B – obrázky | **IMPLEMENTED** | systém vizualizací + `import.meta.glob` funkční (SVG se kreslí, glob nic nenajde); vložení skutečných fotek **NOT VERIFIED** – žádné fotky nejsou k dispozici. |
+| C – korektura | **VERIFIED** (místy) | přepsány drobné formulace (hlavička katalogu, nadpis sekce „Poznámky na závěr“); veškerý nový text psán česky na vykání, skloňování přes `cz.ts`. |
+| D – komfort | **VERIFIED** | skip-link jako první fokus, `:focus-visible` 2 px, touch-cíle ≥ 44 px při `pointer: coarse`, `prefers-reduced-motion` respektován, prázdný stav katalogu + chipy z URL. |
+| E – O projektu | **VERIFIED** (místy) | stránka vykreslena (Playwright), data agregací z API; agregovaná čísla závisí na API (v ověření mocknuto). |
+| F – testy | **VERIFIED** | viz níže „Ověření“. |
+| G – dokumentace | **IMPLEMENTED** | probíhá právě teď (CHANGELOG, STATUS, HANDOVER, ROADMAP, REPORT, Skills). |
 
 ## Poslední ověřený stav
 - `main` @ `1904e51` (v1.0.1) – předchozí session, ověřeno buildem + E2E (viz `docs/PROJECT_STATUS.md`).
-- Zde: zatím žádné změny kódu.
+- Zde: commity na `feature/velora-v1.1.0` – viz chronologický záznam.
+
+## Ověření (Etapa F)
+Metoda: `vite preview` (slouží `dist/`) + Playwright MCP s mockovaným API
+(syntetická data odvozená od školního dumpu – jména značek, kategorií, 20 parfémů,
+ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
+`artifacts/velora-v1.1.0/` (24 souborů, **nekommitují se** – viz `.gitignore`).
+
+| Kontrola | Výsledek |
+|---|---|
+| `npm run build` (tsc + vite) | ✅ VERIFIED – 0 chyb, 70 modulů, CSS 34,7 kB, JS 343,6 kB |
+| Backend `pytest -q` (SQLite unit) | ✅ VERIFIED – 118 passed, 13 skipped (integrace vyžadují MySQL) |
+| Backend `pytest -m integration` | ⚠️ NOT VERIFIED – `TEST_MYSQL_URL` není k dispozici (Docker/MySQL neběží) |
+| Desktop 1920×1080 – katalog | ✅ VERIFIED – 4 sloupce, hero „Síla soumraku“, 12 karet, přetečení 0 |
+| Překryv tlačítka „Do košíku“ (fix z 1.0.1) | ✅ VERIFIED – střed tlačítka = `BUTTON` (ne odkaz karty), desktop i mobil |
+| Kontrast (WCAG) | ✅ VERIFIED – název karta/podklad 15,9:1, cena 11,4:1, hero 18,7:1 (vše >> AA 4,5:1) |
+| Focus prstenec | ✅ VERIFIED – `:focus-visible` 2 px gold; první Tab = skip-link „Přeskočit na obsah“ |
+| Mobil 390×844 | ✅ VERIFIED – 1 sloupec, přetečení 0, hero 535 px, menu toggle 44×44, menu se 6 odkazy |
+| Mobil 360×800 | ✅ VERIFIED – 1 sloupec, přetečení 0 |
+| Tablet 768×1024 | ✅ VERIFIED – 3 sloupce, přetečení 0, toggle viditelný |
+| Laptop 1366×768 | ✅ VERIFIED – 4 sloupce, přetečení 0, desktopová navigace |
+| Detail produktu mobil 390 | ✅ VERIFIED – přetečení 0 |
+| Touch-cíle při `pointer: coarse` | ✅ VERIFIED – tlačítko na kartě 44 px (vyhledáno v dotykovém kontextu) |
+| `prefers-reduced-motion: reduce` | ✅ VERIFIED – animace i přechody svedeny na ~0 ms |
+| Filtry čtené z URL + chipy | ✅ VERIFIED – `?q=…` chip „Hledané: …“, `?znacka=1` chip „Značka: Dior“, hero se skryje, „0 parfémů ve výběru“ (správné skloňování) |
+| Prázdný stav katalogu | ✅ VERIFIED – „Žádný parfém neodpovídá filtrům“ + hint |
+| Koloběh nákupem (UI) | ✅ VERIFIED – přihlášení přes formulář → detail → Do košíku → košík → checkout → potvrzení objednávky (synteticky) |
+| Administrace (UI) | ✅ VERIFIED – 4 řádky, přechody stavů „→ Odeslána / → Stornována“ |
+| Stránka Značky | ✅ VERIFIED – 8 karet značek |
+| Stránka O projektu | ✅ VERIFIED – vykreslena (Playwright), bez chyb konzole |
+| 404 stránka | ✅ VERIFIED – hláška + odkaz zpět, validní HTML |
+| Chyby konzole při procházení | ✅ VERIFIED – 0 chyb (krom záměrně mocknutých 404 odpovědí) |
+| Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádná fotografie k dispozici; postup popsán v `docs/PRODUCT_IMAGES.md` |
+| Nasazení v1.1.0 | ⛔ NOT DONE – nasazení vyžaduje souhlas člověka (AGENTS.md) |
 
 ## Záznam změn (chronologicky)
 - 06:42 – převzaty dokumenty (AGENTS, README, HANDOVER, PROJECT_STATUS, ROADMAP, CHANGELOG, PROJECT_CONTEXT); ověřen git stav; vytvořena větev `feature/velora-v1.1.0`.
+- 06:45–07:05 – Etapa A: přepsány `styles.css` (paleta VELORA, typografie, hlavička, karty, detail, mobilní menu, skeletony, patička), `Logo.tsx`, `Header.tsx`, `ProductCard.tsx`, `ProductDetailPage.tsx` (+ související vůně), `CatalogPage.tsx` (hero kampaň, filtry z URL, chipy, skeletony).
+- 07:05–07:15 – Etapa B: `productVisuals.ts` (8 tvarů flakonu × 7 palet, mapování podle `parfem_id`), `FlaconScene.tsx`, `ProductImage.tsx` (`import.meta.glob` + záloha SVG), `README.md` ke složce fotek.
+- 07:15–07:20 – Etapa E: stránky `Značky` (`BrandsPage.tsx`) a `O projektu` (`ProjectPage.tsx` – zadání, ER model, 9 entit, mezilehlá tabulka položek, jádro × nadstavba, architektura, technologie, GitHub, AI transparentnost). `App.tsx`: routy, skip-link, demo pruh, patička. Odstraněn badge API/DB z hlavičky (`ApiStatusBadge.tsx` smazán) a starý `FlaconPlaceholder.tsx`.
+- 07:20 – build poprvé prošel po opravách (chybějící import `Link`, nepoužité symboly).
+- 07:20–07:30 – Etapa F: Playwright ověření na 5 rozlišeních + koloběh nákupem + administrace + 404 + chipy + prázdný stav (24 screenshotů).
+- 07:30 – drobné korektury textu (hlavička katalogu, nadpis sekce) + touch-cíle `.nav-toggle` na 44 px.
+- 07:32 – commit `7e28ec2` „feat(frontend): redesign VELORA – prémiová vizuální identita a podpora obrázků“ (19 souborů, +1788/−571). `artifacts/` přidáno do `.gitignore`.
+- 07:33 – `pytest -q` v `backend/`: 118 passed, 13 skipped (backend logika nedotčena).
+- 07:35 – vytvořen `docs/PRODUCT_IMAGES.md` (20 očekávaných souborů); verze sladěny na **1.1.0** (`frontend/package.json`, `backend/app/main.py` + titulek API „VELORA – API parfumerie“).

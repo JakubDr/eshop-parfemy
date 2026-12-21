@@ -1,15 +1,45 @@
-# PROJECT_STATUS – aktuální stav (k verzi 1.0.1, 2026-12-20)
+# PROJECT_STATUS – aktuální stav (k verzi 1.1.0, 2026-12-21)
 
 Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
-## Git a release
+## Stav k verzi 1.1.0 (větev `feature/velora-v1.1.0`, nenasazeno)
+- **Co je**: kompletní frontend redesign VELORA (paleta, typografie, hlavička,
+  karty, detail, mobilní menu, patička), vizualizační systém flakonů + připravenost
+  na fotografie, stránky Značky a O projektu, skip-link, demo pruh. Detail v
+  `CHANGELOG.md` a `docs/WORK_PROGRESS.md`.
+- **Verze**: `frontend/package.json` i `backend/app/main.py` = **1.1.0** (backend jen
+  metadata – titulek API „VELORA – API parfumerie“).
+- **Commit**: `7e28ec2` (19 souborů, +1788/−571). Žádný push/merge/deploy – ten patří
+  člověku (AGENTS.md).
+- **VERIFIED (2026-12-21)**:
+  - `npm run build` (tsc --noEmit + vite) → **bez chyb**, 70 modulů, CSS 34,7 kB, JS 343,6 kB (gzip 106 kB);
+  - `pytest -q` (SQLite unit) → **118 passed, 13 skipped** – backend logika nedotčena;
+  - Playwright (mock API, syntetická data): přetečení 0 na 360/390/768/1366/1920,
+    mřížka 1/1/3/4 sloupce, mobilní menu 6 odkazů, hero + skrytí při filtrech,
+    chipy z URL, prázdný stav katalogu, překryv tlačítka „Do košíku“ (fix 1.0.1) drží,
+    kontrast 11–19:1, `:focus-visible`, skip-link první fokus,
+    `prefers-reduced-motion` respektován, touch-cíle ≥ 44 px při `pointer: coarse`,
+    koloběh přihlášení→košík→checkout→potvrzení, administrace přechody stavů,
+    404, stránka Značky (8 karet), stránka O projektu – **0 chyb konzole**;
+  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (24 souborů, nekommitují se).
+- **NOT VERIFIED**:
+  - vložení skutečných fotografií – žádné fotky nejsou k dispozici (postup:
+    `docs/PRODUCT_IMAGES.md`);
+  - `pytest -m integration` – chybí `TEST_MYSQL_URL` (Docker/MySQL na tomto stroje
+    neběží); předchozí ověření 1.0.1 platí na stejnou backendovou logiku, ta ale byla
+    jen metadata;
+  - nasazení 1.1.0 na školní cluster – nenasazeno, čeká na schválení člověkem.
+- **Prostředí ověření**: `vite preview` (slouží `dist/`) + Playwright MCP, API
+  mocknuto na úrovni prohlížeče. Žádná reálná DB, žádná produkce, žádný kubectl.
+
+## Historie – stav k verzi 1.0.1 (2026-12-20)
 - Hlavní větev `main` @ `b34006e` = **v1.0.0 nasazeno** na `https://eshop.kube.sspu-opava.cz/` (GHCR obrazy, release na GitHubu, health JSON `{"status":"ok","db":"ok","db_check_ms":…}`).
-- Větev `fix/v1.0.1` obsahuje opravy verze 1.0.1 (viz CHANGELOG) – **publikována jako Pull Request do `main`, čeká na review a merge; produkce zatím běží na 1.0.0.**
+- Větev `fix/v1.0.1` obsahující opravy verze 1.0.1 (viz CHANGELOG) byla **mergnuta do `main` přes Pull Request (#2/#3) a nasazena**; `main` @ `1904e51`, produkce běžela na 1.0.1. (Tento řádek byl původně psán „čeká na review“ – zastaralý.)
 - `docs/original/` nezměněno.
 
-## Testy (VERIFIED na izolované MySQL 8.4.2, 2026-12-20)
+### Testy (VERIFIED na izolované MySQL 8.4.2, 2026-12-20)
 - **Unit (SQLite, in-memory)**: `pytest -q` → **118 passed, 13 skipped** (12 integrace + 1 konkurenční test se skipuje bez MySQL). Pokrytí 92 % (pytest-cov, lokální).
 - **Integrace (skutečná MySQL 8.4.2, port 13306, izolovaně)**: `pytest -m integration` s `TEST_MYSQL_URL` → **13 passed** na čerstvé kopii školního dumpu (`qa_int`): 12 auditních (tabulky, počty, joins, součty objednávek) + **1 nový regresní test souběžného storna** `test_dva_soubtezni_storna_vrati_zasobu_prave_jednou` – dvě vlákna volají `update_status` přes barrier; výsledek: právě jeden 200 + jeden 409, právě jeden ledger `vraceni`, zásoba +1 jen jednou, jedna historie, platba `odmitnuta`.
 - **Frontend build**: `npm.cmd run build` (tsc --noEmit + vite) → **bez chyb**, 66 modulů, CSS 21.9 kB, JS 320 kB (gzip 99 kB).
@@ -27,7 +57,7 @@ přiznané dluhy.
   - **console errors: jen 2 – obě záměrné (409 duplicitní registrace, 401 špatné heslo); žádná JS chyba.**
 - Screenshoty důkazů: `e2e-v101-01…05` (výchozí adresář Playwright MCP).
 
-## Prostředí / známé rozdíly
+### Prostředí / známé rozdíly
 - Lokální venv je **Python 3.14**, produkční image je **3.12** – testováno na 3.14, v image běží 3.12; CI běží na 3.12. Pro shodu prostředí spusť testy v docker image backendu.
 - MySQL pro testy je izolovaná instance na 13306 (ne školská, ne produkční); po skončení byla zastavena. QA databáze `eshop_parfemy`, `qa_int`, `qa_conc*`, `qa_empty` jsou jen lokální.
 - `alembic check` hlásí drobný drift (indexy/jména constraintů, viz FAZE 1 audit) – zatím ponecháno, žádná data tím nejsou ohrožena.

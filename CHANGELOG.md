@@ -2,6 +2,42 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
+## [1.1.0] – 2026-12-21 (větev `feature/velora-v1.1.0`, dosud nenasazeno – nasazení jen po schválení člověkem)
+
+### Nově – redesign VELORA (profesionální vizuální identita)
+- **Paleta a typografie**: hluboká tmavá základna (#0D0D0F / #17171A), teplé platinové pozadí scén, zlato #C9A66B / #E6CB98, serifové nadpisy (Playfair Display) + bezpatkové tělo (Inter), vše vlastní CSS, žádný CSS framework.
+- **Nová hlavička**: monogramové logo, navigace Katalog / Značky / O projektu / Košík / Moje objednávky / Administrace, plné vyhledávání přes URL (`/?q=…`), mobilní menu se 6 odkazy (44×44 px cíl).
+- **Katalog**: úvodní kampaňový hero (Dior Sauvage, fallback na první produkt), skeletony při načítání, aktivní chipy filtrů se dvěma kliky k resetu, filtry a stránkování čtené z URL → sdílené odkazy a hlavičkové hledání jsou jedno.
+- **Karty a detail**: výrazné karty na světlé „scéně“, související vůně na detailu, badge zásoby se skloňováním.
+- **Stránka Značky** (`/znacky`) a **stránka O projektu** (`/projekt`): školní zadání, entitně relační model, 9 původních entit, vysvětlení mezilehlé tabulky položek (zmrazená cena), oddělení školního jádra od nadstavby, architektura, technologie, odkaz na repozitář, transparentní poznámka o použití AI.
+- **Patička** s odkazy (SPA `Link`), **skip-link** pro klávesnici, trvalý diskrétní pruh „školní demonstrační projekt – fiktivní zboží, žádné skutečné platby“.
+
+### Nově – vizualizace produktů a připravenost na fotografie
+- **8 distinctních tvarů flakonu** (sloupek, kulatý, čtverec, sudý, klenba, kapka, oválný, šestiúhelík) × **7 palet** skla a uzávěru; každý parfém má stabilní tvar podle `parfem_id` – karty se navzájem liší, žádný „jeden tvar s jiným písmenem“.
+- **Podpora skutečných fotek bez změny kódu**: `ProductImage` načítá `frontend/src/assets/products/<id>-<znacka>-<nazev>.webp` přes `import.meta.glob`; dokud fotka není, kreslí se dekorativní SVG. Seznam očekávaných souborů: `docs/PRODUCT_IMAGES.md`, pravidla v `frontend/src/assets/products/README.md`.
+
+### Změněno
+- **Odstraněn badge o stavu API/DB z hlavičky** – interní technický stav nepatří zákazníkům (zmizí i `ApiStatusBadge.tsx`).
+- Verze sladěny na **1.1.0** (`frontend/package.json`, `backend/app/main.py`); titulek API „VELORA – API parfumerie“ (metadata, žádná změna chování).
+- `artifacts/` (output ověřování) nově v `.gitignore` – screenshoty se nekommitují.
+
+### Opraveno / uhlazeno
+- Korektura textů: hlavička katalogu („Aktuální nabídka vůní – přehledně na jednom místě“), nadpis sekce „Poznámky na závěr“ na stránce O projektu.
+- Dotykové cíle: `.nav-toggle` min 44 × 44 px při `pointer: coarse` (vedle `.btn--sm`, `.chip`, `.qty`, stránkování).
+
+### Ověřeno (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
+- `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped (backend logika nedotčena).
+- 5 rozlišení (360/390/768/1366/1920): přetečení 0, mřížka 1/1/3/4 sloupce, mobilní menu funkční.
+- Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).
+- Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
+- Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (24 souborů, lokální, nekommitují se).
+
+### Neověřeno / omezení
+- Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.
+- Integrační testy nad MySQL (13 marker `integration`) letos bez `TEST_MYSQL_URL` – vyžadují Docker/MySQL.
+- Nasazení v1.1.0 na produkci zatím **ne** – čeká na výslovné schválení člověkem.
+
 ## [1.0.1] – 2026-12-20 (větev `fix/v1.0.1`, publikováno jako Pull Request – čeká na review/merge)
 
 ### Opraveno (P0)
