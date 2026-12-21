@@ -3,11 +3,11 @@ import type { Brand, Category, Filters, SortOption } from "../types";
 import { URCENI_LABEL } from "../types";
 
 const SORTS: { value: SortOption; label: string }[] = [
-  { value: "cena_asc", label: "cena ↑ (nejlevnější)" },
-  { value: "cena_desc", label: "cena ↓ (nejdražší)" },
-  { value: "hodnoceni_desc", label: "hodnocení ↓ (nejlépe hodnocené)" },
-  { value: "hodnoceni_asc", label: "hodnocení ↑ (nejhůře hodnocené)" },
-  { value: "nazev_asc", label: "název A→Z" },
+  { value: "cena_asc", label: "Od nejlevnějších" },
+  { value: "cena_desc", label: "Od nejdražších" },
+  { value: "hodnoceni_desc", label: "Podle hodnocení" },
+  { value: "hodnoceni_asc", label: "Nejhůře hodnocené" },
+  { value: "nazev_asc", label: "Podle názvu A–Z" },
 ];
 
 /** Umožňuje pouze nezáporná čísla s tečkou nebo čárkou (odesílá se tečka). */
@@ -59,96 +59,100 @@ export default function FilterBar({ brands, categories, filters, onPatch, onRese
       >
         Filtry{pocetAktivnich > 0 ? ` (${pocetAktivnich})` : ""}
       </button>
-      <div className={`filters__pole${open ? " is-open" : ""}`} id="filterove-pole">
-        <div>
-          <label htmlFor="f-q">vyhledávat v názvu</label>
-          <input
-            id="f-q"
-            type="search"
-            placeholder="např. Sauvage"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
+      <div className={`filters__panel${open ? " is-open" : ""}`} id="filterove-pole">
+        <div className="filters__clip">
+          <div className="filters__pole">
+            <div>
+              <label htmlFor="f-q">Hledat vůni</label>
+              <input
+                id="f-q"
+                type="search"
+                placeholder="např. Sauvage"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="f-znacka">značka</label>
+              <select
+                id="f-znacka"
+                value={filters.znackaId ?? ""}
+                onChange={(e) =>
+                  onPatch({ znackaId: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">Všechny</option>
+                {brands.map((brand) => (
+                  <option key={brand.znacka_id} value={brand.znacka_id}>
+                    {brand.nazev}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="f-kategorie">kategorie</label>
+              <select
+                id="f-kategorie"
+                value={filters.kategorieId ?? ""}
+                onChange={(e) =>
+                  onPatch({ kategorieId: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">Všechny</option>
+                {categories.map((cat) => (
+                  <option key={cat.kategorie_id} value={cat.kategorie_id}>
+                    {cat.nazev} ({URCENI_LABEL[cat.urceni]})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="f-min">cena od (Kč)</label>
+              <input
+                id="f-min"
+                type="text"
+                inputMode="numeric"
+                placeholder="např. 1000"
+                value={filters.cenaMin}
+                onChange={(e) => {
+                  const parsed = parsePrice(e.target.value);
+                  if (parsed !== null) onPatch({ cenaMin: parsed });
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="f-max">cena do (Kč)</label>
+              <input
+                id="f-max"
+                type="text"
+                inputMode="numeric"
+                placeholder="např. 5000"
+                value={filters.cenaMax}
+                onChange={(e) => {
+                  const parsed = parsePrice(e.target.value);
+                  if (parsed !== null) onPatch({ cenaMax: parsed });
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="f-sort">řadit podle</label>
+              <select
+                id="f-sort"
+                value={filters.sort}
+                onChange={(e) => onPatch({ sort: e.target.value as SortOption })}
+              >
+                {SORTS.map((sort) => (
+                  <option key={sort.value} value={sort.value}>
+                    {sort.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button className="filters__reset" type="button" onClick={onReset}>
+              Zrušit filtry
+            </button>
+          </div>
         </div>
-        <div>
-          <label htmlFor="f-znacka">značka</label>
-          <select
-            id="f-znacka"
-            value={filters.znackaId ?? ""}
-            onChange={(e) =>
-              onPatch({ znackaId: e.target.value ? Number(e.target.value) : null })
-            }
-          >
-            <option value="">všechny</option>
-            {brands.map((brand) => (
-              <option key={brand.znacka_id} value={brand.znacka_id}>
-                {brand.nazev}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="f-kategorie">kategorie</label>
-          <select
-            id="f-kategorie"
-            value={filters.kategorieId ?? ""}
-            onChange={(e) =>
-              onPatch({ kategorieId: e.target.value ? Number(e.target.value) : null })
-            }
-          >
-            <option value="">všechny</option>
-            {categories.map((cat) => (
-              <option key={cat.kategorie_id} value={cat.kategorie_id}>
-                {cat.nazev} ({URCENI_LABEL[cat.urceni]})
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="f-min">cena od (Kč)</label>
-          <input
-            id="f-min"
-            type="text"
-            inputMode="numeric"
-            placeholder="např. 1000"
-            value={filters.cenaMin}
-            onChange={(e) => {
-              const parsed = parsePrice(e.target.value);
-              if (parsed !== null) onPatch({ cenaMin: parsed });
-            }}
-          />
-        </div>
-        <div>
-          <label htmlFor="f-max">cena do (Kč)</label>
-          <input
-            id="f-max"
-            type="text"
-            inputMode="numeric"
-            placeholder="např. 5000"
-            value={filters.cenaMax}
-            onChange={(e) => {
-              const parsed = parsePrice(e.target.value);
-              if (parsed !== null) onPatch({ cenaMax: parsed });
-            }}
-          />
-        </div>
-        <div>
-          <label htmlFor="f-sort">řadit podle</label>
-          <select
-            id="f-sort"
-            value={filters.sort}
-            onChange={(e) => onPatch({ sort: e.target.value as SortOption })}
-          >
-            {SORTS.map((sort) => (
-              <option key={sort.value} value={sort.value}>
-                {sort.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button className="filters__reset" type="button" onClick={onReset}>
-          zrušit filtry
-        </button>
       </div>
     </div>
   );

@@ -10,6 +10,12 @@ Vývojový projekt vycházející ze školního databázového návrhu
 > **21. 12. 2026** · [VELORA v1.1.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) běží na [školním clusteru](https://eshop.kube.sspu-opava.cz/).
 > Aplikace byla sloučena v PR #6, nastavení obrazů v PR #7. Výsledky ověření jsou v [PROJECT_STATUS](docs/PROJECT_STATUS.md).
 
+## VELORA 1.2.0
+
+Vizuální aktualizace používá [lokální obrázky a fonty](docs/PRODUCT_IMAGES.md)
+a zachovává kompatibilitu s API 1.1.0. Produktové vizualizace jsou ilustrační
+a byly vytvořeny pomocí AI. Stav kontrol je v [PROJECT_STATUS](docs/PROJECT_STATUS.md).
+
 ## Známá omezení (přiznaná, ne skrytá)
 
 - **Alembic:** downgrade chain revizí `0002`/`0003` nejde sestavit pozpátku
@@ -23,7 +29,7 @@ Vývojový projekt vycházející ze školního databázového návrhu
   existuje (ochrana proti vyčerpávání účtů); registrace naopak hlásí
   duplicitní e-mail kódem 409 (běžná e-shopová praxe). Token je v
   `sessionStorage` (XSS expozice) – vědomé rozhodnutí školního dema.
-- **Chybí:** reset hesla e-mailem (SMTP školy), produktové fotografie,
+- **Chybí:** reset hesla e-mailem (SMTP školy), správa fotografií,
   platební brána – vše je fiktivní demo. Podrobnosti: `analyza-kvalita-f1.md`,
   `docs/ROADMAP.md`.
 
@@ -158,8 +164,8 @@ prohlížečem – viz `docs/PROJECT_STATUS.md`.
 ## 3) Produkční obrazy
 
 ```powershell
-docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:v1.1.0 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:v1.1.0 frontend
+docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:1.2.0 backend
+docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:1.2.0 frontend
 ```
 Publikaci na GHCR řeší workflow `release.yml` (tag `v*`) – viz `docs/github.md`.
 

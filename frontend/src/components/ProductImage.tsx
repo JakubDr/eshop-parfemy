@@ -1,55 +1,53 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import FlaconScene from "./FlaconScene";
 import { visualFor } from "../productVisuals";
+import products from "../../public/velora/products.json";
 
-/**
- * Produktové fotografie se načítají automaticky podle ID ze složky
- * src/assets/products (např. "3-chanel-bleu-de-chanel.webp"). Až fotograf
- * soubor vloží, objeví se bez jakékoli změny kódu. Bez souboru se kreslí
- * ilustrace. Glob je eager, aby se názevresolvedil při buildu.
- */
-const PHOTOS = import.meta.glob("../assets/products/*.{webp,avif,png,jpg,jpeg,svg}", {
-  eager: true,
-  query: "?url",
-  import: "default",
-}) as Record<string, string>;
-
-const PHOTO_BY_ID: Record<number, string> = {};
-for (const [path, url] of Object.entries(PHOTOS)) {
-  const match = path.match(/\/(\d+)-/);
-  if (match) PHOTO_BY_ID[Number(match[1])] = url;
-}
+const photos = new Map(Object.values(products).map(p => [p.parfem_id, p]));
 
 interface Props {
   productId: number;
   brand: string;
   name: string;
-  className?: string;
-  /** true pro obrázek nad ohybem (hero/detail) – načte se hned. */
-  eager?: boolean;
+  size?: "thumb" | "card" | "detail";
 }
 
-export default function ProductImage({ productId, brand, name, className, eager = false }: Props) {
-  const visual = visualFor(productId);
-  const photo = PHOTO_BY_ID[productId];
-  const [photoFailed, setPhotoFailed] = useState(false);
+export default function ProductImage({ productId, brand, name, size = "thumb" }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [failed, setFailed] = useState<number>();
+  const photo = photos.get(productId);
+  if (!photo || failed === productId) {
+    const visual = visualFor(productId);
+    return <FlaconScene variant={visual.variant} palette={visual.palette} brand={brand} />;
+  }
 
-  const alt = photo ? `Produkt ${name} – ${brand}` : visual.alt;
-
-  if (photo && !photoFailed) {
+  const alt = `Flakon parfému ${brand} – ${name}`;
+  if (size === "detail") {
     return (
-      <img
-        src={photo}
-        alt={alt}
-        width={200}
-        height={250}
-        loading={eager ? "eager" : "lazy"}
-        decoding="async"
-        className={className}
-        onError={() => setPhotoFailed(true)}
-      />
+      <>
+        <button type="button" className="photo-open" aria-label={`Zvětšit fotografii – ${name}`}
+          onClick={() => {
+            const modal = dialog.current;
+            if (!modal) return;
+            modal.showModal();
+            modal.scrollLeft = (modal.scrollWidth - modal.clientWidth) / 2;
+          }}>
+          <img src={photo.detail} width={960} height={960} alt={alt} onError={() => setFailed(productId)} />
+          <span aria-hidden="true">＋</span>
+        </button>
+        <dialog ref={dialog} className="photo-dialog" aria-label={alt}
+          onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+          <img src={photo.detail} width={960} height={960} alt={alt} />
+          <button type="button" className="btn" onClick={() => dialog.current?.close()}>Zavřít ×</button>
+        </dialog>
+      </>
     );
   }
 
-  return <FlaconScene variant={visual.variant} palette={visual.palette} brand={brand} className={className} />;
+  return (
+    <img src={photo.card} alt={alt} width={400} height={400} loading="lazy" decoding="async"
+      srcSet={size === "card" ? `${photo.card} 400w, ${photo.detail} 960w` : undefined}
+      sizes={size === "card" ? "(max-width: 430px) 94vw, (max-width: 760px) 46vw, (max-width: 1040px) 31vw, min(23vw, 285px)" : undefined}
+      onError={() => setFailed(productId)} />
+  );
 }

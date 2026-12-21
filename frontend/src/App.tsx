@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { Link, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { useAuth } from "./auth";
 import Header from "./components/Header";
 import { LogoMark } from "./components/Logo";
@@ -17,6 +18,12 @@ import AdminOrderDetailPage from "./pages/AdminOrderDetailPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigation !== "POP") window.scrollTo(0, 0);
+  }, [pathname]);
+
   const { status, isAdmin } = useAuth();
   return (
     <div className="app">
@@ -24,7 +31,7 @@ export default function App() {
         Přeskočit na obsah
       </a>
       <div className="demo-ribbon">
-        Školní demonstrační projekt – fiktivní zboží, fiktivní účty, žádné skutečné platby
+        Školní ukázka e-shopu · Fiktivní zboží a účty, bez skutečných plateb.
       </div>
       <Header />
       <main className="container" id="obsah" tabIndex={-1}>
@@ -52,6 +59,7 @@ export default function App() {
               VELORA – prémiová česká parfumerie. Nabídka vůní známých značek,
               vše česky a přehledně.
             </p>
+            <p>Produktové obrázky jsou ilustrační.</p>
           </div>
           <nav className="footer__col" aria-label="Zákaznické odkazy">
             <h4>Nabídka</h4>

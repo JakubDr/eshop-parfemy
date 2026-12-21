@@ -25,7 +25,12 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
   což tato fáze výslovně zakazovala.
 - Integrace s MySQL a ověření po nasazení jsou popsány v `docs/PROJECT_STATUS.md`.
 
-## [1.2.0] – plná administrace
+## [1.2.0] – vizuální aktualizace, fáze 6B
+
+- Lokální ilustrační obrázky, responzivní banner, česká typografie a úpravy rozhraní.
+- Správa obrázků, změny schématu a plná administrace zůstávají pro samostatnou fázi.
+
+## Plná administrace – termín neurčen
 - **Trvalý administrátorský účet** (CLI bootstrap + rotace hesla), žádné
   sdílené účty.
 - Správa **zákazníků** (výpis, detail, deaktivace/aktivace).

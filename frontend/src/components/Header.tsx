@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { cetnost } from "../cz";
@@ -9,7 +9,13 @@ export default function Header() {
   const { status, user, isAdmin, logout } = useAuth();
   const { cart } = useCart();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) menu.current?.querySelector("a")?.focus({ preventScroll: true });
+  }, [open]);
   const [term, setTerm] = useState("");
 
   const prihlaseny = status === "authed" && user !== null;
@@ -33,13 +39,23 @@ export default function Header() {
     `header__link${isActive ? " is-active" : ""}`;
 
   return (
-    <header className="header">
+    <header className="header"
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) close();
+      }}
+      onKeyDown={event => {
+        if (open && event.key === "Escape") {
+          close();
+          toggle.current?.focus();
+        }
+      }}
+    >
       <div className="header__inner">
         <Link to="/" className="header__brand" aria-label="VELORA – domů na katalog" onClick={close}>
           <Logo />
         </Link>
 
-        <nav id="hlavni-navigace" className={`header__nav${open ? " is-open" : ""}`} aria-label="Hlavní navigace">
+        <nav ref={menu} id="hlavni-navigace" className={`header__nav${open ? " is-open" : ""}`} aria-label="Hlavní navigace">
           <NavLink to="/" end className={linkClass} onClick={close}>
             Katalog
           </NavLink>
@@ -80,22 +96,27 @@ export default function Header() {
         </nav>
 
         <div className="header__search">
-          <form onSubmit={hledat} role="search">
-            <label className="visually-hidden" htmlFor="hlavni-hledani">
-              Hledat v katalogu
-            </label>
-            <input
-              id="hlavni-hledani"
-              type="search"
-              placeholder="Hledat vůni…"
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-            />
-          </form>
+          {pathname === "/" ? (
+            <a href="#f-q" className="header__link" onClick={close}>Hledat vůni</a>
+          ) : (
+            <form onSubmit={hledat} role="search">
+              <label className="visually-hidden" htmlFor="hlavni-hledani">
+                Hledat v katalogu
+              </label>
+              <input
+                id="hlavni-hledani"
+                type="search"
+                placeholder="Hledat vůni…"
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+              />
+            </form>
+          )}
         </div>
 
         <button
           type="button"
+          ref={toggle}
           className="nav-toggle"
           aria-label={open ? "Zavřít navigaci" : "Otevřít navigaci"}
           aria-expanded={open}

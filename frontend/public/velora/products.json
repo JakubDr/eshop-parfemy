@@ -1,0 +1,182 @@
+{
+  "1": {
+    "parfem_id": 1,
+    "znacka_nazev": "Dior",
+    "nazev": "Sauvage Eau de Parfum",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/1.webp",
+    "detail": "/velora/products/1.webp"
+  },
+  "2": {
+    "parfem_id": 2,
+    "znacka_nazev": "Dior",
+    "nazev": "Dior Homme Intense",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/2.webp",
+    "detail": "/velora/products/2.webp"
+  },
+  "3": {
+    "parfem_id": 3,
+    "znacka_nazev": "Chanel",
+    "nazev": "Bleu de Chanel",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/3.webp",
+    "detail": "/velora/products/3.webp"
+  },
+  "4": {
+    "parfem_id": 4,
+    "znacka_nazev": "Chanel",
+    "nazev": "Coco Mademoiselle",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/4.webp",
+    "detail": "/velora/products/4.webp"
+  },
+  "5": {
+    "parfem_id": 5,
+    "znacka_nazev": "Valentino",
+    "nazev": "Uomo Born in Roma Intense",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/5.webp",
+    "detail": "/velora/products/5.webp"
+  },
+  "6": {
+    "parfem_id": 6,
+    "znacka_nazev": "Valentino",
+    "nazev": "Donna Born in Roma",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/6.webp",
+    "detail": "/velora/products/6.webp"
+  },
+  "7": {
+    "parfem_id": 7,
+    "znacka_nazev": "Giorgio Armani",
+    "nazev": "Acqua di Giò Profondo",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/7.webp",
+    "detail": "/velora/products/7.webp"
+  },
+  "8": {
+    "parfem_id": 8,
+    "znacka_nazev": "Giorgio Armani",
+    "nazev": "My Way",
+    "koncentrace": "EDP",
+    "objem_ml": 90,
+    "card": "/velora/cards/8.webp",
+    "detail": "/velora/products/8.webp"
+  },
+  "9": {
+    "parfem_id": 9,
+    "znacka_nazev": "Versace",
+    "nazev": "Dylan Blue",
+    "koncentrace": "EDT",
+    "objem_ml": 100,
+    "card": "/velora/cards/9.webp",
+    "detail": "/velora/products/9.webp"
+  },
+  "10": {
+    "parfem_id": 10,
+    "znacka_nazev": "Versace",
+    "nazev": "Bright Crystal",
+    "koncentrace": "EDT",
+    "objem_ml": 90,
+    "card": "/velora/cards/10.webp",
+    "detail": "/velora/products/10.webp"
+  },
+  "11": {
+    "parfem_id": 11,
+    "znacka_nazev": "Yves Saint Laurent",
+    "nazev": "Y Eau de Parfum",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/11.webp",
+    "detail": "/velora/products/11.webp"
+  },
+  "12": {
+    "parfem_id": 12,
+    "znacka_nazev": "Yves Saint Laurent",
+    "nazev": "Libre",
+    "koncentrace": "EDP",
+    "objem_ml": 90,
+    "card": "/velora/cards/12.webp",
+    "detail": "/velora/products/12.webp"
+  },
+  "13": {
+    "parfem_id": 13,
+    "znacka_nazev": "Rabanne",
+    "nazev": "1 Million Parfum",
+    "koncentrace": "Parfum",
+    "objem_ml": 100,
+    "card": "/velora/cards/13.webp",
+    "detail": "/velora/products/13.webp"
+  },
+  "14": {
+    "parfem_id": 14,
+    "znacka_nazev": "Rabanne",
+    "nazev": "Fame",
+    "koncentrace": "EDP",
+    "objem_ml": 80,
+    "card": "/velora/cards/14.webp",
+    "detail": "/velora/products/14.webp"
+  },
+  "15": {
+    "parfem_id": 15,
+    "znacka_nazev": "Hugo Boss",
+    "nazev": "Bottled Elixir",
+    "koncentrace": "Parfum",
+    "objem_ml": 100,
+    "card": "/velora/cards/15.webp",
+    "detail": "/velora/products/15.webp"
+  },
+  "16": {
+    "parfem_id": 16,
+    "znacka_nazev": "Hugo Boss",
+    "nazev": "The Scent",
+    "koncentrace": "EDT",
+    "objem_ml": 100,
+    "card": "/velora/cards/16.webp",
+    "detail": "/velora/products/16.webp"
+  },
+  "17": {
+    "parfem_id": 17,
+    "znacka_nazev": "Chanel",
+    "nazev": "Paris–Édimbourg",
+    "koncentrace": "EDT",
+    "objem_ml": 125,
+    "card": "/velora/cards/17.webp",
+    "detail": "/velora/products/17.webp"
+  },
+  "18": {
+    "parfem_id": 18,
+    "znacka_nazev": "Dior",
+    "nazev": "Oud Ispahan",
+    "koncentrace": "EDP",
+    "objem_ml": 125,
+    "card": "/velora/cards/18.webp",
+    "detail": "/velora/products/18.webp"
+  },
+  "19": {
+    "parfem_id": 19,
+    "znacka_nazev": "Giorgio Armani",
+    "nazev": "Stronger With You Intensely",
+    "koncentrace": "EDP",
+    "objem_ml": 100,
+    "card": "/velora/cards/19.webp",
+    "detail": "/velora/products/19.webp"
+  },
+  "20": {
+    "parfem_id": 20,
+    "znacka_nazev": "Versace",
+    "nazev": "Eros",
+    "koncentrace": "EDT",
+    "objem_ml": 100,
+    "card": "/velora/cards/20.webp",
+    "detail": "/velora/products/20.webp"
+  }
+}

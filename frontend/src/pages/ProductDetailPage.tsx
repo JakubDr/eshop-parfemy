@@ -120,7 +120,7 @@ export default function ProductDetailPage() {
     <>
       <div className="detail">
         <div className="detail__media">
-          <ProductImage productId={product.parfem_id} brand={product.znacka_nazev} name={product.nazev} eager />
+          <ProductImage productId={product.parfem_id} brand={product.znacka_nazev} name={product.nazev} size="detail" key={product.parfem_id} />
         </div>
         <div>
           <Link className="detail__back" to="/">
