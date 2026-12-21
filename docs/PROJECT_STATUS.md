@@ -11,8 +11,11 @@ přiznané dluhy.
   `CHANGELOG.md` a `docs/WORK_PROGRESS.md`.
 - **Verze**: `frontend/package.json` i `backend/app/main.py` = **1.1.0** (backend jen
   metadata – titulek API „VELORA – API parfumerie“).
-- **Commit**: `7e28ec2` (19 souborů, +1788/−571). Žádný push/merge/deploy – ten patří
-  člověku (AGENTS.md).
+- **Commity** (zatím jen lokálně, žádný push/merge/deploy – ten patří člověku, AGENTS.md):
+  `7e28ec2` redesign + vizualizace (19 souborů), `2c32f7e` verze + dokumentace + Skills,
+  `cb16a82`/`c760e7c` drobné opravy a doplnění ověření, `7071919` typografie čistě lokální,
+  `be276a8` „Dokončení nákupu“, `9c854cc` korektura dokumentace, `354474b` synchronizace
+  dokumentace na 1.1.0.
 - **VERIFIED (2026-12-21)**:
   - `npm run build` (tsc --noEmit + vite) → **bez chyb**, 70 modulů, CSS 34,7 kB, JS 343,6 kB (gzip 106 kB);
   - `pytest -q` (SQLite unit) → **118 passed, 13 skipped** – backend logika nedotčena;
@@ -23,7 +26,10 @@ přiznané dluhy.
     `prefers-reduced-motion` respektován, touch-cíle ≥ 44 px při `pointer: coarse`,
     koloběh přihlášení→košík→checkout→potvrzení, administrace přechody stavů,
     404, stránka Značky (8 karet), stránka O projektu – **0 chyb konzole**;
-  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (30 souborů, nekommitují se).
+  - hostovský tok: „Do košíku“ od hosta → `/prihlaseni` → po přihlášení návrat na
+    produkt a přídavek proběhne (badge souhlasí); hero fallback: bez Dioru se
+    titulek jmenuje podle skutečné vůně (žádný cizí produkt se netváří jako Dior);
+  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (39 souborů, nekommitují se).
 - **NOT VERIFIED**:
   - vložení skutečných fotografií – žádné fotky nejsou k dispozici (postup:
     `docs/PRODUCT_IMAGES.md`);

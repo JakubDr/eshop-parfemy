@@ -38,7 +38,7 @@ Rozlišujeme stavy: **VERIFIED** / **IMPLEMENTED** / **FAILED** / **BLOCKED** / 
 Metoda: `vite preview` (slouží `dist/`) + Playwright MCP s mockovaným API
 (syntetická data odvozená od školního dumpu – jména značek, kategorií, 20 parfémů,
 ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
-`artifacts/velora-v1.1.0/` (30 souborů, **nekommitují se** – viz `.gitignore`).
+`artifacts/velora-v1.1.0/` (39 souborů, **nekommitují se** – viz `.gitignore`).
 
 | Kontrola | Výsledek |
 |---|---|
@@ -92,3 +92,4 @@ ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
 - 08:20–08:35 – Etapa C dokončena: projity všechny české řetězce stránek (skloňování, vykání, diakritika, elipsy „…“ konzistentní, žádné dvojmezery); anglický nadpis „Checkout“ nahrazen „Dokončení nákupu“ (oba výskyty), cesta `/checkout` beze změny. Screenshot 30.
 - 08:35 – náprava: PowerShell round-trip (`Get-Content`/`Set-Content`) PS 5.1 zkorumpoval diakritiku ve 4 dokumentech (double-encoding); dokumenty obnoveny z `git checkout`, opravy znovu aplikovány editorovým nástrojem. Pravidlo do budoucna: české soubory nikdy nepřepisovat PowerShell round-tripem.
 - 08:40–09:00 – celková dokumentační synchronizace na 1.1.0: `README.md` (titulek VELORA, stav 1.0.1 nasazeno + 1.1.0 na větvi, sekce 1.1.0, tabulka dokumentů, příkazy tagů), `docs/PROJECT_CONTEXT.md` (+řádek 1.1.0, poznámka o verzi), `docs/github.md` (větve), `docs/release-checklist.md` (§11 pro 1.1.0 + §10 přeřazen, skip 13), `docs/deployment.md` (manifesty aplikovány, příklad tagu v1.1.0).
+- 09:00–09:30 – mobilní screenshotová řada 31–38 (390×844): Značky, O projektu, Přihlášení, Registrace, prázdný Košík, prázdné Objednávky, 404 – všude přetečení 0. Ověřen hostovský tok: klik „Do košíku“ bez přihlášení → redirect na `/prihlaseni` (stavově, bez ztráty stránky), po přihlášení návrat na `/produkt/1`, přídavek proběhne („Přidáno 1 kus do košíku“, badge 1). Zjištěna drobná logická chyba hero: pevný slogan „Síla soumraku“ patřil i fallback produktu → titulek kini dynamický (jen u Dior Sauvage, jinak název vůně). Ověřeno obě větvě (Dior „Síla soumraku“ / fallback „Paris-Edimbourg“), screenshot 39. Build 343,65 kB.

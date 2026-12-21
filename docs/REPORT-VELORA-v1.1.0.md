@@ -1,6 +1,6 @@
 # REPORT – VELORA v1.1.0 (redesign + podpora obrázků + korektura + komfort + ověření + dokumentace)
 
-- **Datum**: 2026-12-21 (session 06:42–~08:40 středoevropského času stroje)
+- **Datum**: 2026-12-21 (session 06:42–~09:30 středoevropského času stroje)
 - **Větev**: `feature/velora-v1.1.0` (z `main` @ `1904e51`) – **pouze lokálně**, žádný push/merge/deploy
 - **Verze**: `frontend/package.json` + `backend/app/main.py` = **1.1.0**
 - **Stav**: připraveno k review člověkem; nasazení výslovně **neprovedeno** (čeká na schválení)
@@ -33,7 +33,7 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 - `FlaconScene.tsx` (SVG), `ProductImage.tsx` (`import.meta.glob` + záloha SVG).
 - Připravenost na fotografie bez změny kódu: `src/assets/products/<id>-<znacka>-<nazev>.webp`;
   seznam očekávaných souborů `docs/PRODUCT_IMAGES.md`, pravidla `README.md` ve složce.
-### C) Korektura – VERIFIED (místy)
+### C) Korektura – VERIFIED
 - Veškerý nový text česky na vykání; skloňování počtů přes `cz.ts`
   („0 parfémů ve výběru“, „skladem 18 kusů“); enuma přes `URCENI_LABEL`.
 - Uhlazeny formulace (hlavička katalogu, nadpis sekce „Poznámky na závěr“, text u Značek) a anglický nadpis „Checkout“ nahrazen „Dokončení nákupu“; cesta `/checkout` se nemění.
@@ -63,7 +63,7 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 | Horizontální přetečení na 5 rozlišeních | ✅ VERIFIED – 0 px na 360/390/768/1366/1920 |
 | Mřížka katalogu | ✅ VERIFIED – 1/1/3/4 sloupce podle rozlišení |
 | Mobilní menu (390) | ✅ VERIFIED – toggle 44×44, 6 odkazů, otevření/zavření |
-| Hero kampaň + skrytí při filtrech | ✅ VERIFIED – „Síla soumraku“, `.hero` pryč při `?q`/`?znacka` |
+| Hero kampaň + skrytí při filtrech | ✅ VERIFIED – „Síla soumraku“ jen u Dior Sauvage, jinak název vůně; `.hero` pryč při `?q`/`?znacka` |
 | Chipy filtrů z URL + reset | ✅ VERIFIED – „Hledané: …“, „Značka: Dior“ |
 | Prázdný stav katalogu | ✅ VERIFIED – hláška + hint, skloňování |
 | Překryv tlačítka „Do košíku“ (regrese P0) | ✅ VERIFIED – střed tlačítka = BUTTON (desktop + mobil) |
@@ -79,10 +79,14 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 | Tvarová distinctnost flakonů | ✅ VERIFIED – 8 různých těl napříč 20 produkty |
 | Foto-pipeline (dočasný testovací soubor) | ✅ VERIFIED – `<img>` se načte (hero/karta/detail), 19 produktů zůstalo na SVG; testovací soubor smazán |
 | Mobilní checkout 390 | ✅ VERIFIED – přetečení 0 |
+| Mobilní stránky 390×844 (Značky, O projektu, Přihlášení, Registrace, prázdný Košík, prázdné Objednávky, 404) | ✅ VERIFIED – přetečení 0 u všech 7 (screenshoty 31–37) |
+| Hostovský tok „Do košíku“ | ✅ VERIFIED – host → `/prihlaseni`, po přihlášení návrat na `/produkt/1`, přídavek + badge souhlasí (screenshot 38) |
+| Hero fallback bez Diora | ✅ VERIFIED – titulek nese název skutečné vůně (žádný cizí produkt netváří Dior), přetečení 0 (screenshot 39) |
+| Dokumentační synchronizace napříč dokumenty | ✅ VERIFIED – README/CHANGELOG/STATUS/CONTEXT/github/checklist/deployment sladěny na 1.1.0 |
 | Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádné fotky nejsou (postup v docs) |
 | Nasazení v1.1.0 | ⛔ NEPROVEDENO – vyžaduje souhlas člověka |
 
-Screenshoty důkazu: `artifacts/velora-v1.1.0/` (30 souborů; lokální, **nekommitují se**).
+Screenshoty důkazu: `artifacts/velora-v1.1.0/` (39 souborů; lokální, **nekommitují se**).
 Poznámka: model pro čtení obrázků v této session není k dispozici → ověřování
 probíhá DOM/CSS měřením; screenshoty slouží jako důkaz pro člověka.
 
@@ -96,9 +100,15 @@ cmd /c "npm run preview"     # http://localhost:4173
 Bez backendu se katalog nenabere – pro rychlé prohlížení použij skill
 `velora-verify` (mock API přes Playwright).
 
-## 5) Komity na větvi
+## 5) Komity na větvi (všech 8, zatím jen lokálně)
 - `7e28ec2` – `feat(frontend): redesign VELORA – prémiová vizuální identita a podpora obrázků` (19 souborů, +1788/−571)
-- `…` – `docs: dokumentace k redesignu VELORA` (tento report + STATUS/ROADMAP/HANDOVER/CHANGELOG/PRODUCT_IMAGES/WORK_PROGRESS + Skills) – viz `git log`
+- `2c32f7e` – `chore(release): verze 1.1.0 + dokumentace redesignu VELORA a OpenCode Skills`
+- `cb16a82` – `fix(frontend): oprava textu na stránce Značky (vůně, jejichž)`
+- `c760e7c` – `docs: doplnit výsledky hlubšího ověření (stránkování, hledání, distinctnost tvarů, foto-pipeline)`
+- `7071919` – `fix(frontend): typografie výhradně lokálními pismy (bez Google Fonts)`
+- `be276a8` – `fix(frontend): anglický nadpis Checkout nahrazen česky Dokončení nákupu`
+- `9c854cc` – `docs: korektura Etapy C + záznam o nápravě diakritiky dokumentů`
+- `354474b` – `docs: synchronizace dokumentace na verzi 1.1.0 (README, CONTEXT, github, checklist, deployment)`
 
 ## 6) Rizika a dluhy
 - **Mock ≠ produkce**: ověření UI běželo proti mock API; nad reálnou MySQL

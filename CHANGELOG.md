@@ -25,6 +25,7 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Korektura textů: hlavička katalogu („Aktuální nabídka vůní – přehledně na jednom místě“), nadpis sekce „Poznámky na závěr“ na stránce O projektu, text na stránce Značky („vůně, jejichž“).
 - Anglický nadpis „Checkout“ nahrazen češtinou „Dokončení nákupu“ (oba výskyty); adresa `/checkout` se nemění.
 - Dotykové cíle: `.nav-toggle` min 44 × 44 px při `pointer: coarse` (vedle `.btn--sm`, `.chip`, `.qty`, stránkování).
+- Kampaňový hero: slogan „Síla soumraku“ je vyhrazen Dior Sauvage – u fallback produktu se titulek skládá z názvu vůně (dříve se i cizí produkt tvářil jako Dior).
 
 ### Ověřeno (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
 - `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped (backend logika nedotčena).
@@ -32,14 +33,15 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).
 - Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
 - Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
-- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (30 souborů, lokální, nekommitují se).
+- Hostovský tok: „Do košíku“ bez přihlášení odvede na přihlášení a po něm se vrátí zpět na produkt; přídavek pak proběhne. Hero fallback: bez Diora se ukazuje název skutečné vůně.
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (39 souborů, lokální, nekommitují se).
 
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.
 - Integrační testy nad MySQL (13 marker `integration`) letos bez `TEST_MYSQL_URL` – vyžadují Docker/MySQL.
 - Nasazení v1.1.0 na produkci zatím **ne** – čeká na výslovné schválení člověkem.
 
-## [1.0.1] – 2026-12-20 (větev `fix/v1.0.1`, publikováno jako Pull Request – čeká na review/merge)
+## [1.0.1] – 2026-12-20 (mergnuto přes PR #2/#3 do `main`, nasazeno na školní k3s + ověřeno)
 
 ### Opraveno (P0)
 - **Karty produktu**: neviditelný overlay odkazu už nepolyká tlačítka „Do košíku“ – tlačítko je nad overlay (`z-index`), karta zůstává klikatelná pro navigaci. Ověřeno Playwright: klik na tlačítko přidá do košíku bez navigace.
