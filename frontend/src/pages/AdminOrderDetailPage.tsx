@@ -92,7 +92,7 @@ export default function AdminOrderDetailPage() {
       <div className="order__grid">
         <section className="order__block">
           <h2>Zboží</h2>
-          <table className="order-table">
+          <table className="order-table order-table--items">
             <thead>
               <tr>
                 <th>Produkt</th>
@@ -109,8 +109,8 @@ export default function AdminOrderDetailPage() {
                     </span>
                     <strong>{p.znacka_nazev}</strong> {p.nazev}
                   </td>
-                  <td className="num">{p.pocet}</td>
-                  <td className="num">{czk.format(p.soucet)}</td>
+                  <td className="num"><span aria-hidden="true">Počet kusů</span>{p.pocet}</td>
+                  <td className="num"><span aria-hidden="true">Součet</span>{czk.format(p.soucet)}</td>
                 </tr>
               ))}
             </tbody>

@@ -31,7 +31,7 @@ export default function App() {
         Přeskočit na obsah
       </a>
       <div className="demo-ribbon">
-        Školní demonstrační projekt – fiktivní zboží, fiktivní účty, žádné skutečné platby
+        Školní ukázka e-shopu · Fiktivní zboží a účty, bez skutečných plateb.
       </div>
       <Header />
       <main className="container" id="obsah" tabIndex={-1}>

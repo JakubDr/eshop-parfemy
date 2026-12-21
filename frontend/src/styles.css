@@ -131,11 +131,9 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 
 .demo-ribbon {
   text-align: center;
-  padding: 0.4rem 0.8rem; font-size: 0.72rem; letter-spacing: 0.14em;
-  text-transform: uppercase;
-  background: color-mix(in srgb, var(--gold) 12%, var(--bg));
-  color: var(--gold-bright);
-  border-bottom: 1px solid color-mix(in srgb, var(--gold) 28%, var(--line));
+  padding: 0.3rem 0.8rem; font-size: 0.78rem; letter-spacing: 0.025em;
+  background: var(--surface); color: var(--text-dim);
+  border-bottom: 1px solid var(--line);
 }
 
 .header {
@@ -236,7 +234,7 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
   .header__link.is-active::after { display: none; }
   .header__username { display: none; }
 }
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .nav-toggle { margin-left: auto; }
   .header__brand { gap: 0.4rem; }
   .header__auth .btn { padding-inline: 0.55rem; }
@@ -703,6 +701,23 @@ body:has(.photo-dialog[open]) { overflow: hidden; }
 .order__addr { margin: 0 0 0.5rem; }
 .order__muted { color: var(--text-dim); font-size: 0.85rem; margin: 0 0 0.4rem; }
 .order__note { background: color-mix(in srgb, var(--gold) 10%, transparent); border-radius: 8px; padding: 0.5rem 0.7rem; font-size: 0.85rem; }
+.order-table--items tbody .num span { display: none; }
+@media (max-width: 560px) {
+  .order-table--items, .order-table--items :is(tbody, tfoot) { display: block; }
+  .order-table--items thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .order-table--items tbody tr {
+    display: grid; gap: 0.45rem; margin-bottom: 0.85rem;
+    padding: 0.9rem; background: var(--bg); border-radius: var(--radius-sm);
+  }
+  .order-table--items tbody td { border: 0; padding: 0; }
+  .order-table--items tbody td:first-child { padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+  .order-table--items tbody .order-thumb { float: left; margin: 0 0.7rem 0 0; }
+  .order-table--items tbody .num { display: flex; justify-content: space-between; font-size: 0.92rem; }
+  .order-table--items tbody .num span { display: inline; color: var(--text-dim); }
+  .order-table--items tbody .num:last-child { color: var(--gold-bright); font-weight: 700; }
+  .order-table--items tfoot tr { display: flex; justify-content: space-between; gap: 0.6rem; }
+  .order-table--items tfoot td { border: 0; }
+}
 .order-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .order-table th, .order-table td { text-align: left; padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--line); }
 .order-table th { color: var(--text-dim); font-weight: 500; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; }
