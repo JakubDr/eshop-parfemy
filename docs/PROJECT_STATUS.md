@@ -9,9 +9,10 @@ přiznané dluhy.
   karty, detail, mobilní menu, patička), vizualizační systém flakonů + připravenost
   na fotografie, stránky Značky a O projektu, skip-link, demo pruh. Detail v
   `CHANGELOG.md` a `docs/WORK_PROGRESS.md`.
-- **Verze**: `frontend/package.json` i `backend/app/main.py` = **1.1.0** (backend jen
-  metadata – titulek API „VELORA – API parfumerie“).
-- **Commity** (zatím jen lokálně, žádný push/merge/deploy – ten patří člověku, AGENTS.md):
+- **Verze**: `frontend/package.json` i `backend/app/main.py` = **1.1.0**.
+- **Předrelease opravy po `ff1a096`** jsou lokální. Nový frontend pro dokončení nákupu vyžaduje backend s polem `celkem_s_dopravou`. Při aktualizaci nasadit nejprve backend. Databázové schéma se nemění.
+- **Ověření oprav** – build prošel, 65 cílených SQLite testů prošlo. Playwright na 360, 390, 768, 1366 a 1920 px ověřil karty, klávesnici a navigaci. Přihlášení, košík a změna dopravy ověřeny se syntetickými odpověďmi API. MySQL a CI pro nové commity dosud neověřeny.
+- **Původní commity redesignu**
   `7e28ec2` redesign + vizualizace (19 souborů), `2c32f7e` verze + dokumentace + Skills,
   `cb16a82`/`c760e7c` drobné opravy a doplnění ověření, `7071919` typografie čistě lokální,
   `be276a8` „Dokončení nákupu“, `9c854cc` korektura dokumentace, `354474b` synchronizace
@@ -19,7 +20,7 @@ přiznané dluhy.
   hlavičky na mobilu (přihlášení/registrace do hamburger menu), `838057d`/`8fdbfe9` dokumentace,
   `fix(backend)` zákaznické hlášky, `fix(frontend)` texty bez žargonu,
   `feat(frontend)` mobilní filtry + náhledy zboží.
-- **VERIFIED (2026-12-21)**:
+- **VERIFIED před závěrečnými opravami (2026-12-21)**:
   - `npm run build` (tsc --noEmit + vite) → **bez chyb**, 70 modulů, CSS 34,7 kB, JS 343,6 kB (gzip 106 kB);
   - `pytest -q` (SQLite unit) → **118 passed, 13 skipped** – backend logika nedotčena;
   - Playwright (mock API, syntetická data): přetečení 0 na 360/390/768/1366/1920,

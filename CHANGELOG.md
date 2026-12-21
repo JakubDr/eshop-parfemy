@@ -4,6 +4,11 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 
 ## [1.1.0] – 2026-12-21 (větev `feature/velora-v1.1.0`, dosud nenasazeno – nasazení jen po schválení člověkem)
 
+### Před vydáním
+- Obrázek i název otevírají detail. Tlačítko košíku má vlastní ovládání. Pruh dema po posunu uvolní místo navigaci.
+- Košík vrací `celkem_s_dopravou` podle ID dopravy. Server při vytvoření objednávky znovu načte ceny a odmítne nepodporovanou dobírku (HTTP 409). Frontend takovou volbu skryje.
+- Patička odpovídá přihlášení a roli. Banner uvádí název vůně. Sjednoceny popisky registrace, opraveny české texty a zvětšeny mobilní ovladače množství.
+
 ### Nově – redesign VELORA (profesionální vizuální identita)
 - **Paleta a typografie**: hluboká tmavá základna (#0D0D0F / #17171A), teplé platinové pozadí scén, zlato #C9A66B / #E6CB98, serifové nadpisy z **čistě lokálních písem** (Didot → Georgia → Times, žádný CDN) + bezpatkové tělo (system-ui), vše vlastní CSS, žádný CSS framework, žádná nová závislost, žádné externí požadavky z prohlížeče.
 - **Nová hlavička**: monogramové logo, navigace Katalog / Značky / O projektu / Košík / Moje objednávky / Administrace, plné vyhledávání přes URL (`/?q=…`), mobilní menu se 6 odkazy (44×44 px cíl).
@@ -33,9 +38,9 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - **Texty frontendu**: sjednocené hlášky pro výpadek spojení i timeout (bez kódů a ladících dotazů); pryč žargon „checkout“ i interní poznámky o backendu z košíku a souhrnu objednávky; vysvětlení rolí účtů na přihlášení zákaznicky (bez terminologie CLI); z patičky pryč „relační databáze“ i odkaz na `/docs` – technická poznámka patří do stránky O projektu.
 - **Sbalitelné mobilní filtry**: pod 760 px se pole filtrů schová za tlačítko „Filtry (N)“ (`aria-expanded`, počet aktivních filtrů); tablet i desktop beze změny.
 - **Náhledy zboží v košíku a souhrnu objednávky**: miniatury produktů (SVG ilustrace nebo fotka) pro lepší orientaci při placení.
-- **Compactní hero na mobilu**: pod 480 px se popis kampaně skrývá, scéna i paddingy zmenšeny; nákupní tlačítko má při `pointer: coarse` dotykový cíl ≥ 44 px.
+- **Kompaktní banner na mobilu**: pod 480 px se popis kampaně skrývá, scéna i paddingy zmenšeny; nákupní tlačítko má při `pointer: coarse` dotykový cíl ≥ 44 px.
 
-### Ověřeno (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
+### Ověřeno před závěrečnými opravami (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
 - `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped (backend logika nedotčena).
 - 5 rozlišení (360/390/768/1366/1920): přetečení 0, mřížka 1/1/3/4 sloupce, mobilní menu funkční.
 - Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).

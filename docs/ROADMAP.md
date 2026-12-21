@@ -12,7 +12,8 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 
 ## [1.1.0] – hotovo na větvi `feature/velora-v1.1.0` (nasazení čeká na schválení člověkem)
 - Prémiový vizuální redesign katalogu i detailu (paleta VELORA, serifová
-  typografie, hlavička, karty, patička) – **bez změny funkcí ani API**. ✅
+  typografie, hlavička, karty, patička). ✅
+- Před vydáním doplněna kontrola dobírky a součty s dopravou v odpovědi košíku. ✅
 - Jemné animace (nástupy karet, hover, přechody) respektující
   `prefers-reduced-motion`. ✅
 - Vizuální systém flakonů (8 tvarů × 7 palet) + **připravenost na fotografie**
