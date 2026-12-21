@@ -1,10 +1,24 @@
-# PROJECT_STATUS – aktuální stav (k verzi 1.1.0, 2026-12-21)
+# PROJECT_STATUS – aktuální stav (příprava 1.2.0, 2026-12-21)
 
 Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
-## Fáze 6B – lokální frontend 1.2.0, nevydáno
+## Fáze 6C – ověření verze 1.2.0 před vydáním
+
+- Frontend a FastAPI mají verzi 1.2.0. Změna backendu se omezuje na číslo verze.
+  Produkční build má 2 125 692 B včetně lokálních obrázků a písem.
+- Prošlo 119 testů SQLite, 13 integračních testů na MySQL 8.4.2 a oba testy
+  mapování a rozměrů obrázků. TestClient vydal upozornění na zastarávající integraci s httpx.
+- Playwright s reálným API a izolovanou kopií lokální MySQL ověřil vyhledávání,
+  detail, mobilní menu, registraci, přihlášení, změnu počtu kusů, dopravu,
+  nákup, historii a administrátorské storno. Dva kusy za 6 380 Kč a doprava
+  za 79 Kč daly 6 459 Kč. Zásoba se změnila z 18 na 16 a po stornu zpět na 18.
+- Před nasazením běžela verze 1.1.0, oba Deploymenty měly 2/2 repliky
+  a databáze 1/1. Poslední úspěch úlohy mysql-backup byl 21. 12. v 02:00:08 UTC.
+  Vydání obrazů a změna školního overlaye následují samostatně.
+
+## Fáze 6B – předchozí lokální kontrola frontendu 1.2.0
 
 - Build prošel. Celý výstup včetně obrázků a písem má 2 124 377 B.
   `node --test frontend/tests/product-images.test.mjs` prošel ve dvou testech.

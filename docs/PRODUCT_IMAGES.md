@@ -1,5 +1,7 @@
 # Ilustrační produktové obrázky VELORA
 
+Produktové vizualizace i oba bannery byly vytvořeny pomocí AI a jsou ilustrační.
+
 Frontend 1.2.0 používá dodanou složku `frontend/public/velora/`. Komponenta
 `ProductImage` při sestavení importuje `products.json` a vyhledává podle
 `parfem_id`. Ceny, dostupnost a názvy v rozhraní poskytuje API.

@@ -11,7 +11,7 @@ pravidla práce: `AGENTS.md`.
 
 ## 2) Kde co najdeš
 - `backend/` – FastAPI (`app/api/*` routy, `app/models.py`, `app/schemas.py`), Alembic (`alembic/`), testy (`tests/`).
-- `frontend/` – React SPA (`src/pages/*`, `src/components/*`), styling `src/styles.css`, jazykové pomůcky `src/cz.ts`, validace `src/validation.ts`. Od 1.1.0 dále: `src/productVisuals.ts` (tvar+paleta flakonu podle `parfem_id`), `src/components/FlaconScene.tsx` + `ProductImage.tsx` (SVG kresba, záloha, `import.meta.glob` nad `src/assets/products/`), stránky `BrandsPage.tsx` (Značky) a `ProjectPage.tsx` (O projektu).
+- `frontend/` – React SPA (`src/pages/*`, `src/components/*`), styling `src/styles.css`, jazykové pomůcky `src/cz.ts`, validace `src/validation.ts`. Od 1.2.0 mapuje `ProductImage` ilustrace podle `parfem_id` z `public/velora/products.json`. Záložní SVG zajišťuje `FlaconScene`.
 - `docs/PRODUCT_IMAGES.md` – seznam očekávaných názvů fotek (20 produktů); `frontend/src/assets/products/README.md` – pravidla vkládání. `artifacts/` je output ověřování (screenshoty), **v `.gitignore`**.
 - `db/initdb/` – školní dump (9 tabulek + data). **`docs/original/` je nezměnitelné zadání.**
 - `k8s/` + `deploy/student-cluster/` – manifesty; `backend/k8s_migrate.sh` – migrační Job.
@@ -37,9 +37,9 @@ pravidla práce: `AGENTS.md`.
 - **SQLite neumí `FOR UPDATE`** – unit testy zámek ignorují; souběžnost ověřuje jen `test_mysql_concurrency.py` na MySQL.
 - **Integrační testy očekávají čistou kopii dumpu** – na znečištěné DB (testovací účty/objednávky) počty nesedí. Vytvoř si vlastní DB (`qa_int` z dumpu) nebo použij vlastní `TEST_MYSQL_URL`; nový konkurenční test si tvoří vlastní dočasnou DB.
 - **`alembic check` hlásí drift** – známý, neblokuje.
-- **Verze** – `main.py`, `package.json` a `k8s newTag` musí sedět spolu. Na `main` je **1.0.1** (k8s tag `1.0.1`); na větvi `feature/velora-v1.1.0` je **1.1.0** – tag nasazení se mění až při release.
+- **Verze** – API i frontend 1.2.0. Školní overlay v `deploy/student-cluster/` se mění samostatným PR až po publikaci obrazů. Aktuální provozní stav uvádí `PROJECT_STATUS.md`.
 - **Překryv tlačítko↔odkaz na kartě** je křehký – zafixováno v 1.0.1 (`z-index`), při redesignu v 1.1.0 udrženo; při dalších úpravách karet měř `elementFromPoint` ve středu tlačítka (viz `docs/WORK_PROGRESS.md`).
-- **Redesign 1.1.0 je čistě frontendový** – API, obchodní logika, schéma i migrace se nedotkly. Fotky produktů vyžadují v budoucnu vlastní Alembic revizi (`parfem_foto`) – dosud záměrně ne.
+- **Obrázky** – dodané statické ilustrace nevyžadují zásah do databáze. Správa fotografií v administraci zůstává mimo rozsah 1.2.0.
 - **Tajné hodnoty nikdy do kódu/commitů/logů**; e-maily v backend logách se maskují.
 - **KUBECONFIG školního clusteru** je mimo repozitář (v `~/.kube/config/`); jeho obsah nikdy nikam neukládat.
 - Lokální venv Python 3.14 vs image 3.12 – při sporu ověřuj v image.

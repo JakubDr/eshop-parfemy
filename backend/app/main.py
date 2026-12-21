@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="VELORA – API parfumerie",
-    version="1.1.0",
+    version="1.2.0",
     description=(
         "Katalog parfemů nad MySQL schématem `eshop_parfemy` (školní projekt). "
         "Fáze 1: katalog, značky, kategorie. "
