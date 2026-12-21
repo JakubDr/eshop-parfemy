@@ -4,14 +4,22 @@ Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
-## Stav k verzi 1.1.0 (větev `feature/velora-v1.1.0`, nenasazeno)
+## VELORA 1.1.0 v provozu od 21. 12. 2026
+
+- [Vydání](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) odpovídá commitu `9c19d54` (PR #6). Nastavení obrazů je na `main` v `b397e7a` (PR #7). CI obou merge commitů a publikace na GHCR prošly.
+- [Veřejný e-shop](https://eshop.kube.sspu-opava.cz/) v namespace `hodiny` má 2/2 připravené repliky každé služby. Digesty podů souhlasí s GHCR. API 1.1.0 vrací `db: ok` a ve schématu košíku má `celkem_s_dopravou`.
+- Po prvním rolloutu backendu překročil veřejný dotaz na katalog 12 s. Následoval návrat na 1.0.1. Po druhém rolloutu a krátké prodlevě prošly dvě kontroly API i katalogu. Potom proběhla aktualizace frontendu. Příčina timeoutu nebyla potvrzena.
+- Záloha `mysql-backup-29963640` skončila úspěšně 21. 12. 2026 ve 03:00 SEČ. Log potvrdil soubor, obnovu jsme při vydání netestovali. Oba PVC zůstaly připojené ve stavu `Bound`.
+- Playwright na 1440 × 940 a 390 × 844 ověřil veřejné rozhraní. V čisté relaci prošly prokliky, vyhledávání, filtr značky, menu před i po posunu a zobrazení formulářů bez odeslání. Žádné chyby konzole ani neúspěšné požadavky. Původní relace zobrazila VELORU po obnovení. Pět snímků je lokálně v `artifacts/v1.1.0-production/`.
+
+### Předchozí kontrola verze 1.1.0
 - **Co je**: kompletní frontend redesign VELORA (paleta, typografie, hlavička,
   karty, detail, mobilní menu, patička), vizualizační systém flakonů + připravenost
   na fotografie, stránky Značky a O projektu, skip-link, demo pruh. Detail v
   `CHANGELOG.md` a `docs/WORK_PROGRESS.md`.
 - **Verze**: `frontend/package.json` i `backend/app/main.py` = **1.1.0**.
-- **Předrelease opravy po `ff1a096`** jsou lokální. Nový frontend pro dokončení nákupu vyžaduje backend s polem `celkem_s_dopravou`. Při aktualizaci nasadit nejprve backend. Databázové schéma se nemění.
-- **Ověření oprav** – build prošel, 65 cílených SQLite testů prošlo. Playwright na 360, 390, 768, 1366 a 1920 px ověřil karty, klávesnici a navigaci. Přihlášení, košík a změna dopravy ověřeny se syntetickými odpověďmi API. MySQL a CI pro nové commity dosud neověřeny.
+- Nový frontend při dokončení nákupu vyžaduje backend s polem `celkem_s_dopravou`. Databázové schéma se nemění.
+- Fáze 4C zahrnovala 119 unit a 13 integračních testů, shodu cen šesti doprav, storno a vrácení zásob v izolované MySQL. Frontend 1.0.1 s novým API zobrazil košík a po odmítnutí nepodporované dobírky zachoval položky.
 - **Původní commity redesignu**
   `7e28ec2` redesign + vizualizace (19 souborů), `2c32f7e` verze + dokumentace + Skills,
   `cb16a82`/`c760e7c` drobné opravy a doplnění ověření, `7071919` typografie čistě lokální,
@@ -59,7 +67,6 @@ přiznané dluhy.
     `docs/PRODUCT_IMAGES.md`);
   - (původní bullet „chybí TEST_MYSQL_URL“ platil jen pro jarní mock-stav; FAZE 4B
     integration ověřila na portabilní MySQL 8.4.2, viz blok výše);
-  - nasazení 1.1.0 na školní cluster – nenasazeno, čeká na schválení člověkem.
 - **Prostředí ověření**: mock-fáze běžela na `vite preview` (slouží `dist/`) +
   Playwright MCP s API mocknutým na úrovni prohlížeče. FAZE 4B pak běžela na
   portabilní MySQL 8.4.2 (port 13306, izolované DB `qa_int`/`qa_v110`), reálném

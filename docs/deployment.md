@@ -1,10 +1,6 @@
 # Nasazení na Kubernetes (školský cluster) – kompletní postup
 
-> **Stav dokumentu:** manifesty v `k8s/` byly **aplikovány na školním k3s
-> clusteru** (verze 1.0.0, pak 1.0.1) přes schválený postup s přístupem.
-> Dokument popisuje opakovaný postup pro další release – pro **1.1.0** jen
-> posunout tag na `v1.1.0` (a `k8s/kustomization.yaml: newTag`). Vše se smí
-> provést **až s přístupem a výslovným souhlasem člověka**.
+> VELORA 1.1.0 běží v `hodiny` od 21. 12. 2026. Pro školní aktualizaci použijte části 5 a 6. Změny vyžadují výslovný souhlas.
 
 ## 0. Co si vyžádej od školy (rozhodnutí musí být známá PRED aplikací)
 
@@ -127,7 +123,7 @@ Hotový overlay nasazuje aplikaci do namespace **`hodiny`** (Rancher projekt
 namespace `eshop` se přes Rancher webhook nepodařilo vytvořit (orphan bez rolí).
 
 Co overlay řeší (proti upstream `k8s/`):
-- `namespace: hodiny`; images `ghcr.io/jakubdr/...:1.0.0` (lowercase – GHCR)
+- `namespace: hodiny`, obrazy `ghcr.io/jakubdr/eshop-parfemy-{backend,frontend}:1.1.0`
 - `base/` je snapshot manifestů – kustomize zakazuje `../` mimo overlay
 - ingress patch: `host: eshop.kube.sspu-opava.cz` (wildcard DNS → NAT na
   `192.168.55.4`), `ingressClassName: nginx`, cert-manager anotace
@@ -151,11 +147,7 @@ Vytvořeno out-of-band (ne v overlayi, aby se hodnoty nedostaly do Gitu):
 `eshop-secrets` (DB_PASSWORD, MYSQL_ROOT_PASSWORD, JWT_SECRET_KEY – generováno
 lokálně RNG), `db-initdb` ConfigMap ze školního dumpu, `backend-config` je součást overlaye.
 
-```powershell
-$env:KUBECONFIG = '<kubeconfig školy>'
-kustomize build deploy/student-cluster | kubectl apply -f -
-kubectl -n hodiny rollout status deployment/backend deployment/frontend
-```
+Před aktualizací ověřte kontext `student-cluster`, namespace `hodiny` a Ingress `eshop` s hostitelem `eshop.kube.sspu-opava.cz`.
 
 Ověřeno 2026-12-20 (VERIFIED): `https://eshop.kube.sspu-opava.cz/` – katalog
 20 produktů z DB, registrace/login/košík/checkout (dobírka)/idempotence/ledger
@@ -163,21 +155,17 @@ Ověřeno 2026-12-20 (VERIFIED): `https://eshop.kube.sspu-opava.cz/` – katalog
 
 ## 6. Aktualizace verze a rollback
 
-```powershell
-# k8s/kustomization.yaml: newTag: v1.1.0 (aktuální připravená verze; nasazeno zatím jen 1.0.1)
-kubectl apply -k k8s
-kubectl -n eshop rollout status deployment/backend
-kubectl -n eshop rollout status deployment/frontend
-```
-Rollout backendu je `maxUnavailable: 0` → výpadek nehrozí. Pokud nová
-revize mění schéma, spusť migrační Job před rolloutem – revize jsou
-dopředně kompatibilní (jen přidávají), takže starší kód přes ně přejde.
+Pro 1.1.0 se v `deploy/student-cluster/kustomization.yaml` mění pouze dvě hodnoty `newTag`. Neaplikujte celý overlay. Obsahuje i migrační Job, který toto vydání nepotřebuje.
 
-Rollback:
-```powershell
-kubectl -n eshop rollout undo deployment/backend
-kubectl -n eshop rollout undo deployment/frontend
-```
+Před změnou ověřte úspěšnou zálohu, původní revize, digesty a serverový dry-run. V každém Deploymentu se smí změnit pouze obraz. Vyčkejte na obě repliky backendu, ověřte digesty, `/api/health`, verzi a pole košíku v `/openapi.json` a odpověď `/api/products`. Teprve potom aktualizujte frontend a ověřte oba pody a veřejné rozhraní.
+
+| Deployment | 1.0.1 před změnou | 1.1.0 po změně |
+| --- | --- | --- |
+| backend | revize 3, po návratu 5 · `06fddf8fc95300fa662978a975fb8fdca234b0146702fa425123e0584e73b7ab` | revize 6 · `c20c013e27e7e1dc698855896203028342063c4ed9dd7fb81d1a25c392abf375` |
+| frontend | revize 4 · `fa33844b58f5c9eda6a33ac4dfb8f9c5152986672ea8f60056af746fcf07cdd4` | revize 5 · `82b0aae6acd4a60cbf5cbee739570d7b0d031721476ea5e07fe236bbc7d73902` |
+
+Tabulka uvádí SHA-256 indexů GHCR. Při návratu z tohoto stavu nejprve ověřte, že cílové revize stále odpovídají 1.0.1. Vraťte frontend na revizi 4 a vyčkejte na dokončení. Pokud je nutné vrátit i backend, použijte revizi 5 a znovu zkontrolujte health, databázi a katalog. Klient 1.0.1 funguje i proti API 1.1.0.
+
 `alembic downgrade` na živé DB **nikdy** – schémata jen přibývají.
 
 ## 7. Zálohování a obnova

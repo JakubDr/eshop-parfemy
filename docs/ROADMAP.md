@@ -10,7 +10,7 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
   skloňování, ribbon dema, focus-visible, pryč technické výpisy z UI.
 - Sladění verzí na 1.0.1 + regresní test souběžného storna.
 
-## [1.1.0] – hotovo na větvi `feature/velora-v1.1.0` (nasazení čeká na schválení člověkem)
+## [1.1.0] – vydáno a nasazeno 21. 12. 2026 (PR #6 a #7)
 - Prémiový vizuální redesign katalogu i detailu (paleta VELORA, serifová
   typografie, hlavička, karty, patička). ✅
 - Před vydáním doplněna kontrola dobírky a součty s dopravou v odpovědi košíku. ✅
@@ -23,7 +23,7 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 - **Přesunuto do 1.2.0**: skutečné fotografie všech 20 parfémů a tabulka
   `parfem_foto` + nahrávání – vyžadují změnu schématu (Alembic) a licence fotek,
   což tato fáze výslovně zakazovala.
-- Ověřeno mockem (viz `docs/WORK_PROGRESS.md`); integrace MySQL + nasazení zatím ne.
+- Integrace s MySQL a ověření po nasazení jsou popsány v `docs/PROJECT_STATUS.md`.
 
 ## [1.2.0] – plná administrace
 - **Trvalý administrátorský účet** (CLI bootstrap + rotace hesla), žádné
