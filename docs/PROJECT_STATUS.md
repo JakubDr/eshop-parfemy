@@ -4,6 +4,27 @@ Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
+## Fáze 6B – lokální frontend 1.2.0, nevydáno
+
+- Build prošel. Celý výstup včetně obrázků a písem má 2 124 377 B.
+  `node --test frontend/tests/product-images.test.mjs` prošel ve dvou testech.
+- Playwright MCP v Chromiu ověřil 360 × 800, 390 × 844, 768 × 1024,
+  1366 × 768 a 1920 × 1080. Finální průchod katalogem proběhl bez chyb
+  konzole a přetečení stránky. Všech 42 WebP se dekódovalo.
+- Původní nadpis požadoval 600, Chromium zde vybralo Georgia Bold.
+  Chybějící glyfy se nepotvrdily. Po změně vykreslily oba lokální fonty
+  všechny kontrolní české znaky a fráze bez náhradního písma.
+- Skutečné FastAPI 1.1.0 s testovací SQLite v paměti a ukázkovým katalogem
+  obsloužilo filtry, řazení, stránkování, registraci, košík, dopravu,
+  vytvoření objednávky a historii. Nákupy používaly syntetická data.
+  Při původním sdílení spojení se objevila přechodná 404. V závěrečném
+  testu s frontou přístupů k SQLite se neopakovala.
+- Ověřeno kliknutí na obrázek i název, samostatné tlačítko košíku, mobilní
+  menu po scrollování, zvětšení, Escape i návrat fokusu. Vyprodané ID 1
+  a chybu načtení WebP simuloval Playwright.
+- Bez ověření v MySQL, v přihlášené administraci a na produkci.
+  Deset lokálních snímků je v `artifacts/visual-v1.2.0/` mimo Git.
+
 ## VELORA 1.1.0 v provozu od 21. 12. 2026
 
 - [Vydání](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) odpovídá commitu `9c19d54` (PR #6). Nastavení obrazů je na `main` v `b397e7a` (PR #7). CI obou merge commitů a publikace na GHCR prošly.

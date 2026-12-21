@@ -2,6 +2,16 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
+## 1.2.0 – frontend, nevydáno
+
+- Katalog, detail, košík a objednávky zobrazují dodané ilustrace 20 parfémů.
+  Detail umožňuje zvětšení a kampaň má samostatnou mobilní kompozici.
+- Lokální Playfair Display a Manrope pokrývají českou abecedu. Filtry mají
+  čitelnější řazení, sjednocené ovládací prvky a přístupné rozbalování.
+- Stránka O projektu odděluje školní návrh, webovou aplikaci a provoz.
+  Popis platby a názvy tabulek odpovídají schématu.
+- Backend, databáze i nasazení zůstávají beze změny.
+
 ## [1.1.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) – 2026-12-21
 
 ### Nasazení
