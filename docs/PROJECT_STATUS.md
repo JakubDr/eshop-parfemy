@@ -15,7 +15,8 @@ přiznané dluhy.
   `7e28ec2` redesign + vizualizace (19 souborů), `2c32f7e` verze + dokumentace + Skills,
   `cb16a82`/`c760e7c` drobné opravy a doplnění ověření, `7071919` typografie čistě lokální,
   `be276a8` „Dokončení nákupu“, `9c854cc` korektura dokumentace, `354474b` synchronizace
-  dokumentace na 1.1.0.
+  dokumentace na 1.1.0, `6dd8cc0` dynamický titulek hero fallbacku, `8e84299` fix hostovské
+  hlavičky na mobilu (přihlášení/registrace do hamburger menu).
 - **VERIFIED (2026-12-21)**:
   - `npm run build` (tsc --noEmit + vite) → **bez chyb**, 70 modulů, CSS 34,7 kB, JS 343,6 kB (gzip 106 kB);
   - `pytest -q` (SQLite unit) → **118 passed, 13 skipped** – backend logika nedotčena;
@@ -29,7 +30,12 @@ přiznané dluhy.
   - hostovský tok: „Do košíku“ od hosta → `/prihlaseni` → po přihlášení návrat na
     produkt a přídavek proběhne (badge souhlasí); hero fallback: bez Dioru se
     titulek jmenuje podle skutečné vůně (žádný cizí produkt se netváří jako Dior);
-  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (39 souborů, nekommitují se).
+  - fix hostovské hlavičky na mobilu: pod 480 px skryta tlačítka „Přihlásit“ +
+    „Registrace“ (přetékala o 65 px na 390), do hamburger menu přidány odkazy
+    „Přihlásit se“/„Registrace“ jen pro hosta; čisté ověření na čerstvé stránce:
+    host přetečení 0 na 360/390/480, menu obsahuje přihlášení+registraci;
+    přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána;
+  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů, nekommitují se).
 - **NOT VERIFIED**:
   - vložení skutečných fotografií – žádné fotky nejsou k dispozici (postup:
     `docs/PRODUCT_IMAGES.md`);

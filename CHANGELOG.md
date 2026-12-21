@@ -26,6 +26,7 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Anglický nadpis „Checkout“ nahrazen češtinou „Dokončení nákupu“ (oba výskyty); adresa `/checkout` se nemění.
 - Dotykové cíle: `.nav-toggle` min 44 × 44 px při `pointer: coarse` (vedle `.btn--sm`, `.chip`, `.qty`, stránkování).
 - Kampaňový hero: slogan „Síla soumraku“ je vyhrazen Dior Sauvage – u fallback produktu se titulek skládá z názvu vůně (dříve se i cizí produkt tvářil jako Dior).
+- Hostovská hlavička na mobilu: tlačítka „Přihlásit“ + „Registrace“ přetékala o 65 px na šířce 390 → pod 480 px skryta, do hamburger menu přidány odkazy „Přihlásit se“/„Registrace“ (jen pro hosta).
 
 ### Ověřeno (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
 - `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped (backend logika nedotčena).
@@ -34,7 +35,8 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
 - Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
 - Hostovský tok: „Do košíku“ bez přihlášení odvede na přihlášení a po něm se vrátí zpět na produkt; přídavek pak proběhne. Hero fallback: bez Diora se ukazuje název skutečné vůně.
-- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (39 souborů, lokální, nekommitují se).
+- Závěrečné čisté ověření na čerstvé stránce: hostovské přetečení 0 na 360/390/480 (po fixu hlavičky), menu obsahuje přihlášení+registraci; přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána.
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů, lokální, nekommitují se).
 
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.

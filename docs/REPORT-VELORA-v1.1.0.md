@@ -1,6 +1,6 @@
 # REPORT – VELORA v1.1.0 (redesign + podpora obrázků + korektura + komfort + ověření + dokumentace)
 
-- **Datum**: 2026-12-21 (session 06:42–~09:30 středoevropského času stroje)
+- **Datum**: 2026-12-21 (session 06:42–~10:10 středoevropského času stroje)
 - **Větev**: `feature/velora-v1.1.0` (z `main` @ `1904e51`) – **pouze lokálně**, žádný push/merge/deploy
 - **Verze**: `frontend/package.json` + `backend/app/main.py` = **1.1.0**
 - **Stav**: připraveno k review člověkem; nasazení výslovně **neprovedeno** (čeká na schválení)
@@ -83,10 +83,12 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 | Hostovský tok „Do košíku“ | ✅ VERIFIED – host → `/prihlaseni`, po přihlášení návrat na `/produkt/1`, přídavek + badge souhlasí (screenshot 38) |
 | Hero fallback bez Diora | ✅ VERIFIED – titulek nese název skutečné vůně (žádný cizí produkt netváří Dior), přetečení 0 (screenshot 39) |
 | Dokumentační synchronizace napříč dokumenty | ✅ VERIFIED – README/CHANGELOG/STATUS/CONTEXT/github/checklist/deployment sladěny na 1.1.0 |
+| Čisté ověření na čerstvé stránce (clean console) | ✅ VERIFIED – 0 chyb, 0 externích požadavků; „crash" byl artefakt mocku (`Object.assign` na pole), ne aplikace |
+| Fix hostovské hlavičky na mobilu | ✅ VERIFIED – pod 480 px skryta tlačítka, v menu odkazy pro hosta; host přetečení 0 na 360/390/480 (screenshot 40–41), menu obsahuje přihlášení+registraci; přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána |
 | Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádné fotky nejsou (postup v docs) |
 | Nasazení v1.1.0 | ⛔ NEPROVEDENO – vyžaduje souhlas člověka |
 
-Screenshoty důkazu: `artifacts/velora-v1.1.0/` (39 souborů; lokální, **nekommitují se**).
+Screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů; lokální, **nekommitují se**).
 Poznámka: model pro čtení obrázků v této session není k dispozici → ověřování
 probíhá DOM/CSS měřením; screenshoty slouží jako důkaz pro člověka.
 
@@ -100,7 +102,7 @@ cmd /c "npm run preview"     # http://localhost:4173
 Bez backendu se katalog nenabere – pro rychlé prohlížení použij skill
 `velora-verify` (mock API přes Playwright).
 
-## 5) Komity na větvi (všech 8, zatím jen lokálně)
+## 5) Komity na větvi (všech 10, zatím jen lokálně)
 - `7e28ec2` – `feat(frontend): redesign VELORA – prémiová vizuální identita a podpora obrázků` (19 souborů, +1788/−571)
 - `2c32f7e` – `chore(release): verze 1.1.0 + dokumentace redesignu VELORA a OpenCode Skills`
 - `cb16a82` – `fix(frontend): oprava textu na stránce Značky (vůně, jejichž)`
@@ -109,6 +111,8 @@ Bez backendu se katalog nenabere – pro rychlé prohlížení použij skill
 - `be276a8` – `fix(frontend): anglický nadpis Checkout nahrazen česky Dokončení nákupu`
 - `9c854cc` – `docs: korektura Etapy C + záznam o nápravě diakritiky dokumentů`
 - `354474b` – `docs: synchronizace dokumentace na verzi 1.1.0 (README, CONTEXT, github, checklist, deployment)`
+- `6dd8cc0` – `fix(frontend): titulek hero kampaně vyhrazen Dioru, fallback produkt má vlastní název`
+- `8e84299` – `fix(frontend): hostovská hlavička na mobilu nepretečuje – přihlášení/registrace do hamburger menu`
 
 ## 6) Rizika a dluhy
 - **Mock ≠ produkce**: ověření UI běželo proti mock API; nad reálnou MySQL
