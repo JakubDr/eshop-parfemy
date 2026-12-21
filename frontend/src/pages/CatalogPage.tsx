@@ -155,7 +155,9 @@ export default function CatalogPage() {
           <div className="hero__inner">
             <div className="hero__copy">
               <span className="hero__eyebrow">{hero.znacka_nazev}</span>
-              <h1 className="hero__title">Síla soumraku</h1>
+              <h1 className="hero__title">
+                {hero.parfem_id === HERO_ID ? "Síla soumraku" : hero.nazev}
+              </h1>
               <p className="hero__desc">
                 {hero.popis ??
                   `Vůně ${hero.znacka_nazev} ${hero.nazev} – ${hero.koncentrace}, ${hero.objem_ml} ml.`}
