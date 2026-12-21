@@ -65,7 +65,7 @@ export default function CheckoutPage() {
   if (status !== "authed") {
     return (
       <div className="gate">
-        <h1>Checkout</h1>
+        <h1>Dokončení nákupu</h1>
         <p>Než dokončíte nákup, musíte se přihlásit.</p>
         <Link to="/prihlaseni" state={{ z: "/checkout" }} className="btn btn--gold">
           Přihlásit se
@@ -146,7 +146,7 @@ export default function CheckoutPage() {
     <div className="checkout">
       <div className="page-head">
         <div>
-          <h1>Checkout</h1>
+          <h1>Dokončení nákupu</h1>
           <p>Ceny produktů i dopravy počítá backend – zde je jen kontrola Vašeho výběru.</p>
         </div>
       </div>
