@@ -22,7 +22,8 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - `artifacts/` (output ověřování) nově v `.gitignore` – screenshoty se nekommitují.
 
 ### Opraveno / uhlazeno
-- Korektura textů: hlavička katalogu („Aktuální nabídka vůní – přehledně na jednom místě“), nadpis sekce „Poznámky na závěr“ na stránce O projektu.
+- Korektura textů: hlavička katalogu („Aktuální nabídka vůní – přehledně na jednom místě“), nadpis sekce „Poznámky na závěr“ na stránce O projektu, text na stránce Značky („vůně, jejichž“).
+- Anglický nadpis „Checkout“ nahrazen češtinou „Dokončení nákupu“ (oba výskyty); adresa `/checkout` se nemění.
 - Dotykové cíle: `.nav-toggle` min 44 × 44 px při `pointer: coarse` (vedle `.btn--sm`, `.chip`, `.qty`, stránkování).
 
 ### Ověřeno (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
@@ -31,7 +32,7 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).
 - Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
 - Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
-- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (29 souborů, lokální, nekommitují se).
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (30 souborů, lokální, nekommitují se).
 
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.

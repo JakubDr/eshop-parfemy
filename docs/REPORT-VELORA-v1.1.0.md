@@ -1,6 +1,6 @@
 # REPORT – VELORA v1.1.0 (redesign + podpora obrázků + korektura + komfort + ověření + dokumentace)
 
-- **Datum**: 2026-12-21 (session 06:42–~08:00 středoevropského času stroje)
+- **Datum**: 2026-12-21 (session 06:42–~08:40 středoevropského času stroje)
 - **Větev**: `feature/velora-v1.1.0` (z `main` @ `1904e51`) – **pouze lokálně**, žádný push/merge/deploy
 - **Verze**: `frontend/package.json` + `backend/app/main.py` = **1.1.0**
 - **Stav**: připraveno k review člověkem; nasazení výslovně **neprovedeno** (čeká na schválení)
@@ -36,7 +36,7 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 ### C) Korektura – VERIFIED (místy)
 - Veškerý nový text česky na vykání; skloňování počtů přes `cz.ts`
   („0 parfémů ve výběru“, „skladem 18 kusů“); enuma přes `URCENI_LABEL`.
-- Uhlazeny dvě formulace (hlavička katalogu, nadpis sekce „Poznámky na závěr“).
+- Uhlazeny formulace (hlavička katalogu, nadpis sekce „Poznámky na závěr“, text u Značek) a anglický nadpis „Checkout“ nahrazen „Dokončení nákupu“; cesta `/checkout` se nemění.
 ### D) Komfort/přístupnost – VERIFIED
 - `:focus-visible` 2 px gold; skip-link jako první fokus; `prefers-reduced-motion`
   respektován (animace i přechody ~0 ms); touch cíle ≥ 44 px při `pointer: coarse`
@@ -82,7 +82,7 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 | Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádné fotky nejsou (postup v docs) |
 | Nasazení v1.1.0 | ⛔ NEPROVEDENO – vyžaduje souhlas člověka |
 
-Screenshoty důkazu: `artifacts/velora-v1.1.0/` (29 souborů; lokální, **nekommitují se**).
+Screenshoty důkazu: `artifacts/velora-v1.1.0/` (30 souborů; lokální, **nekommitují se**).
 Poznámka: model pro čtení obrázků v této session není k dispozici → ověřování
 probíhá DOM/CSS měřením; screenshoty slouží jako důkaz pro člověka.
 
