@@ -34,7 +34,7 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
   return (
     <div className="card">
       <div className="card__media">
-        <ProductImage productId={product.parfem_id} brand={product.znacka_nazev} name={product.nazev} />
+        <ProductImage size="card" productId={product.parfem_id} brand={product.znacka_nazev} name={product.nazev} />
       </div>
       <div className="card__body">
         <span className="card__brand">{product.znacka_nazev}</span>

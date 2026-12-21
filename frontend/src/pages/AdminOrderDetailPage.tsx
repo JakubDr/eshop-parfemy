@@ -1,3 +1,4 @@
+import ProductImage from "../components/ProductImage";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { czk, fetchAdminOrder, formatUtcNaive, updateOrderStatus } from "../api";
@@ -103,6 +104,9 @@ export default function AdminOrderDetailPage() {
               {order.polozky.map((p) => (
                 <tr key={p.polozka_id}>
                   <td>
+                    <span className="mini__thumb order-thumb">
+                      <ProductImage productId={p.parfem_id} brand={p.znacka_nazev} name={p.nazev} />
+                    </span>
                     <strong>{p.znacka_nazev}</strong> {p.nazev}
                   </td>
                   <td className="num">{p.pocet}</td>

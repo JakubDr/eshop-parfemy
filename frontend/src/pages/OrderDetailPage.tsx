@@ -1,3 +1,4 @@
+import ProductImage from "../components/ProductImage";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { czk, fetchMyOrder, formatUtcNaive } from "../api";
@@ -88,7 +89,10 @@ export default function OrderDetailPage() {
                 {order.polozky.map((p) => (
                   <tr key={p.polozka_id}>
                     <td>
-                      <strong>{p.znacka_nazev}</strong> {p.nazev}
+                      <span className="mini__thumb order-thumb">
+                      <ProductImage productId={p.parfem_id} brand={p.znacka_nazev} name={p.nazev} />
+                    </span>
+                    <strong>{p.znacka_nazev}</strong> {p.nazev}
                       {p.sleva_procent > 0 ? (
                         <span className="badge badge--conc"> -{p.sleva_procent}% </span>
                       ) : null}

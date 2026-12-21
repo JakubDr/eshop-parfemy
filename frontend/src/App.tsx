@@ -52,6 +52,7 @@ export default function App() {
               VELORA – prémiová česká parfumerie. Nabídka vůní známých značek,
               vše česky a přehledně.
             </p>
+            <p>Produktové obrázky jsou ilustrační.</p>
           </div>
           <nav className="footer__col" aria-label="Zákaznické odkazy">
             <h4>Nabídka</h4>
