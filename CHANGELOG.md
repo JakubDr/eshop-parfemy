@@ -28,6 +28,13 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Kampaňový hero: slogan „Síla soumraku“ je vyhrazen Dior Sauvage – u fallback produktu se titulek skládá z názvu vůně (dříve se i cizí produkt tvářil jako Dior).
 - Hostovská hlavička na mobilu: tlačítka „Přihlásit“ + „Registrace“ přetékala o 65 px na šířce 390 → pod 480 px skryta, do hamburger menu přidány odkazy „Přihlásit se“/„Registrace“ (jen pro hosta).
 
+### Změněno – uživatelské texty a mobilní komfort (FAZE 4B, znovuověření na reálném backendu)
+- **Chybové hlášky backendu**: zákaznické `detail` texty přepsány do spisovné češtiny na vykání; pryč interní pojmy (idempotency klíč, backend, API) – např. „Košík je prázdný – přidejte prosím zboží“, „Zvolený způsob dopravy není v nabídce – vyberte prosím jiný“, „Produkt s číslem … jsme v katalogu nenašli“. Stavová kódování ani chování se nemění.
+- **Texty frontendu**: sjednocené hlášky pro výpadek spojení i timeout (bez kódů a ladících dotazů); pryč žargon „checkout“ i interní poznámky o backendu z košíku a souhrnu objednávky; vysvětlení rolí účtů na přihlášení zákaznicky (bez terminologie CLI); z patičky pryč „relační databáze“ i odkaz na `/docs` – technická poznámka patří do stránky O projektu.
+- **Sbalitelné mobilní filtry**: pod 760 px se pole filtrů schová za tlačítko „Filtry (N)“ (`aria-expanded`, počet aktivních filtrů); tablet i desktop beze změny.
+- **Náhledy zboží v košíku a souhrnu objednávky**: miniatury produktů (SVG ilustrace nebo fotka) pro lepší orientaci při placení.
+- **Compactní hero na mobilu**: pod 480 px se popis kampaně skrývá, scéna i paddingy zmenšeny; nákupní tlačítko má při `pointer: coarse` dotykový cíl ≥ 44 px.
+
 ### Ověřeno (Playwright + build, mock API – bez Dockeru/MySQL lokálně)
 - `npm run build` (tsc + vite) 0 chyb; `pytest -q` 118 passed / 13 skipped (backend logika nedotčena).
 - 5 rozlišení (360/390/768/1366/1920): přetečení 0, mřížka 1/1/3/4 sloupce, mobilní menu funkční.
@@ -38,9 +45,16 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Závěrečné čisté ověření na čerstvé stránce: hostovské přetečení 0 na 360/390/480 (po fixu hlavičky), menu obsahuje přihlášení+registraci; přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána.
 - Screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů, lokální, nekommitují se).
 
+### Ověřeno (FAZE 4B – skutečný FastAPI + MySQL 8.4.2, bez mocku; 2026-12-21)
+- `pytest -q` → **118 passed, 13 skipped**; `pytest -m integration` s `TEST_MYSQL_URL` → **13 passed** na izolované DB `qa_int` (školní dump + Alembic `0001`→`head`).
+- E2E Playwright (desktop 1920, mobil 390, tablet 768) proti reálnému backendu (uvicorn 8001) + DB `qa_v110` (školní dump + syntetické účty): katalog, hledání, řazení, filtry, stránkování, prázdný stav, hostovský gate, registrace s per-field validací, login/logout, košík (přidání/odebrání/změna množství), objednávka s dopravou, potvrzení, historie, administrace (seznam, detail objednávky, UI storno + ledger).
+- **Parita částek UI ↔ API ↔ DB** u všech 15 objednávek: `celkem = zboží + doprava`, nulové rozdíly; platba souhlasí s celkem; administrátorský detail zobrazuje zmrazené dopravy (žádné NaN ani nuly) – nález „NaN Kč“ z mock session se na reálné MySQL **neobjevil** (příčinou byl mock, ne backend).
+- Ledger: prodej i vráceni zapsány právě jednou (UI storno: čistá změna zásoby 0, 2× `vraceni`, 2× `prodej`).
+- Konzole: 0 chyb krom záměrných 409/401 z negativních testů.
+- Screenshoty: `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
+
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.
-- Integrační testy nad MySQL (13 marker `integration`) letos bez `TEST_MYSQL_URL` – vyžadují Docker/MySQL.
 - Nasazení v1.1.0 na produkci zatím **ne** – čeká na výslovné schválení člověkem.
 
 ## [1.0.1] – 2026-12-20 (mergnuto přes PR #2/#3 do `main`, nasazeno na školní k3s + ověřeno)

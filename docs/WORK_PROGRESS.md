@@ -94,3 +94,118 @@ ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
 - 08:40–09:00 – celková dokumentační synchronizace na 1.1.0: `README.md` (titulek VELORA, stav 1.0.1 nasazeno + 1.1.0 na větvi, sekce 1.1.0, tabulka dokumentů, příkazy tagů), `docs/PROJECT_CONTEXT.md` (+řádek 1.1.0, poznámka o verzi), `docs/github.md` (větve), `docs/release-checklist.md` (§11 pro 1.1.0 + §10 přeřazen, skip 13), `docs/deployment.md` (manifesty aplikovány, příklad tagu v1.1.0).
 - 09:00–09:30 – mobilní screenshotová řada 31–38 (390×844): Značky, O projektu, Přihlášení, Registrace, prázdný Košík, prázdné Objednávky, 404 – všude přetečení 0. Ověřen hostovský tok: klik „Do košíku“ bez přihlášení → redirect na `/prihlaseni` (stavově, bez ztráty stránky), po přihlášení návrat na `/produkt/1`, přídavek proběhne („Přidáno 1 kus do košíku“, badge 1). Zjištěna drobná logická chyba hero: pevný slogan „Síla soumraku“ patřil i fallback produktu → titulek kini dynamický (jen u Dior Sauvage, jinak název vůně). Ověřeno obě větvě (Dior „Síla soumraku“ / fallback „Paris-Edimbourg“), screenshot 39. Build 343,65 kB.
 - 09:30–10:10 – závěrečné čisté ověření na čerstvé stránce (`context().newPage()`, čistý console-log): nejdřív se jevil „crash“ `Cannot read properties of undefined (reading 'split')` – příčina NENÍ v aplikaci, ale v mém mocku: `Object.assign({}, P, …)` kde `P` je POLE, zkopíruje index `"0"` místo polí produktu → hero payload přišel bez `znacka_nazev`/`parfem_id` → `brandInitials(undefined)` crashne. Po nápravě mocku (objekt, ne pole) aplikace jede čistě. Při opravě odhalen REÁLNÝ responzivní bug: hostovská hlavička (`header__guest` → tlačítka „Přihlásit“ + „Registrace“) přetékala o 65 px na šířce 390 (dřívějších „0“ bylo proto, že screenshoty 31–38 běžely již přihlášené – token z předchozího login-kroku). Fix: pod 480 px skryta hostovská tlačítka, do hamburger menu přidány odkazy „Přihlásit se“/„Registrace“ (`.nav-auth`, jen pro hosta); přihlášený zůstává s „Odhlasit“. Playwright na čerstvé stránce: host přetečení 0 na 360/390/480, menu obsahuje přihlášení+registraci; authed přetečení 0, menu obsahuje „Moje objednávky“ (ne přihlášení); desktop host tlačítka ponechána. Screenshoty 40–41. Build 343,91 kB.
+
+## FAZE 4B – znovuověření na skutečném backendu + MySQL a uživ. texty (2026-12-21, odpoledne)
+
+**Cíle**: ověřit v1.1.0 proti skutečnému FastAPI + MySQL (žádný mock), přepsat
+zákaznické chybové hlášky do zákaznické češtiny a doladit mobilní UX nálezy
+(sbalitelné filtry, náhledy zboží v košíku/souhrnu, compactní hero).
+
+### Prostředí (dočasné, vše lokální)
+- Portabilní MySQL 8.4.2 (`%TEMP%\opencode\mysql84`, port 13306, root bez hesla) –
+  DB `qa_int` (integrační testy) a `qa_v110` (E2E: školní dump +
+  `alembic stamp 0001_baseline` + `upgrade head`).
+- Backend `uvicorn app.main:app` na 127.0.0.1:8001 (env `DB_*`, dočasné
+  `JWT_SECRET_KEY` pouze v procesu – nikde uloženo nebylo).
+- Frontend `vite` dev server na 5173 (proxy `/api` → 8001). Syntetické účty
+  `browser.admin@example.com` / `browser.zak@example.com` + E2E registrace
+  (QA data, heslo jen pro lokální testování).
+- Playwright MCP; screenshoty → `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
+
+### Změny (3 commity + dokumentace)
+- `fix(backend)` – `orders.py`, `cart.py`, `products.py`: zákaznické `detail`
+  texty přepsány na spisovnou češtinu na vykání; pryč interní pojmy
+  (idempotency klíč, backend, API); stavová kódování i chování beze změny.
+- `fix(frontend)` – `api.ts`, `App.tsx`, `LoginPage.tsx`, `ProjectPage.tsx`:
+  sjednocené hlášky výpadku/timeoutu, pryč žargon „checkout“ a poznámky
+  o backendu z košíku/souhrnu; role účtů vysvětleny zákaznicky (bez CLI);
+  patička bez „relační databáze“ a odkaz na `/docs` přesunut do O projektu.
+- `feat(frontend)` – `FilterBar.tsx`, `CartPage.tsx`, `CheckoutPage.tsx`,
+  `styles.css`: sbalitelné mobilní filtry (`aria-expanded`, počet aktivních),
+  miniatury zboží v košíku i souhrnu objednávky, compactní hero pod 480 px,
+  dotykové cíle ≥ 44 px pro nákupní tlačítko při `pointer: coarse`.
+
+### Výsledky ověření (VERIFIED)
+| Kontrola | Výsledek |
+|---|---|
+| `pytest -q` (unit) | ✅ 118 passed, 13 skipped (po přepisu hlášek) |
+| `pytest -m integration` (MySQL 8.4.2, `qa_int`) | ✅ 13 passed |
+| API↔DB parity (zdraví, doprava, registrace, košík, objednávka, idempotency, admin detaily, historie, ledger, storno, množství, 404) | ✅ 24/24 PASS (skript `overeni_api_v110.py`) |
+| DB invarianty (ledger exactly-once, `celkem = zboží + doprava` u všech 15 objednávek, seznam admin API vs DB, košík vs UI) | ✅ 11/11 PASS (skript `overeni_db_v110.py`) |
+| Katalog/hledání/řazení/filtry/stránkování/prázdný stav (1920) | ✅ VERIFIED – shoda UI↔API u řazení i počtů, 0 chyb konzole |
+| Registrace (4 per-field chyby, duplicitní e-mail), login (špatné heslo, přepínač), logout | ✅ VERIFIED – konzole jen záměrné 409/401 |
+| Košík (náhledy, odebrání, zvýšení množství), objednávka #15 s dopravou, potvrzení, historie | ✅ VERIFIED – UI 13 149 Kč = 13 060 + 89 = API = DB |
+| Administrace: seznam (15 řádků), detail #1 školní (5 189/109 Kč, bez NaN), detail #14 koncový stav, UI storno #15 + timeline | ✅ VERIFIED – ledger čistá změna 0, `vraceni` 2×, akce po stornu zmizí |
+| Mobil 390×844: filtry sbalené/rozbalené (`aria-expanded`), hamburger menu + zavření po kliku, hledání přes filtry, košík, dokončení nákupu, O projektu | ✅ VERIFIED – přetečení 0 všude |
+| Tablet 768×1024: 3 sloupce, filtry rozbalené, toggle skryté | ✅ VERIFIED – přetečení 0 |
+
+### Klíčové nálezy
+- „NaN Kč / špatné součty“ (screenshots 10, 13, 14 z mock session) se na
+  skutečném backendu + MySQL **neobjevily** – backend počítá `celkova_cena =
+  zboží + doprava` správně (změřeno na 15 objednávek včetně školních). Příčinou
+  byl mock-harness minulé session, ne aplikace.
+- Reálný UX dluh existedoval v textech (syrové `detail` z backendu, žargon) –
+  přepsáno výše; chování API se nemění, testová assertování zachována.
+- Nákupní tlačítko je v emulovaném desktopovém prohlížeči 42 px (pointer: fine);
+  pravidlo ≥ 44 px platí pro `pointer: coarse` na touch zařízeních.
+</think>
+
+Přidám na konec WORK_PROGRESS novou sekci FAZE 4B.
+<tool_call>
+<function=edit>
+<parameter=newString>
+Build 343,91 kB.
+
+## FAZE 4B – znovuověření na skutečném backendu + MySQL (2026-12-21, odpoledne)
+
+**Cíle**: ověřit v1.1.0 proti skutečnému FastAPI + MySQL (žádný mock), přepsat
+zákaznické chybové hlášky do zákaznické češtiny a doladit mobilní UX nálezy
+(sbalitelné filtry, náhledy zboží v košíku/souhrnu, compactní hero).
+
+### Prostředí (dočasné, vše lokální)
+- Portabilní MySQL 8.4.2 (`%TEMP%\opencode\mysql84`, port 13306, root bez hesla) –
+  DB `qa_int` (integrační testy) a `qa_v110` (E2E: školní dump +
+  `alembic stamp 0001_baseline` + `upgrade head`).
+- Backend `uvicorn app.main:app` na 127.0.0.1:8001 (env `DB_*`, dočasné
+  `JWT_SECRET_KEY` pouze v procesu – nikde uloženo nebylo).
+- Frontend `vite` dev server na 5173 (proxy `/api` → 8001). Syntetické účty
+  `browser.admin@example.com` / `browser.zak@example.com` + E2E registrace
+  (QA data, heslo jen pro lokální testování).
+- Playwright MCP; screenshoty → `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
+
+### Změny (3 commity + dokumentace)
+- `fix(backend)` – `orders.py`, `cart.py`, `products.py`: zákaznické `detail`
+  texty přepsány na spisovnou češtinu na vykání; pryč interní pojmy
+  (idempotency klíč, backend, API); stavová kódování i chování beze změny.
+- `fix(frontend)` – `api.ts`, `App.tsx`, `LoginPage.tsx`, `ProjectPage.tsx`:
+  sjednocené hlášky výpadku/timeoutu, pryč žargon „checkout“ a poznámky
+  o backendu z košíku/souhrnu; role účtů vysvětleny zákaznicky (bez CLI);
+  patička bez „relační databáze“ a odkaz na `/docs` přesunut do O projektu.
+- `feat(frontend)` – `FilterBar.tsx`, `CartPage.tsx`, `CheckoutPage.tsx`,
+  `styles.css`: sbalitelné mobilní filtry (`aria-expanded`, počet aktivních),
+  miniatury zboží v košíku i souhrnu objednávky, compactní hero pod 480 px,
+  dotykové cíle ≥ 44 px pro nákupní tlačítko při `pointer: coarse`.
+
+### Výsledky ověření (VERIFIED)
+| Kontrola | Výsledek |
+|---|---|
+| `pytest -q` (unit) | ✅ 118 passed, 13 skipped (po přepisu hlášek) |
+| `pytest -m integration` (MySQL 8.4.2, `qa_int`) | ✅ 13 passed |
+| API↔DB parity (zdraví, doprava, registrace, košík, objednávka, idempotency, admin detaily, historie, ledger, storno, množství, 404) | ✅ 24/24 PASS (skript `overeni_api_v110.py`) |
+| DB invarianty (ledger exactly-once, `celkem = zboží + doprava` u všech 15 objednávek, seznam admin API vs DB, košík vs UI) | ✅ 11/11 PASS (skript `overeni_db_v110.py`) |
+| Katalog/hledání/řazení/filtry/stránkování/prázdný stav (1920) | ✅ VERIFIED – shoda UI↔API u řazení i počtů, 0 chyb konzole |
+| Registrace (4 per-field chyby, duplicitní e-mail), login (špatné heslo, přepínač), logout | ✅ VERIFIED – konzole jen záměrné 409/401 |
+| Košík (náhledy, odebrání, zvýšení množství), objednávka #15 s dopravou, potvrzení, historie | ✅ VERIFIED – UI 13 149 Kč = 13 060 + 89 = API = DB |
+| Administrace: seznam (15 řádků), detail #1 školní (5 189/109 Kč, bez NaN), detail #14 koncový stav, UI storno #15 + timeline | ✅ VERIFIED – ledger čistá změna 0, `vraceni` 2×, akce po stornu zmizí |
+| Mobil 390×844: filtry sbalené/rozbalené (`aria-expanded`), hamburger menu + zavření po kliku, hledání přes filtry, košík, dokončení nákupu, O projektu | ✅ VERIFIED – přetečení 0 všude |
+| Tablet 768×1024: 3 sloupce, filtry rozbalené, toggle skryté | ✅ VERIFIED – přetečení 0 |
+
+### Klíčové nálezy
+- „NaN Kč / špatné součty“ (screenshots 10, 13, 14 z mock session) se na
+  skutečném backendu + MySQL **neobjevily** – backend počítá `celkova_cena =
+  zboží + doprava` správně (změřeno na 15 objednávek včetně školních). Příčinou
+  byl mock-harness minulé session, ne aplikace.
+- Reálný UX dluh existedoval v textech (syrové `detail` z backendu, žargon) –
+  přepsáno výše; chování API se nemění, testová assertování zachována.
+- Nákupní tlačítko je v emulovaném desktopovém prohlížeči 42 px (pointer: fine);
+  pravidlo ≥ 44 px platí pro `pointer: coarse` na touch zařízeních.

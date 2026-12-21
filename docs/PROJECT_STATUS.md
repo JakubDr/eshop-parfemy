@@ -16,7 +16,9 @@ přiznané dluhy.
   `cb16a82`/`c760e7c` drobné opravy a doplnění ověření, `7071919` typografie čistě lokální,
   `be276a8` „Dokončení nákupu“, `9c854cc` korektura dokumentace, `354474b` synchronizace
   dokumentace na 1.1.0, `6dd8cc0` dynamický titulek hero fallbacku, `8e84299` fix hostovské
-  hlavičky na mobilu (přihlášení/registrace do hamburger menu).
+  hlavičky na mobilu (přihlášení/registrace do hamburger menu), `838057d`/`8fdbfe9` dokumentace,
+  `fix(backend)` zákaznické hlášky, `fix(frontend)` texty bez žargonu,
+  `feat(frontend)` mobilní filtry + náhledy zboží.
 - **VERIFIED (2026-12-21)**:
   - `npm run build` (tsc --noEmit + vite) → **bez chyb**, 70 modulů, CSS 34,7 kB, JS 343,6 kB (gzip 106 kB);
   - `pytest -q` (SQLite unit) → **118 passed, 13 skipped** – backend logika nedotčena;
@@ -36,15 +38,31 @@ přiznané dluhy.
     host přetečení 0 na 360/390/480, menu obsahuje přihlášení+registraci;
     přihlášený přetečení 0, menu obsahuje Moje objednávky; desktop host tlačítka ponechána;
   - screenshoty důkazu: `artifacts/velora-v1.1.0/` (41 souborů, nekommitují se).
+- **VERIFIED (2026-12-21, FAZE 4B – skutečný backend + MySQL, bez mocku)**:
+  - `pytest -m integration` s `TEST_MYSQL_URL` → **13 passed** na izolované
+    MySQL 8.4.2 (port 13306, DB `qa_int` – školní dump + Alembic `0001`→`head`);
+  - E2E Playwright proti reálnému uvicorn (port 8001) + DB `qa_v110` (školní
+    dump + syntetické účty pro prohlížeč): katalog, hledání, řazení, filtry,
+    stránkování, prázdný stav, registrace s per-field validací, login/logout,
+    košík s náhledy, objednávka s dopravou, historie, administrace + UI storno;
+  - parita částek UI ↔ API ↔ DB u všech 15 objednávek (`celkem = zboží +
+    doprava`, platba = celkem), ledger prodej/vrácení exactly-once, administrátorský
+    detail školní objednávky #1 bez NaN (5 189 Kč / 109 Kč) – nález „NaN Kč“
+    z mock session nebyl reálnou chybou backendu;
+  - mobil 390×844: sbalitelné filtry za tlačítkem „Filtry“, hamburger menu,
+    hledání přes filtry, košík i dokončení nákupu bez přetečení; tablet 768:
+    3 sloupce, filtry rozbalené; konzole 0 chyb krom záměrných 409/401;
+  - screenshoty: `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
 - **NOT VERIFIED**:
   - vložení skutečných fotografií – žádné fotky nejsou k dispozici (postup:
     `docs/PRODUCT_IMAGES.md`);
-  - `pytest -m integration` – chybí `TEST_MYSQL_URL` (Docker/MySQL na tomto stroje
-    neběží); předchozí ověření 1.0.1 platí na stejnou backendovou logiku, ta ale byla
-    jen metadata;
+  - (původní bullet „chybí TEST_MYSQL_URL“ platil jen pro jarní mock-stav; FAZE 4B
+    integration ověřila na portabilní MySQL 8.4.2, viz blok výše);
   - nasazení 1.1.0 na školní cluster – nenasazeno, čeká na schválení člověkem.
-- **Prostředí ověření**: `vite preview` (slouží `dist/`) + Playwright MCP, API
-  mocknuto na úrovni prohlížeče. Žádná reálná DB, žádná produkce, žádný kubectl.
+- **Prostředí ověření**: mock-fáze běžela na `vite preview` (slouží `dist/`) +
+  Playwright MCP s API mocknutým na úrovni prohlížeče. FAZE 4B pak běžela na
+  portabilní MySQL 8.4.2 (port 13306, izolované DB `qa_int`/`qa_v110`), reálném
+  uvicorn (8001) a vite dev serveru (5173). Žádná produkce, žádný kubectl.
 
 ## Historie – stav k verzi 1.0.1 (2026-12-20)
 - Hlavní větev `main` @ `b34006e` = **v1.0.0 nasazeno** na `https://eshop.kube.sspu-opava.cz/` (GHCR obrazy, release na GitHubu, health JSON `{"status":"ok","db":"ok","db_check_ms":…}`).

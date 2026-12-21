@@ -4,6 +4,8 @@
 - **Větev**: `feature/velora-v1.1.0` (z `main` @ `1904e51`) – **pouze lokálně**, žádný push/merge/deploy
 - **Verze**: `frontend/package.json` + `backend/app/main.py` = **1.1.0**
 - **Stav**: připraveno k review člověkem; nasazení výslovně **neprovedeno** (čeká na schválení)
+- **Aktualizace**: 2026-12-21 večer – přidána FAZE 4B (znovuověření bez mocku na
+  skutečném backendu + MySQL, zákaznické texty, mobilní UX) – viz oddíl 9 níže
 
 ## 1) Co bylo cílem
 Profesionální redesign frontendu na prémiovou parfumerii **VELORA** bez změny
@@ -102,7 +104,7 @@ cmd /c "npm run preview"     # http://localhost:4173
 Bez backendu se katalog nenabere – pro rychlé prohlížení použij skill
 `velora-verify` (mock API přes Playwright).
 
-## 5) Komity na větvi (všech 10, zatím jen lokálně)
+## 5) Commity na větvi (všech 16, zatím jen lokálně)
 - `7e28ec2` – `feat(frontend): redesign VELORA – prémiová vizuální identita a podpora obrázků` (19 souborů, +1788/−571)
 - `2c32f7e` – `chore(release): verze 1.1.0 + dokumentace redesignu VELORA a OpenCode Skills`
 - `cb16a82` – `fix(frontend): oprava textu na stránce Značky (vůně, jejichž)`
@@ -113,10 +115,17 @@ Bez backendu se katalog nenabere – pro rychlé prohlížení použij skill
 - `354474b` – `docs: synchronizace dokumentace na verzi 1.1.0 (README, CONTEXT, github, checklist, deployment)`
 - `6dd8cc0` – `fix(frontend): titulek hero kampaně vyhrazen Dioru, fallback produkt má vlastní název`
 - `8e84299` – `fix(frontend): hostovská hlavička na mobilu nepretečuje – přihlášení/registrace do hamburger menu`
+- `838057d` – `docs: záznam o mobilní screenshotové řadě, hostovském toku a hero fallbacku`
+- `8fdbfe9` – `docs: záznam o čistém ověření na čerstvé stránce a fixu hostovské hlavičky`
+- `4e80bb6` – `fix(backend): zákazník dostane srozumitelnou a zdvořilou hlášku chyby`
+- `aaabca4` – `fix(frontend): technické elementy chybových textů nahrazeny spisovnou češtinou`
+- `f4da7f0` – `feat(frontend): sbalitelné mobilní filtry, náhledy zboží a compactní hero`
+- `docs:` – `docs: záznam o FAZE 4B – znovuověření na skutečném backendu + MySQL`
 
 ## 6) Rizika a dluhy
-- **Mock ≠ produkce**: ověření UI běželo proti mock API; nad reálnou MySQL
-  ověřit E2E po nasazení (nebo na izolované MySQL + `TEST_MYSQL_URL`).
+- **Mock ≠ produkce** – VYŘEŠENO v FAZI 4B: UI nyní ověřeno proti skutečnému
+  backendu + MySQL (bez mocku); nálezy „NaN Kč“ z mock session se neobjevily.
+  Zbývá ověření po nasazení na produkci (viz bod 7.2).
 - **Fotografie**: bez licencí nelze publikovat cizí fotky; systém jen připraven.
 - **Schéma/dluhy** beze změny: downgrade chain 0002/0003, alembic drift,
   P2 z auditu FAZE 1 – viz `docs/ROADMAP.md`.
@@ -133,3 +142,34 @@ Bez backendu se katalog nenabere – pro rychlé prohlížení použij skill
 produkce, školské infrastruktury nebo cizích aplikací; žádné tajné hodnoty v
 kódu/logách; žádné screenshoty v Gitu; žádná nová závislost; žádná změna API
 nebo obchodní logiky.
+
+## 9) FAZE 4B – znovuověření na skutečném backendu + MySQL (2026-12-21 večer)
+
+Bez mock API – portabilní MySQL 8.4.2 (port 13306), reálný uvicorn (8001),
+vite dev server (5173), DB `qa_v110` (školní dump + Alembic `head` + syntetické
+účty). Screenshoty: `artifacts/review-v1.1.0/` (22 souborů, nekommitují se).
+
+### Co se ověřilo (verifikace bez mocku)
+| Kontrola | Stav |
+|---|---|
+| `pytest -q` (unit) | ✅ VERIFIED – 118 passed, 13 skipped (po přepisu hlášek) |
+| `pytest -m integration` (MySQL 8.4.2, `qa_int`) | ✅ VERIFIED – 13 passed |
+| API↔DB parity (24 kontrol – registrace, košík, objednávka, idempotency, admin detaily, ledger, storno, množství, 404) | ✅ VERIFIED – 24/24 PASS |
+| DB invarianty (11 kontrol – ledger exactly-once, `celkem = zboží + doprava` u všech 15 objednávek, admin seznam vs DB, košík vs UI) | ✅ VERIFIED – 11/11 PASS |
+| E2E katalog (1920): hledání, řazení (shoda UI↔API), filtry, stránkování, chipy, prázdný stav | ✅ VERIFIED – 0 chyb konzole |
+| E2E registrace/login: per-field validace, duplicitní e-mail, špatné heslo, přepínač hesla, logout | ✅ VERIFIED – konzole jen záměrné 409/401 |
+| E2E nákupní koloběh: košík s náhledy, změna množství, odebrání, objednávka #15 s dopravou, potvrzení, historie | ✅ VERIFIED – UI 13 149 Kč = 13 060 + 89 = API = DB |
+| E2E administrace: seznam (15 řádků), detail #1 školní (5 189/109 Kč, bez NaN), detail #14 koncový stav, UI storno #15 + timeline + ledger | ✅ VERIFIED – ledger čistá změna 0, `vraceni` 2× |
+| Mobil 390×844: sbalitelné filtry (`aria-expanded`), hamburger menu + zavření po kliku, hledání přes filtry, košík, dokončení nákupu, O projektu | ✅ VERIFIED – přetečení 0 všude |
+| Tablet 768×1024: 3 sloupce, filtry rozbalené, toggle skryté | ✅ VERIFIED – přetečení 0 |
+
+### Klíčové nálezy
+1. **„NaN Kč / špatné součty“ NEBYLY reálná chyba** – na skutečném backendu +
+   MySQL se nálezy ze screenshotů 10/13/14 z minulé mock session neobjevily.
+   Backend počítá `celkova_cena = zboží + doprava` správně (změřeno na 15
+   objednávek včetně školních). Příčinou byl mock-harness, ne aplikace.
+2. **Reálný UX dluh v textech** – syrové `detail` z backendu, interní pojmy
+   (idempotency klíč, backend, API), anglický žargon „checkout“ – vše přepsáno
+   (3 commity výše). Chování API se nemění, testová assertování zachována.
+3. **Mobilní UX** – sbalitelné filtry, náhledy zboží, compactní hero (viz
+   commit `f4da7f0`).
