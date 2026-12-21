@@ -28,7 +28,7 @@ export default function BrandsPage() {
       <div className="page-head">
         <div>
           <h1>Značky</h1>
-          <p>Přehled domů, derenž vůně v nabídce máme. Klikněte na značku a projdete její parfémy.</p>
+          <p>Přehled domů, jejichž vůně v nabídce máme. Klikněte na značku a projdete její parfémy.</p>
         </div>
       </div>
 
