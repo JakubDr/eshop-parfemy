@@ -48,7 +48,7 @@ export default function App() {
             <LogoMark size={36} />
             <p>
               VELORA – prémiová česká parfumerie. Nabídka vůní známých značek,
-              česky, na základě relační databáze.
+              vše česky a přehledně.
             </p>
           </div>
           <nav className="footer__col" aria-label="Zákaznické odkazy">
@@ -66,7 +66,6 @@ export default function App() {
             <ul>
               <li><Link to="/projekt">O projektu</Link></li>
               <li><Link to="/objednavky">Moje objednávky</Link></li>
-              <li><a href="/docs" title="Interaktivní dokumentace API">Dokumentace API</a></li>
             </ul>
           </nav>
         </div>

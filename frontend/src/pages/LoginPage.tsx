@@ -133,9 +133,9 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="auth__note">
-          Role účtu (zákazník / administrátor) rozhoduje backend. Administrátora
-          vytváří pouze operátor přes CLI – běžná registrace vždy vytvoří zákazníka.
-          Toto je školní demonstrační projekt – nesdílejte zde žádné skutečné údaje.
+          Toto je školní demonstrační projekt s fiktivním zbožím i účty –
+          neprobíhají zde žádné skutečné platby. Nový účet slouží vždy jen ke
+          zkouškám, nesdílejte proto žádné skutečné osobní údaje.
         </p>
       </div>
     </div>

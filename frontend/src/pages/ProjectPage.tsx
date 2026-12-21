@@ -219,6 +219,12 @@ export default function ProjectPage() {
           platební brány.
         </p>
         <p>
+          Role účtů: běžná registrace vždy vytvoří zákaznický účet. Účet
+          administrátora zakládá pro školní účely vyučující mimo veřejné
+          rozhraní (příkazem v terminálu). Po spuštění aplikace je ke čtení
+          technická dokumentace API na adrese <code>/docs</code>.
+        </p>
+        <p>
           <Link to="/">Zpět do katalogu</Link>
         </p>
       </section>
