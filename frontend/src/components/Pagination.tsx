@@ -13,13 +13,13 @@ export default function Pagination({ page, pages, total, pageSize, onChange }: P
   return (
     <nav className="pagination" aria-label="Stránkování">
       <button type="button" onClick={() => onChange(page - 1)} disabled={page <= 1}>
-        ← předchozí
+        ← Předchozí
       </button>
       <span>
         {from}–{to} z {total} · strana {page} / {pages}
       </span>
       <button type="button" onClick={() => onChange(page + 1)} disabled={page >= pages}>
-        další →
+        Další →
       </button>
     </nav>
   );

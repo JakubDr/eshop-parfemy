@@ -4,7 +4,7 @@ import { czk } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { cetnost } from "../cz";
-import { URCENI_LABEL, type ProductBrief } from "../types";
+import { type ProductBrief } from "../types";
 import ProductImage from "./ProductImage";
 
 export default function ProductCard({ product }: { product: ProductBrief }) {
@@ -44,7 +44,7 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
           </Link>
         </h3>
         <span className="card__meta">
-          {product.kategorie_nazev} · {URCENI_LABEL[product.urceni]} · {product.objem_ml} ml
+          {product.koncentrace} · {product.objem_ml} ml
         </span>
         <div className="card__row">
           <span className="card__rating">
@@ -53,11 +53,11 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
                 <span className="star" aria-hidden="true">★</span> {hodnoceni}
               </>
             ) : (
-              "zatím nehodnoceno"
+              "Bez hodnocení"
             )}
           </span>
           <span className={`badge ${skladem ? "badge--stock" : "badge--none"}`}>
-            {skladem ? `skladem ${cetnost(product.skladem, "kus", "kusy", "kusů")}` : "vyprodáno"}
+            {skladem ? `Skladem ${cetnost(product.skladem, "kus", "kusy", "kusů")}` : "Vyprodáno"}
           </span>
         </div>
         <div className="card__row">

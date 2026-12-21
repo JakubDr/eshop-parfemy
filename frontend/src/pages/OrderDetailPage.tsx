@@ -90,9 +90,9 @@ export default function OrderDetailPage() {
                   <tr key={p.polozka_id}>
                     <td>
                       <span className="mini__thumb order-thumb">
-                      <ProductImage productId={p.parfem_id} brand={p.znacka_nazev} name={p.nazev} />
-                    </span>
-                    <strong>{p.znacka_nazev}</strong> {p.nazev}
+                        <ProductImage productId={p.parfem_id} brand={p.znacka_nazev} name={p.nazev} />
+                      </span>
+                      <strong>{p.znacka_nazev}</strong> {p.nazev}
                       {p.sleva_procent > 0 ? (
                         <span className="badge badge--conc"> -{p.sleva_procent}% </span>
                       ) : null}

@@ -15,7 +15,7 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry: () => voi
       <h3>Načtení se nepovedlo</h3>
       <p>{error}</p>
       <button type="button" onClick={onRetry}>
-        zkusit znovu
+        Zkusit znovu
       </button>
     </div>
   );

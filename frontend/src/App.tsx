@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { Link, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { useAuth } from "./auth";
 import Header from "./components/Header";
 import { LogoMark } from "./components/Logo";
@@ -17,6 +18,12 @@ import AdminOrderDetailPage from "./pages/AdminOrderDetailPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigation !== "POP") window.scrollTo(0, 0);
+  }, [pathname]);
+
   const { status, isAdmin } = useAuth();
   return (
     <div className="app">

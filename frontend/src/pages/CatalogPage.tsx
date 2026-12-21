@@ -43,6 +43,8 @@ export default function CatalogPage() {
   const filters = useMemo(() => parseFilters(params), [params]);
   const page = Number(params.get("page") ?? 1) || 1;
   const key = params.toString();
+  const showHero = page === 1 && !filters.q && !filters.znackaId && !filters.kategorieId
+    && !filters.cenaMin && !filters.cenaMax;
 
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [categories, setCategories] = useState<Category[] | null>(null);
@@ -83,6 +85,7 @@ export default function CatalogPage() {
   }, [key, reloadTick]);
 
   useEffect(() => {
+    if (!showHero) return;
     const controller = new AbortController();
     fetchProductDetail(HERO_ID, controller.signal)
       .then((h) => {
@@ -96,7 +99,7 @@ export default function CatalogPage() {
         }
       });
     return () => controller.abort();
-  }, [reloadTick]);
+  }, [showHero, reloadTick]);
 
   const featured = heroFailed
     ? products?.items.find(p => p.parfem_id !== HERO_ID && p.skladem > 0)
@@ -116,6 +119,7 @@ export default function CatalogPage() {
 
   const goPage = useCallback(
     (p: number) => {
+      document.querySelector(".page-head")?.scrollIntoView();
       setParams(filtersToParams(filters, p), { replace: true });
     },
     [filters, setParams],
@@ -146,7 +150,8 @@ export default function CatalogPage() {
 
   return (
     <>
-      {featured && page === 1 && !hasActive && (
+      {showHero && !hero && !heroFailed && <div className="hero hero--loading" aria-hidden="true" />}
+      {showHero && featured && (
         <section className="hero" aria-label="Úvodní kampaň">
           {campaign ? (
             <picture>
@@ -163,7 +168,7 @@ export default function CatalogPage() {
             <span className="hero__eyebrow">{featured.znacka_nazev}{campaign && ` · ${featured.nazev}`}</span>
             <h2 className="hero__title">{campaign ? "Síla soumraku" : featured.nazev}</h2>
             <p className="hero__desc">
-              {campaign ? hero?.popis : `${featured.koncentrace} · ${featured.objem_ml} ml`}
+              {campaign ? hero?.popis ?? "Svěží vůně s kořeněnými a ambrovými tóny." : `${featured.koncentrace} · ${featured.objem_ml} ml`}
             </p>
             <div className="hero__actions">
               <Link to={`/produkt/${featured.parfem_id}`} className="btn btn--gold">Objevit vůni</Link>
@@ -176,7 +181,6 @@ export default function CatalogPage() {
       <div className="page-head">
         <div>
           <h1>Katalog parfémů</h1>
-          <p>Aktuální nabídka vůní – přehledně na jednom místě.</p>
         </div>
         {products ? <span className="result-count">{cetnost(products.total, "parfém", "parfémy", "parfémů")} ve výběru</span> : null}
       </div>
@@ -199,7 +203,7 @@ export default function CatalogPage() {
                 ))}
                 {hasActive ? (
                   <button type="button" className="filters__clearall" onClick={reset}>
-                    zrušit vše
+                    Zrušit vše
                   </button>
                 ) : null}
               </div>
