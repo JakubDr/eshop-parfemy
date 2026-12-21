@@ -198,11 +198,18 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
   .header__username { display: none; }
 }
 @media (max-width: 480px) {
+  .header__inner { gap: 0.5rem; }
+  .header__auth { margin-left: 0; }
   .header__search { display: none; }
   .header__guest { display: none; }
   .nav-auth { display: block; }
   .logo__word { font-size: 1.2rem; letter-spacing: 0.28em; }
   .logo__tag { font-size: 0.52rem; letter-spacing: 0.32em; }
+}
+
+@media (max-width: 380px) {
+  .header__inner { width: calc(100% - 1.5rem); }
+  .logo__word { font-size: 1.05rem; }
 }
 
 /* Patička */
@@ -508,7 +515,7 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
 
 /* Formuláře */
 .field { display: block; margin-bottom: 0.9rem; }
-.field > span { display: block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 0.4rem; }
+.field > span, .field > label > span { display: block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 0.4rem; }
 .field input, .field select, .field__area {
   width: 100%; padding: 0.65rem 0.8rem; border-radius: 9px;
   border: 1px solid var(--line); background: var(--bg); color: var(--text);
@@ -733,7 +740,8 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
    ============================================================================ */
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
 button, a, input, select, textarea, .ship__opt, .chip { touch-action: manipulation; }
-@media (pointer: coarse) {
+@media (max-width: 768px), (pointer: coarse) {
+  .qty button { width: 44px; }
   .btn--sm, .chip, .qty button, .pagination button, .nav-toggle, .filters__toggle, .filters__reset { min-height: 44px; }
   .nav-toggle { min-width: 44px; }
   .detail__buy .btn { min-height: 44px; }

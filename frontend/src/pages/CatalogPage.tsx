@@ -154,7 +154,7 @@ export default function CatalogPage() {
         <section className="hero" aria-label="Úvodní kampaň">
           <div className="hero__inner">
             <div className="hero__copy">
-              <span className="hero__eyebrow">{hero.znacka_nazev}</span>
+              <span className="hero__eyebrow">{hero.znacka_nazev}{hero.parfem_id === HERO_ID && ` · ${hero.nazev}`}</span>
               <h1 className="hero__title">
                 {hero.parfem_id === HERO_ID ? "Síla soumraku" : hero.nazev}
               </h1>

@@ -152,7 +152,7 @@ export default function AdminOrderDetailPage() {
         <aside className="order__side">
           <section className="order__block">
             <h2>Zákazník</h2>
-            <p className="order__muted">zakazník #{order.zakaznik_id}</p>
+            <p className="order__muted">Zákazník #{order.zakaznik_id}</p>
             <p className="order__addr">
               {order.dorucovaci_ulice}
               <br />
