@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { odhadDodani } from "../cz";
 import { LoadingBox } from "../components/Status";
+import ProductImage from "../components/ProductImage";
 import { chybyZAdresy, validujAdresu, type ChybyPoli } from "../validation";
 import { METODA_PLATBY_LABEL, type MetodaPlatby, type ShippingMethod } from "../types";
 
@@ -74,7 +75,7 @@ export default function CheckoutPage() {
     );
   }
 
-  if (loading && cart.polozky.length === 0) return <LoadingBox text="Připravuji checkout…" />;
+  if (loading && cart.polozky.length === 0) return <LoadingBox text="Připravuji dokončení nákupu…" />;
 
   if (cart.polozky.length === 0) {
     return (
@@ -147,7 +148,7 @@ export default function CheckoutPage() {
       <div className="page-head">
         <div>
           <h1>Dokončení nákupu</h1>
-          <p>Ceny produktů i dopravy počítá backend – zde je jen kontrola Vašeho výběru.</p>
+          <p>Zkontrolujte výběr zboží, dopravy a platby. Všechny ceny bereme z aktuální nabídky.</p>
         </div>
       </div>
 
@@ -326,10 +327,13 @@ export default function CheckoutPage() {
           <ul className="mini">
             {cart.polozky.map((item) => (
               <li key={item.polozka_id}>
-                <span>
+                <span className="mini__thumb" aria-hidden="true">
+                  <ProductImage productId={item.parfem_id} brand={item.znacka_nazev} name={item.nazev} />
+                </span>
+                <span className="mini__name">
                   {item.pocet}× {item.nazev}
                 </span>
-                <span>{czk.format(item.soucet)}</span>
+                <span className="mini__price">{czk.format(item.soucet)}</span>
               </li>
             ))}
           </ul>
@@ -355,9 +359,8 @@ export default function CheckoutPage() {
             {submitting ? "Odesílám objednávku…" : "Vytvořit objednávku"}
           </button>
           <p className="checkout__fine">
-            Odesláním vznikne objednávka. Pokud kliknutí zopakujete (např. po
-            výpadku sítě), nedojde ke dvojímu vytvoření – backend si odeslání
-            pamatuje podle interního klíče, který vám v rozhraní neukazujeme.
+            Pokud objednávku odešlete opakovaně (například po výpadku sítě),
+            vznikne vždy jen jedna – na opakování pamatujeme.
           </p>
           <Link to="/kosik" className="btn btn--ghost btn--block">
             ← Zpět na košík

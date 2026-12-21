@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { cetnost } from "../cz";
 import { LoadingBox } from "../components/Status";
+import ProductImage from "../components/ProductImage";
 
 export default function CartPage() {
   const { status } = useAuth();
@@ -34,7 +35,7 @@ export default function CartPage() {
       <div className="page-head">
         <div>
           <h1>Košík</h1>
-          <p>Ceny i součty počítá backend – Váš košík je uložený na serveru, ne jen v prohlížeči.</p>
+          <p>Zboží v košíku je uloženo k vašemu účtu – zůstane v něm i po odhlášení.</p>
         </div>
       </div>
 
@@ -57,17 +58,22 @@ export default function CartPage() {
           <div className="cart__list">
             {cart.polozky.map((item) => (
               <div className="cart__item" key={item.polozka_id}>
-                <div className="cart__info">
-                  <Link to={`/produkt/${item.parfem_id}`} className="cart__name">
-                    {item.nazev}
-                  </Link>
-                  <span className="cart__brand">
-                    {item.znacka_nazev} · {item.koncentrace} · {item.objem_ml} ml
-                  </span>
-                  <span className="cart__unit">
-                    jednotková cena {czk.format(item.cena)} · skladem{" "}
-                    {cetnost(item.skladem, "kus", "kusy", "kusů")}
-                  </span>
+                <div className="cart__itemrow">
+                  <div className="cart__thumb" aria-hidden="true">
+                    <ProductImage productId={item.parfem_id} brand={item.znacka_nazev} name={item.nazev} />
+                  </div>
+                  <div className="cart__info">
+                    <Link to={`/produkt/${item.parfem_id}`} className="cart__name">
+                      {item.nazev}
+                    </Link>
+                    <span className="cart__brand">
+                      {item.znacka_nazev} · {item.koncentrace} · {item.objem_ml} ml
+                    </span>
+                    <span className="cart__unit">
+                      jednotková cena {czk.format(item.cena)} · skladem{" "}
+                      {cetnost(item.skladem, "kus", "kusy", "kusů")}
+                    </span>
+                  </div>
                 </div>
                 <div className="cart__controls">
                   <div className="qty" role="group" aria-label="Množství">
@@ -125,7 +131,7 @@ export default function CartPage() {
               </div>
               <div>
                 <dt>Doprava</dt>
-                <dd className="muted">zvolíte v checkoutu</dd>
+                <dd className="muted">zvolíte při dokončení nákupu</dd>
               </div>
             </dl>
             <p className="cart__grand">
@@ -133,7 +139,7 @@ export default function CartPage() {
               <strong>{czk.format(cart.celkem_cena)}</strong>
             </p>
             <button type="button" className="btn btn--gold btn--block" onClick={() => navigate("/checkout")}>
-              Přejít na checkout
+              Dokončit nákup
             </button>
             <Link to="/" className="btn btn--ghost btn--block">
               Pokračovat v nákupu
