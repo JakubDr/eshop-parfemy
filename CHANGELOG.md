@@ -5,7 +5,7 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 ## [1.1.0] – 2026-12-21 (větev `feature/velora-v1.1.0`, dosud nenasazeno – nasazení jen po schválení člověkem)
 
 ### Nově – redesign VELORA (profesionální vizuální identita)
-- **Paleta a typografie**: hluboká tmavá základna (#0D0D0F / #17171A), teplé platinové pozadí scén, zlato #C9A66B / #E6CB98, serifové nadpisy (Playfair Display) + bezpatkové tělo (Inter), vše vlastní CSS, žádný CSS framework.
+- **Paleta a typografie**: hluboká tmavá základna (#0D0D0F / #17171A), teplé platinové pozadí scén, zlato #C9A66B / #E6CB98, serifové nadpisy z **čistě lokálních písem** (Didot → Georgia → Times, žádný CDN) + bezpatkové tělo (system-ui), vše vlastní CSS, žádný CSS framework, žádná nová závislost, žádné externí požadavky z prohlížeče.
 - **Nová hlavička**: monogramové logo, navigace Katalog / Značky / O projektu / Košík / Moje objednávky / Administrace, plné vyhledávání přes URL (`/?q=…`), mobilní menu se 6 odkazy (44×44 px cíl).
 - **Katalog**: úvodní kampaňový hero (Dior Sauvage, fallback na první produkt), skeletony při načítání, aktivní chipy filtrů se dvěma kliky k resetu, filtry a stránkování čtené z URL → sdílené odkazy a hlavičkové hledání jsou jedno.
 - **Karty a detail**: výrazné karty na světlé „scéně“, související vůně na detailu, badge zásoby se skloňováním.
@@ -31,7 +31,7 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).
 - Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
 - Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
-- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (28 souborů, lokální, nekommitují se).
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (29 souborů, lokální, nekommitují se).
 
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.

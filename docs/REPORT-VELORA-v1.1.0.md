@@ -16,8 +16,9 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 ## 2) Co bylo uděláno
 ### A) Redesign (nejvyšší priorita) – IMPLEMENTED + z velké části VERIFIED
 - Paleta VELORA (tmavá základna #0D0D0F/#17171A, teplé scény #F1EBE3,
-  zlato #C9A66B/#E6CB98, text #F5F1EA/#B7B0A6), serifové nadpisy (Playfair Display)
-  + bezpatkové tělo (Inter), vše vlastní CSS, žádný framework, žádná nová závislost.
+  zlato #C9A66B/#E6CB98, text #F5F1EA/#B7B0A6), serifové nadpisy z čistě lokálních
+  písem (Didot → Georgia → Times, žádný CDN) + bezpatkové tělo (system-ui), vše
+  vlastní CSS, žádný framework, žádná nová závislost, žádné externí požadavky.
 - Nová hlavička (monogramové logo, navigace, plné vyhledávání přes URL,
   mobilní menu), patička, skip-link, diskrétní pruh „školní demo – fiktivní zboží,
   žádné skutečné platby“.
@@ -81,7 +82,7 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 | Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádné fotky nejsou (postup v docs) |
 | Nasazení v1.1.0 | ⛔ NEPROVEDENO – vyžaduje souhlas člověka |
 
-Screenshoty důkazu: `artifacts/velora-v1.1.0/` (28 souborů; lokální, **nekommitují se**).
+Screenshoty důkazu: `artifacts/velora-v1.1.0/` (29 souborů; lokální, **nekommitují se**).
 Poznámka: model pro čtení obrázků v této session není k dispozici → ověřování
 probíhá DOM/CSS měřením; screenshoty slouží jako důkaz pro člověka.
 

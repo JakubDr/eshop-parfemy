@@ -23,7 +23,7 @@ přiznané dluhy.
     `prefers-reduced-motion` respektován, touch-cíle ≥ 44 px při `pointer: coarse`,
     koloběh přihlášení→košík→checkout→potvrzení, administrace přechody stavů,
     404, stránka Značky (8 karet), stránka O projektu – **0 chyb konzole**;
-  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (28 souborů, nekommitují se).
+  - screenshoty důkazu: `artifacts/velora-v1.1.0/` (29 souborů, nekommitují se).
 - **NOT VERIFIED**:
   - vložení skutečných fotografií – žádné fotky nejsou k dispozici (postup:
     `docs/PRODUCT_IMAGES.md`);

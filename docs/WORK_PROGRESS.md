@@ -38,7 +38,7 @@ Rozlišujeme stavy: **VERIFIED** / **IMPLEMENTED** / **FAILED** / **BLOCKED** / 
 Metoda: `vite preview` (slouží `dist/`) + Playwright MCP s mockovaným API
 (syntetická data odvozená od školního dumpu – jména značek, kategorií, 20 parfémů,
 ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
-`artifacts/velora-v1.1.0/` (24 souborů, **nekommitují se** – viz `.gitignore`).
+`artifacts/velora-v1.1.0/` (29 souborů, **nekommitují se** – viz `.gitignore`).
 
 | Kontrola | Výsledek |
 |---|---|
@@ -88,3 +88,4 @@ ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
 - 07:40–07:55 – dokumentace: `CHANGELOG.md` (1.1.0), `docs/PROJECT_STATUS.md` (stav k 1.1.0 + historie), `docs/HANDOVER.md` (FAZE 4), `docs/ROADMAP.md` (1.1.0 hotovo; fotky přesunuty do 1.2.0), `docs/REPORT-VELORA-v1.1.0.md`, `docs/PRODUCT_IMAGES.md`; vytvořeny dovednosti `.opencode/skills/{velora-dev, velora-verify, velora-product-images}`.
 - 07:55 – commit `2c32f7e` „chore(release): verze 1.1.0 + dokumentace redesignu VELORA a OpenCode Skills“ (12 souborů, +461/−32).
 - 07:55–08:05 – hlubší ověření Etapy F: stránkování (`?page=2`, hero skryt), hledání z hlavičky (`/?q=chanel` + chip), odkaz Značky→katalog (`/?znacka=1`), distinctnost 8 těl flakonů mezi 20 produkty, mobilní checkout (přetečení 0), korektura textu Značky („jejichž“), otestován foto-pipeline dočasným `1-dior-sauvage-edp.svg` (načten `<img>` v hero/kartě/detailu, 19 karet zůstalo na SVG) a soubor znovu smazán – build zpět na 343,61 kB. Screenshoty 25–28.
+- 08:05–08:20 – splněna zásada „bez externích závislostí“: odstraněny Google Fonts `<link>` z `index.html`, proměnné `--font-serif`/`--font-sans` nastaveny na čistě lokální stack (Didot/Georgia/Times; system-ui/Segoe/Roboto). Playwright: 0 externích požadavků, serif se kreslí z lokálního písma, přetečení 0, screenshot 29.
