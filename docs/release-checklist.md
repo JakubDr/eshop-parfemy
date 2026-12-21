@@ -1,8 +1,11 @@
 # Release checklist – před každým nasazením (školský Kubernetes)
 
-> **Stav (2026-12-20):** verze 1.0.0 nasazena na školním k3s clusteru
-> `https://eshop.kube.sspu-opava.cz/` (node `sspu-worker-5`) – ověřeno.
-> Tento checklist je opakovaný postup pro další nasazení / aktualizaci.
+> **Stav (2026-12-21):** verze **1.0.0 i 1.0.1** nasazeny na školním k3s
+> clusteru `https://eshop.kube.sspu-opava.cz/` (node `sspu-worker-5`) – ověřeno.
+> Verze **1.1.0 (redesign VELORA)** je připravena na lokální větvi
+> `feature/velora-v1.1.0` – stav **READY FOR DEPLOYMENT**, čeká na souhlas
+> člověka s merge/push/release. Tento checklist je opakovaný postup pro další
+> nasazení / aktualizaci.
 
 Projdi všech 10 bloků. Bod, který na tomto stroji ověřit nelze (Docker,
 cluster), převezmi od toho, kdo přístup má (CI / správce školy) – nic
@@ -10,8 +13,8 @@ nevynechávat.
 
 ## 1. Kód a testy (lokálně)
 - [ ] `git status` – čistý pracovní strom
-- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → **118 passed, 12 skipped**
-      (12 vyžaduje MySQL – marker `integration`, env `TEST_MYSQL_URL`;
+- [ ] `cd backend; .\.venv\Scripts\python.exe -m pytest -q` → **118 passed, 13 skipped**
+      (13 vyžaduje MySQL – marker `integration`, env `TEST_MYSQL_URL`;
       pokrytí unit testy 92 %)
 - [ ] `cd frontend; cmd /c npm run typecheck` → bez chyby
 - [ ] `cmd /c npm run build` → produkční build bez chyby
@@ -88,5 +91,21 @@ nevynechávat.
 - [ ] tag `v*` + poznámka k releasu (co se změnilo, odkaz na CI běh)
 - [ ] zápis do `docs/`, pokud bylo něco zjištěno (např. školní specifika)
 - [ ] stav v protokolu školy: „NASAZENO“ teprve po ověření §7
-      (do té doby jen „READY FOR DEPLOYMENT“) – u verze 1.0.0 splněno a
-      zápis proběhl (2026-12-20)
+      (do té doby jen „READY FOR DEPLOYMENT“) – u verzí 1.0.0 i 1.0.1 splněno a
+      zápis proběhl (2026-12-20); u 1.1.0 zatím jen „READY FOR DEPLOYMENT“
+      (čeká na souhlas s merge/push)
+
+## 11. Specifikum pro 1.1.0 (frontend-only redesign VELORA)
+- [ ] potvrzeno, že **schéma ani migrace se neměnily** (sekce 3 proto jen
+      „žádná revize – nic nového“) – ověřeno `git diff main..HEAD -- backend/alembic`
+- [ ] `k8s/kustomization.yaml` newTag nastaven na **v1.1.0** (ne 1.0.1)
+- [ ] po nasazení zkontrolovat UI na clusteru (ne proti mocku):
+  - [ ] katalog + hero + karty se 8 různými tvary flakonů
+  - [ ] překryv tlačítka „Do košíku“ (střed tlačítka = tlačítko) – desktop i mobil
+  - [ ] filtry z URL + chipy + stránkování; prázdný stav katalogu
+  - [ ] stránky Značky a O projektu; patička; skip-link; demo pruh
+  - [ ] mobil 390×844: menu toggle, přetečení 0, touch-cíle ≥ 44 px
+  - [ ] `prefers-reduced-motion` respektován; kontrast textů
+  - [ ] nákupní koloběh + administrace + 404; console errors nulové krom
+        záměrných negativních testů
+- [ ] badge API/DB už v hlavičce **není** – ověřit vizuálně (patří do administrace)

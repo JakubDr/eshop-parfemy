@@ -1,10 +1,10 @@
 # Nasazení na Kubernetes (školský cluster) – kompletní postup
 
-> **Stav dokumentu:** manifesty v `k8s/` jsou připravené a strojem ověřené
-> (YAML syntax, existence odkazů, LF konceňky skriptu), ale **zatím
-> neaplikované na žádném clusteru** – tento stroj nemá Docker ani přístup
-> ke clusteru. Veškerý postup níže se smí provést **až s přístupem a
-> výslovným souhlasem**.
+> **Stav dokumentu:** manifesty v `k8s/` byly **aplikovány na školním k3s
+> clusteru** (verze 1.0.0, pak 1.0.1) přes schválený postup s přístupem.
+> Dokument popisuje opakovaný postup pro další release – pro **1.1.0** jen
+> posunout tag na `v1.1.0` (a `k8s/kustomization.yaml: newTag`). Vše se smí
+> provést **až s přístupem a výslovným souhlasem člověka**.
 
 ## 0. Co si vyžádej od školy (rozhodnutí musí být známá PRED aplikací)
 
@@ -164,7 +164,7 @@ Ověřeno 2026-12-20 (VERIFIED): `https://eshop.kube.sspu-opava.cz/` – katalog
 ## 6. Aktualizace verze a rollback
 
 ```powershell
-# k8s/kustomization.yaml: newTag: v1.0.1 (novy tag od CI)
+# k8s/kustomization.yaml: newTag: v1.1.0 (aktuální připravená verze; nasazeno zatím jen 1.0.1)
 kubectl apply -k k8s
 kubectl -n eshop rollout status deployment/backend
 kubectl -n eshop rollout status deployment/frontend
