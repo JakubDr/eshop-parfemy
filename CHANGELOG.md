@@ -31,7 +31,7 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 - Fix překryvu tlačítka „Do košíku“ z 1.0.1 drží (střed tlačítka = tlačítko, desktop i mobil).
 - Přístupnost: kontrast 11–19:1, `:focus-visible`, skip-link jako první fokus, `prefers-reduced-motion` respektován.
 - Koloběh nákupem (synteticky): přihlášení → košík → checkout → potvrzení; administrace přechody stavů; 404; chipy filtrů; prázdný stav katalogu.
-- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (24 souborů, lokální, nekommitují se).
+- Screenshoty důkazu: `artifacts/velora-v1.1.0/` (28 souborů, lokální, nekommitují se).
 
 ### Neověřeno / omezení
 - Žádné skutečné fotografie produktů (systém jen připraven); vložení podle `docs/PRODUCT_IMAGES.md`.

@@ -23,7 +23,7 @@ Rozlišujeme stavy: **VERIFIED** / **IMPLEMENTED** / **FAILED** / **BLOCKED** / 
 | Etapa | Stav | Poznámka |
 |---|---|---|
 | A – redesign | **VERIFIED** (místy) | build prošel; Playwright ověřilo hlavičku, hero, mřížku 1–4 sloupce, překryv tlačítka, kontrast, focus, patičku. Zbytek (detailní CSS ladění) IMPLEMENTED. |
-| B – obrázky | **IMPLEMENTED** | systém vizualizací + `import.meta.glob` funkční (SVG se kreslí, glob nic nenajde); vložení skutečných fotek **NOT VERIFIED** – žádné fotky nejsou k dispozici. |
+| B – obrázky | **VERIFIED (pipeline)** / fotky NOT VERIFIED | SVG záloha + `import.meta.glob` ověřeno dočasným testovacím souborem (načten `<img>`, zbývajících 19 produktů kreslí SVG); skutečné fotografie dosud neexistují. |
 | C – korektura | **VERIFIED** (místy) | přepsány drobné formulace (hlavička katalogu, nadpis sekce „Poznámky na závěr“); veškerý nový text psán česky na vykání, skloňování přes `cz.ts`. |
 | D – komfort | **VERIFIED** | skip-link jako první fokus, `:focus-visible` 2 px, touch-cíle ≥ 44 px při `pointer: coarse`, `prefers-reduced-motion` respektován, prázdný stav katalogu + chipy z URL. |
 | E – O projektu | **VERIFIED** (místy) | stránka vykreslena (Playwright), data agregací z API; agregovaná čísla závisí na API (v ověření mocknuto). |
@@ -64,6 +64,12 @@ ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
 | Stránka O projektu | ✅ VERIFIED – vykreslena (Playwright), bez chyb konzole |
 | 404 stránka | ✅ VERIFIED – hláška + odkaz zpět, validní HTML |
 | Chyby konzole při procházení | ✅ VERIFIED – 0 chyb (krom záměrně mocknutých 404 odpovědí) |
+| Stránkování přes „další →“ | ✅ VERIFIED – `?page=2`, 8 karet, hero se na stránce 2 skryje |
+| Hledání z hlavičky | ✅ VERIFIED – Enter → `/?q=chanel`, 3 karty, chip „Hledané: chanel“ |
+| Odkaz Značky → filtrovaný katalog | ✅ VERIFIED – `a.brand-card` → `/?znacka=1`, 3 karty |
+| Tvarová distinctnost flakonů | ✅ VERIFIED – 8 různých těl mezi 20 produkty (clusters 5/4/3/3/3/2/1/1) |
+| Foto-pipeline (dočasný testovací soubor) | ✅ VERIFIED – `import.meta.glob` načte `<img>` (hero, karta, detail; alt správný), zbývajících 19 produktů zůstává na SVG; testovací soubor smazán, build zpět na 343,6 kB |
+| Mobilní checkout 390 | ✅ VERIFIED – přetečení 0, formulář dostupný (screenshot 26) |
 | Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádná fotografie k dispozici; postup popsán v `docs/PRODUCT_IMAGES.md` |
 | Nasazení v1.1.0 | ⛔ NOT DONE – nasazení vyžaduje souhlas člověka (AGENTS.md) |
 
@@ -78,3 +84,7 @@ ceny, zásoby). Žádná reálná DB ani produkce se nedotkla. Screenshoty:
 - 07:32 – commit `7e28ec2` „feat(frontend): redesign VELORA – prémiová vizuální identita a podpora obrázků“ (19 souborů, +1788/−571). `artifacts/` přidáno do `.gitignore`.
 - 07:33 – `pytest -q` v `backend/`: 118 passed, 13 skipped (backend logika nedotčena).
 - 07:35 – vytvořen `docs/PRODUCT_IMAGES.md` (20 očekávaných souborů); verze sladěny na **1.1.0** (`frontend/package.json`, `backend/app/main.py` + titulek API „VELORA – API parfumerie“).
+- 07:36 – `pytest -q` po změně verze: 118 passed, 13 skipped (backend nedotčen kromě metadata).
+- 07:40–07:55 – dokumentace: `CHANGELOG.md` (1.1.0), `docs/PROJECT_STATUS.md` (stav k 1.1.0 + historie), `docs/HANDOVER.md` (FAZE 4), `docs/ROADMAP.md` (1.1.0 hotovo; fotky přesunuty do 1.2.0), `docs/REPORT-VELORA-v1.1.0.md`, `docs/PRODUCT_IMAGES.md`; vytvořeny dovednosti `.opencode/skills/{velora-dev, velora-verify, velora-product-images}`.
+- 07:55 – commit `2c32f7e` „chore(release): verze 1.1.0 + dokumentace redesignu VELORA a OpenCode Skills“ (12 souborů, +461/−32).
+- 07:55–08:05 – hlubší ověření Etapy F: stránkování (`?page=2`, hero skryt), hledání z hlavičky (`/?q=chanel` + chip), odkaz Značky→katalog (`/?znacka=1`), distinctnost 8 těl flakonů mezi 20 produkty, mobilní checkout (přetečení 0), korektura textu Značky („jejichž“), otestován foto-pipeline dočasným `1-dior-sauvage-edp.svg` (načten `<img>` v hero/kartě/detailu, 19 karet zůstalo na SVG) a soubor znovu smazán – build zpět na 343,61 kB. Screenshoty 25–28.

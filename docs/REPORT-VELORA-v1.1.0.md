@@ -72,10 +72,16 @@ korektura > testy + screenshoty > dokumentace > O projektu > Skills.
 | Koloběh nákupem (UI, synteticky) | ✅ VERIFIED – přihlášení → košík → checkout → potvrzení |
 | Administrace přechody stavů | ✅ VERIFIED – 4 řádky, „→ Odeslána / → Stornována“ |
 | Stránky Značky / O projektu / 404 | ✅ VERIFIED – vykresleny, 0 chyb konzole |
+| Stránkování „další →“ + skrytí hero na page 2 | ✅ VERIFIED – `?page=2`, 8 karet |
+| Hledání z hlavičky (Enter) | ✅ VERIFIED – `/?q=chanel`, chip, 3 karty |
+| Odkaz Značky → katalog podle značky | ✅ VERIFIED – `/?znacka=1`, 3 karty |
+| Tvarová distinctnost flakonů | ✅ VERIFIED – 8 různých těl napříč 20 produkty |
+| Foto-pipeline (dočasný testovací soubor) | ✅ VERIFIED – `<img>` se načte (hero/karta/detail), 19 produktů zůstalo na SVG; testovací soubor smazán |
+| Mobilní checkout 390 | ✅ VERIFIED – přetečení 0 |
 | Vložení skutečné fotografie | ⚠️ NOT VERIFIED – žádné fotky nejsou (postup v docs) |
 | Nasazení v1.1.0 | ⛔ NEPROVEDENO – vyžaduje souhlas člověka |
 
-Screenshoty důkazu: `artifacts/velora-v1.1.0/` (24 souborů; lokální, **nekommitují se**).
+Screenshoty důkazu: `artifacts/velora-v1.1.0/` (28 souborů; lokální, **nekommitují se**).
 Poznámka: model pro čtení obrázků v této session není k dispozici → ověřování
 probíhá DOM/CSS měřením; screenshoty slouží jako důkaz pro člověka.
 
