@@ -91,7 +91,7 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
    ============================================================================ */
 
 .demo-ribbon {
-  position: sticky; top: 0; z-index: 50; text-align: center;
+  text-align: center;
   padding: 0.4rem 0.8rem; font-size: 0.72rem; letter-spacing: 0.14em;
   text-transform: uppercase;
   background: color-mix(in srgb, var(--gold) 12%, var(--bg));
@@ -188,11 +188,11 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
     flex-direction: column; align-items: stretch; gap: 0.15rem;
     background: var(--bg-2); border-bottom: 1px solid var(--line);
     padding: 0.5rem var(--gutter) 0.9rem;
-    max-height: 0; overflow: hidden; opacity: 0;
+    max-height: 0; overflow: hidden; opacity: 0; visibility: hidden;
     transform: translateY(-6px); pointer-events: none;
     transition: max-height 220ms ease, opacity 160ms ease, transform 160ms ease;
   }
-  .header__nav.is-open { max-height: 70vh; opacity: 1; transform: none; pointer-events: auto; }
+  .header__nav.is-open { max-height: 70vh; overflow-y: auto; visibility: visible; opacity: 1; transform: none; pointer-events: auto; }
   .header__link { padding: 0.7rem 0.2rem; font-size: 1rem; }
   .header__link.is-active::after { display: none; }
   .header__username { display: none; }
@@ -364,9 +364,10 @@ h1, h2, h3, h4 { font-family: var(--font-serif); font-weight: 600; line-height: 
   transition: transform var(--ease), border-color var(--ease), box-shadow var(--ease);
 }
 .card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--gold) 40%, var(--line)); box-shadow: var(--shadow); }
-/* Overlay odkazu NESMí polykat tlačítka karty – viz audit P0 (overlay pod ovládáním) */
-.card__link { position: absolute; inset: 0; z-index: 0; border-radius: var(--radius); }
-.card__media, .card__body, .card__row, .card__flash { position: relative; z-index: 1; }
+.card__link { color: inherit; }
+.card__link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.card__link:focus-visible::after { outline: 3px solid var(--gold); outline-offset: -3px; }
+.card__row button { position: relative; z-index: 1; }
 .card__media {
   aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(120% 100% at 50% 0%, var(--stage) 0%, var(--stage-2) 100%);

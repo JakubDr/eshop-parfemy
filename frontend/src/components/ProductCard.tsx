@@ -15,9 +15,7 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
   const navigate = useNavigate();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const pridat = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const pridat = async () => {
     if (status !== "authed") {
       navigate("/prihlaseni", { state: { z: `/produkt/${product.parfem_id}` } });
       return;
@@ -35,13 +33,16 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
 
   return (
     <div className="card">
-      <Link to={`/produkt/${product.parfem_id}`} className="card__link" aria-label={`${product.znacka_nazev} – ${product.nazev}`} />
       <div className="card__media">
         <ProductImage productId={product.parfem_id} brand={product.znacka_nazev} name={product.nazev} />
       </div>
       <div className="card__body">
         <span className="card__brand">{product.znacka_nazev}</span>
-        <h3 className="card__name">{product.nazev}</h3>
+        <h3 className="card__name">
+          <Link to={`/produkt/${product.parfem_id}`} className="card__link" aria-label={`${product.znacka_nazev} – ${product.nazev}`}>
+            {product.nazev}
+          </Link>
+        </h3>
         <span className="card__meta">
           {product.kategorie_nazev} · {URCENI_LABEL[product.urceni]} · {product.objem_ml} ml
         </span>
