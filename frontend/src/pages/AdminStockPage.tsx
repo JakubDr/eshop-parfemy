@@ -1,3 +1,4 @@
+import { cetnost } from "../cz";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchAdminStockPohyby, formatUtcNaive } from "../api";
@@ -28,7 +29,7 @@ export default function AdminStockPage() {
   const [data, setData] = useState<{ items: AdminPohyb[]; total: number; pages: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const nacteni = useCallback(async () => {
+  const nacteni = useCallback(async (signal: AbortSignal) => {
     setError(null);
     try {
       const res = await fetchAdminStockPohyby({
@@ -36,15 +37,20 @@ export default function AdminStockPage() {
         typ: typ === "" ? undefined : typ,
         page,
         page_size: PAGE_SIZE,
-      });
+      }, signal);
+      if (signal.aborted) return;
       setData({ items: res.items, total: res.total, pages: res.pages });
     } catch (e) {
+      if (signal.aborted) return;
+      setData(null);
       setError(e instanceof Error ? e.message : "Načtení skladových pohybů se nepovedlo.");
     }
   }, [parfemId, typ, page]);
 
   useEffect(() => {
-    if (status === "authed" && isAdmin) nacteni().catch(() => undefined);
+    const controller = new AbortController();
+    if (status === "authed" && isAdmin) void nacteni(controller.signal);
+    return () => controller.abort();
   }, [status, isAdmin, nacteni, reload]);
 
   if (!isAdmin) {
@@ -70,15 +76,16 @@ export default function AdminStockPage() {
         <div>
           <h1>Sklad</h1>
           <p>
-            {data ? `${data.total} záznamů${parfemId ? ` u produktu #${parfemId}` : " v ledgeru"} · strana ${page} / ${data.pages}` : "…"}
+            {data ? `${cetnost(data.total, "pohyb", "pohyby", "pohybů")}${parfemId ? ` u produktu #${parfemId}` : " celkem"} · strana ${page} / ${data.pages}` : "…"}
           </p>
         </div>
       </div>
 
       <div className="admin-bar">
-        <div className="admin-filter" role="radiogroup" aria-label="Filtr podle typu pohybu">
+        <div className="admin-filter" role="group" aria-label="Filtr podle typu pohybu">
           <button
             type="button"
+            aria-pressed={typ === ""}
             className={`chip ${typ === "" ? "is-active" : ""}`}
             onClick={() => { setTyp(""); setPage(1); }}
           >
@@ -88,6 +95,7 @@ export default function AdminStockPage() {
             <button
               key={t}
               type="button"
+              aria-pressed={typ === t}
               className={`chip ${typ === t ? "is-active" : ""}`}
               onClick={() => { setTyp(t); setPage(1); }}
             >
@@ -117,7 +125,7 @@ export default function AdminStockPage() {
             <p>Zvolte jiný typ pohybu nebo zrušte filtr produktu.</p>
           </div>
         ) : (
-          <table className="admin-table">
+          <table className="admin-list admin-table">
             <thead>
               <tr>
                 <th>#</th>
@@ -126,7 +134,7 @@ export default function AdminStockPage() {
                 <th>Typ</th>
                 <th className="num">Změna</th>
                 <th className="num">Stav po</th>
-                <th>Způsobil</th>
+                <th>Zapsal</th>
                 <th>Poznámka</th>
                 <th />
               </tr>
@@ -134,23 +142,23 @@ export default function AdminStockPage() {
             <tbody>
               {data.items.map((p) => (
                 <tr key={p.pohyb_id}>
-                  <td>#{p.pohyb_id}</td>
-                  <td>{formatUtcNaive(p.cas)}</td>
-                  <td>
+                  <td data-label="Číslo">#{p.pohyb_id}</td>
+                  <td data-label="Čas">{formatUtcNaive(p.cas)}</td>
+                  <td data-label="Produkt">
                     <strong>
                       <Link to={`/admin/produkty/${p.parfem_id}`}>
                         {p.znacka_nazev} {p.parfem_nazev}
                       </Link>
                     </strong>
                   </td>
-                  <td>
+                  <td data-label="Typ">
                     <span className={`pill pill--${TYP_PILL[p.typ]}`}>{TYP_POHYBU_LABEL[p.typ]}</span>
                   </td>
-                  <td className="num">{p.zmena > 0 ? `+${p.zmena}` : p.zmena}</td>
-                  <td className="num">{p.stav_po}</td>
-                  <td>{p.uzivatel_email ?? "— systémová operace —"}</td>
-                  <td>{p.poznamka ?? "—"}</td>
-                  <td>
+                  <td data-label="Změna" className="num">{p.zmena > 0 ? `+${p.zmena}` : p.zmena}</td>
+                  <td data-label="Stav po" className="num">{p.stav_po}</td>
+                  <td data-label="Zapsal">{p.uzivatel_email ?? "Systém"}</td>
+                  <td data-label="Poznámka">{p.poznamka ?? "—"}</td>
+                  <td data-label="Akce">
                     {p.objednavka_id ? (
                       <Link to={`/admin/objednavky/${p.objednavka_id}`} className="btn btn--ghost btn--sm">
                         Objednávka

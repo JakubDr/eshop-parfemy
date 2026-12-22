@@ -92,7 +92,7 @@ async function nactiChybu(response: Response): Promise<{ text: string; detail: u
  */
 function prelozDetail(status: number, detail: string): string {
   if (status >= 500) return "Na serveru došlo k neočekávané chybě. Zkuste to prosím později.";
-  if (status === 422) return "Zkontrolujte prosím zadaná data v formuláři.";
+  if (status === 422) return "Zkontrolujte prosím zadaná data ve formuláři.";
   return detail;
 }
 
@@ -464,7 +464,8 @@ export function novyIdempotencyKlic(): string {
 export const czk = new Intl.NumberFormat("cs-CZ", {
   style: "currency",
   currency: "CZK",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 /** Formát datumu času podle cs-CZ (např. 12. 11. 2026 14:30). */

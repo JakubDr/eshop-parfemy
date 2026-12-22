@@ -37,7 +37,7 @@ export default function AdminOrdersPage() {
   const [data, setData] = useState<{ items: AdminOrder[]; total: number; pages: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const nacteni = useCallback(async () => {
+  const nacteni = useCallback(async (signal: AbortSignal) => {
     setError(null);
     try {
       const res = await fetchAdminOrders({
@@ -48,15 +48,20 @@ export default function AdminOrdersPage() {
         sort: filtry.sort,
         page,
         page_size: PAGE_SIZE,
-      });
+      }, signal);
+      if (signal.aborted) return;
       setData({ items: res.items, total: res.total, pages: res.pages });
     } catch (e) {
+      if (signal.aborted) return;
+      setData(null);
       setError(e instanceof Error ? e.message : "Načtení objednávek se nepovedlo.");
     }
   }, [filtry, page]);
 
   useEffect(() => {
-    if (status === "authed" && isAdmin) nacteni().catch(() => undefined);
+    const controller = new AbortController();
+    if (status === "authed" && isAdmin) void nacteni(controller.signal);
+    return () => controller.abort();
   }, [status, isAdmin, nacteni, reload]);
 
   if (!isAdmin) {
@@ -108,9 +113,10 @@ export default function AdminOrdersPage() {
       </div>
 
       <form className="admin-bar" onSubmit={odeslat} aria-label="Filtr objednávek">
-        <div className="admin-filter" role="radiogroup" aria-label="Filtr podle stavu">
+        <div className="admin-filter" role="group" aria-label="Filtr podle stavu">
           <button
             type="button"
+            aria-pressed={filtry.stav === ""}
             className={`chip ${filtry.stav === "" ? "is-active" : ""}`}
             onClick={() => zmenStav("")}
           >
@@ -120,6 +126,7 @@ export default function AdminOrdersPage() {
             <button
               key={s}
               type="button"
+              aria-pressed={filtry.stav === s}
               className={`chip ${filtry.stav === s ? "is-active" : ""}`}
               onClick={() => zmenStav(s)}
             >
@@ -185,7 +192,7 @@ export default function AdminOrdersPage() {
             <p>Změňte stav, hledaný výraz nebo období – nebo zrušte filtr tlačítkem „vše“.</p>
           </div>
         ) : (
-          <table className="admin-table">
+          <table className="admin-list admin-table">
             <thead>
               <tr>
                 <th>#</th>
@@ -201,22 +208,22 @@ export default function AdminOrdersPage() {
             <tbody>
               {data.items.map((o) => (
                 <tr key={o.objednavka_id}>
-                  <td>#{o.objednavka_id}</td>
-                  <td>{formatUtcNaive(o.vytvoreno)}</td>
-                  <td>
+                  <td data-label="Číslo">#{o.objednavka_id}</td>
+                  <td data-label="Vytvořeno">{formatUtcNaive(o.vytvoreno)}</td>
+                  <td data-label="Zákazník">
                     <strong>
                       {o.zakaznik_jmeno} {o.zakaznik_prijmeni}
                     </strong>
                     <br />
                     <span className="muted">{o.zakaznik_email}</span>
                   </td>
-                  <td>{o.doprava_nazev}</td>
-                  <td className="num">{o.pocet_polozek}</td>
-                  <td className="num">{czk.format(o.celkova_cena)}</td>
-                  <td>
+                  <td data-label="Doprava">{o.doprava_nazev}</td>
+                  <td data-label="Kusů" className="num">{o.pocet_polozek}</td>
+                  <td data-label="Celkem" className="num">{czk.format(o.celkova_cena)}</td>
+                  <td data-label="Stav">
                     <span className={`pill pill--${o.stav}`}>{STAV_OBJEDNAVKY_LABEL[o.stav]}</span>
                   </td>
-                  <td>
+                  <td data-label="Akce">
                     <Link to={`/admin/objednavky/${o.objednavka_id}`} className="btn btn--ghost btn--sm">
                       Detail
                     </Link>

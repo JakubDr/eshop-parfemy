@@ -1,5 +1,6 @@
+import ProductImage from "../components/ProductImage";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { czk, fetchAdminProducts, fetchBrands, fetchCategories } from "../api";
 import { useAuth } from "../auth";
 import { cetnost } from "../cz";
@@ -20,10 +21,14 @@ const PAGE_SIZE = 20;
 
 export default function AdminProductsPage() {
   const { isAdmin, status } = useAuth();
+  const [draftQ, setDraftQ] = useState("");
   const [q, setQ] = useState("");
   const [znackaId, setZnackaId] = useState<string>("");
   const [kategorieId, setKategorieId] = useState<string>("");
-  const [zasoba, setZasoba] = useState<StavZasoby | "">("");
+  const [search, setSearch] = useSearchParams();
+  const filter = search.get("zasoba");
+  const zasoba = filter === "nizka" || filter === "vyprodane" || filter === "skladem" ? filter : "";
+  const setZasoba = (stav: StavZasoby | "") => setSearch(stav ? { zasoba: stav } : {}, { replace: true });
   const [sort, setSort] = useState<AdminSortProduktu>("id_desc");
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
@@ -33,7 +38,7 @@ export default function AdminProductsPage() {
   const [data, setData] = useState<{ items: AdminProdukt[]; total: number; pages: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const nacteni = useCallback(async () => {
+  const nacteni = useCallback(async (signal: AbortSignal) => {
     setError(null);
     try {
       const res = await fetchAdminProducts({
@@ -44,16 +49,21 @@ export default function AdminProductsPage() {
         sort,
         page,
         page_size: PAGE_SIZE,
-      });
+      }, signal);
+      if (signal.aborted) return;
       setData({ items: res.items, total: res.total, pages: res.pages });
     } catch (e) {
+      if (signal.aborted) return;
+      setData(null);
       setError(e instanceof Error ? e.message : "Načtení produktů se nepovedlo.");
     }
   }, [q, znackaId, kategorieId, zasoba, sort, page]);
 
   useEffect(() => {
     if (status !== "authed" || !isAdmin) return;
-    nacteni().catch(() => undefined);
+    const controller = new AbortController();
+    void nacteni(controller.signal);
+    return () => controller.abort();
   }, [status, isAdmin, nacteni, reload]);
 
   useEffect(() => {
@@ -82,6 +92,7 @@ export default function AdminProductsPage() {
 
   const vyhledat = (e: FormEvent) => {
     e.preventDefault();
+    setQ(draftQ);
     setPage(1);
   };
 
@@ -113,12 +124,11 @@ export default function AdminProductsPage() {
             <span>Hledat název</span>
             <input
               type="search"
-              value={q}
+              value={draftQ}
               maxLength={120}
               placeholder="např. Vanila"
               onChange={(e) => {
-                setQ(e.target.value);
-                setPage(1);
+                setDraftQ(e.target.value);
               }}
             />
           </label>
@@ -158,9 +168,10 @@ export default function AdminProductsPage() {
             Filtrat
           </button>
         </div>
-        <div className="admin-filter" role="radiogroup" aria-label="Filtr zásoby">
+        <div className="admin-filter" role="group" aria-label="Filtr zásoby">
           <button
             type="button"
+            aria-pressed={zasoba === ""}
             className={`chip ${zasoba === "" ? "is-active" : ""}`}
             onClick={() => { setZasoba(""); setPage(1); }}
           >
@@ -170,6 +181,7 @@ export default function AdminProductsPage() {
             <button
               key={z}
               type="button"
+              aria-pressed={zasoba === z}
               className={`chip ${zasoba === z ? "is-active" : ""}`}
               onClick={() => { setZasoba(z); setPage(1); }}
             >
@@ -192,7 +204,7 @@ export default function AdminProductsPage() {
             <p>Zkuste jiný název, značku, kategorii nebo zásobu.</p>
           </div>
         ) : (
-          <table className="admin-table">
+          <table className="admin-list admin-table">
             <thead>
               <tr>
                 <th>#</th>
@@ -208,8 +220,9 @@ export default function AdminProductsPage() {
             <tbody>
               {data.items.map((p) => (
                 <tr key={p.parfem_id}>
-                  <td>#{p.parfem_id}</td>
-                  <td>
+                  <td data-label="Číslo">#{p.parfem_id}</td>
+                  <td data-label="Produkt">
+                    <span className="admin-thumb"><ProductImage productId={p.parfem_id} brand={p.znacka_nazev} name={p.nazev} /></span>
                     <strong>
                       <Link to={`/admin/produkty/${p.parfem_id}`}>
                         {p.znacka_nazev} {p.nazev}
@@ -218,12 +231,12 @@ export default function AdminProductsPage() {
                     <br />
                     <span className="muted">{p.kategorie_nazev}</span>
                   </td>
-                  <td>{p.koncentrace}</td>
-                  <td className="num">{p.objem_ml} ml</td>
-                  <td className="num">{czk.format(p.cena)}</td>
-                  <td className="num">{p.skladem}</td>
-                  <td>{zasobaBadge(p)}</td>
-                  <td>
+                  <td data-label="Koncentrace">{p.koncentrace}</td>
+                  <td data-label="Objem" className="num">{p.objem_ml} ml</td>
+                  <td data-label="Cena" className="num">{czk.format(p.cena)}</td>
+                  <td data-label="Skladem" className="num">{p.skladem}</td>
+                  <td data-label="Stav zásoby">{zasobaBadge(p)}</td>
+                  <td data-label="Akce">
                     <Link to={`/admin/produkty/${p.parfem_id}`} className="btn btn--ghost btn--sm">
                       Detail
                     </Link>

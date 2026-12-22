@@ -1,3 +1,6 @@
+import { chybyProduktu } from "../adminValidation";
+import AdminConfirm from "../components/AdminConfirm";
+import ProductImage from "../components/ProductImage";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -40,6 +43,7 @@ export default function AdminProductDetailPage() {
   const [kategorieId, setKategorieId] = useState("");
   const [formChyba, setFormChyba] = useState<string | null>(null);
   const [formOk, setFormOk] = useState<string | null>(null);
+  const [chybyPoli, setChybyPoli] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   // ruční skladová změna – vždy přes ledger s povinným důvodem
@@ -47,6 +51,7 @@ export default function AdminProductDetailPage() {
   const [dovod, setDovod] = useState("");
   const [skladChyba, setSkladChyba] = useState<string | null>(null);
   const [skladOk, setSkladOk] = useState<string | null>(null);
+  const [potvrdit, setPotvrdit] = useState(false);
   const [skladPending, setSkladPending] = useState(false);
 
   const nacteni = useCallback(async () => {
@@ -83,7 +88,9 @@ export default function AdminProductDetailPage() {
         setZnacky(b);
         setKategorie(k);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) setFormChyba("Nepodařilo se načíst značky a kategorie. Obnovte prosím stránku.");
+      });
     return () => controller.abort();
   }, [status, isAdmin]);
 
@@ -106,16 +113,13 @@ export default function AdminProductDetailPage() {
     e.preventDefault();
     setFormChyba(null);
     setFormOk(null);
+    const chyby = chybyProduktu(nazev, cena, objem);
+    setChybyPoli(chyby);
+    if (Object.keys(chyby).length) return;
     setSaving(true);
     try {
       const cenaCislo = Number(cena.replace(",", "."));
       const objemCislo = Number(objem.replace(",", "."));
-      if (!Number.isFinite(cenaCislo) || cenaCislo <= 0) {
-        throw new Error("Cena musí být kladné číslo.");
-      }
-      if (!Number.isFinite(objemCislo) || objemCislo <= 0) {
-        throw new Error("Objem musí být kladné číslo.");
-      }
       const updated = await updateAdminProduct(produkt.parfem_id, {
         nazev: nazev.trim(),
         popis: popis.trim() || null,
@@ -126,7 +130,7 @@ export default function AdminProductDetailPage() {
         kategorie_id: Number(kategorieId),
       });
       setProdukt(updated);
-      setFormOk("Změny byly uloženy. Staré objednávky zůstávají se svou zmrazenou cenou.");
+      setFormOk("Změny byly uloženy. Ceny v dřívějších objednávkách zůstávají stejné.");
     } catch (e) {
       setFormChyba(e instanceof Error ? e.message : "Uložení se nepovedlo.");
     } finally {
@@ -147,17 +151,22 @@ export default function AdminProductDetailPage() {
       setSkladChyba("Důvod změny je povinný (min. 3 znaky) – bez něj pohyb nevznikne.");
       return;
     }
+    setPotvrdit(true);
+  };
+
+  const zapisZasobu = async () => {
+    setPotvrdit(false);
     setSkladPending(true);
     try {
       const updated = await adjustAdminStock(produkt.parfem_id, {
-        zmena: zmenaCislo,
+        zmena: Number(zmena),
         dovod: dovod.trim(),
       });
       setProdukt(updated);
       setZmena("");
       setDovod("");
       setSkladOk(
-        `Zásoba nastavena na ${updated.skladem} ks – pohyb byl zapsán do ledgeru (typ ${TYP_POHYBU_LABEL[updated.posledni_pohyby[0]?.typ ?? "korekce"]}).`,
+        `Aktuální zásoba: ${updated.skladem} ks. Pohyb byl uložen.`,
       );
     } catch (e) {
       setSkladChyba(e instanceof Error ? e.message : "Změna zásoby se nepovedla.");
@@ -174,6 +183,9 @@ export default function AdminProductDetailPage() {
 
   return (
     <>
+      {potvrdit && <AdminConfirm title={Number(zmena) < 0 ? "Potvrdit vyskladnění" : "Potvrdit příjem"}
+        description={`${produkt.nazev} · ${zmena} ks · ${dovod}`} action="Zapsat pohyb" danger={Number(zmena) < 0}
+        onCancel={() => setPotvrdit(false)} onConfirm={() => void zapisZasobu()} />}
       <div className="admin__head">
         <Link to="/admin/produkty" className="detail__back">
           ← Zpět na produkty
@@ -189,9 +201,7 @@ export default function AdminProductDetailPage() {
         <section className="order__block">
           <h2>Upravit katalogové údaje</h2>
           <p className="admin-form__note">
-            Zásoba se zde nemění – ta má vlastní endpoint přes skladový ledger. Změna ceny se promítne jen do
-            nových nákupů; staré objednávky si zachovávají zmrazenou jednotkovou cenu.
-          </p>
+            Nová cena platí pouze pro budoucí nákupy. Zásobu upravíte ve formuláři pro sklad.</p>
           {formChyba ? (
             <p className="admin-form__error" role="alert">
               {formChyba}
@@ -205,7 +215,8 @@ export default function AdminProductDetailPage() {
           <form className="admin-form" onSubmit={ulozit}>
             <label className="field">
               <span>Název</span>
-              <input value={nazev} onChange={(e) => setNazev(e.target.value)} required minLength={2} maxLength={120} />
+              <input aria-invalid={!!chybyPoli.nazev} value={nazev} onChange={(e) => setNazev(e.target.value)} required minLength={2} maxLength={120} />
+              {chybyPoli.nazev && <small className="field__error" role="alert">{chybyPoli.nazev}</small>}
             </label>
             <div className="admin-form__row">
               <label className="field">
@@ -242,50 +253,52 @@ export default function AdminProductDetailPage() {
               </label>
               <label className="field">
                 <span>Objem (ml)</span>
-                <input value={objem} onChange={(e) => setObjem(e.target.value)} required inputMode="decimal" />
+                <input aria-invalid={!!chybyPoli.objem} value={objem} onChange={(e) => setObjem(e.target.value)} required inputMode="decimal" />
+                {chybyPoli.objem && <small className="field__error" role="alert">{chybyPoli.objem}</small>}
               </label>
             </div>
             <label className="field">
               <span>Cena (Kč)</span>
-              <input value={cena} onChange={(e) => setCena(e.target.value)} required inputMode="decimal" />
+              <input aria-invalid={!!chybyPoli.cena} value={cena} onChange={(e) => setCena(e.target.value)} required inputMode="decimal" />
+              {chybyPoli.cena && <small className="field__error" role="alert">{chybyPoli.cena}</small>}
             </label>
             <label className="field">
               <span>Popis (volitelný)</span>
               <textarea className="field__area" rows={3} value={popis} onChange={(e) => setPopis(e.target.value)} maxLength={4000} />
             </label>
             <div className="admin-form__actions">
-              <button type="submit" className="btn btn--gold btn--sm" disabled={saving}>
+              <button type="submit" className="btn btn--gold btn--sm" disabled={saving || skladPending || !znacky.length || !kategorie.length}>
                 {saving ? "Ukládám…" : "Uložit změny"}
               </button>
             </div>
           </form>
 
-          <h2>Skladové pohyby – posledních {produkt.posledni_pohyby.length}</h2>
+          <h2>Poslední skladové pohyby</h2>
           {produkt.posledni_pohyby.length === 0 ? (
             <p className="order__muted">Zatím žádné pohyby – produkt zatím nikdo nemanipuloval.</p>
           ) : (
-            <table className="order-table">
+            <table className="admin-list order-table">
               <thead>
                 <tr>
                   <th>Čas</th>
                   <th>Typ</th>
                   <th className="num">Změna</th>
-                  <th className="num">Po</th>
+                  <th className="num">Stav po</th>
                   <th>Poznámka</th>
                 </tr>
               </thead>
               <tbody>
                 {produkt.posledni_pohyby.map((p) => (
                   <tr key={p.pohyb_id}>
-                    <td>{formatUtcNaive(p.cas)}</td>
-                    <td>
+                    <td data-label="Čas">{formatUtcNaive(p.cas)}</td>
+                    <td data-label="Typ">
                       <span className={`pill pill--${p.typ === "prodej" ? "nova" : p.typ === "prijem" ? "zaplacena" : p.typ === "vraceni" ? "odeslana" : "neaktivni"}`}>
                         {TYP_POHYBU_LABEL[p.typ]}
                       </span>
                     </td>
-                    <td className="num">{p.zmena > 0 ? `+${p.zmena}` : p.zmena}</td>
-                    <td className="num">{p.stav_po}</td>
-                    <td>
+                    <td data-label="Změna" className="num">{p.zmena > 0 ? `+${p.zmena}` : p.zmena}</td>
+                    <td data-label="Stav po" className="num">{p.stav_po}</td>
+                    <td data-label="Poznámka">
                       {p.poznamka ?? "—"}
                       {p.uzivatel_email ? <span className="muted"> · {p.uzivatel_email}</span> : null}
                     </td>
@@ -303,6 +316,9 @@ export default function AdminProductDetailPage() {
 
         <aside className="order__side">
           <section className="order__block">
+            <div className="admin-photo">
+              <ProductImage productId={produkt.parfem_id} brand={produkt.znacka_nazev} name={produkt.nazev} />
+            </div>
             <h2>Stav skladu</h2>
             <dl className="admin-kv">
               <dt>Skladem</dt>
@@ -311,7 +327,7 @@ export default function AdminProductDetailPage() {
               <dd>{produkt.kategorie_nazev} ({URCENI_LABEL[produkt.kategorie.urceni]})</dd>
               <dt>Značka</dt>
               <dd>{produkt.znacka_nazev}</dd>
-              <dt>Ocenění</dt>
+              <dt>Hodnocení</dt>
               <dd>{produkt.hodnoceni !== null ? `${produkt.hodnoceni.toFixed(1)} / 5` : "zatím nehodnoceno"}</dd>
               <dt>Produkt</dt>
               <dd>#{produkt.parfem_id}</dd>
@@ -321,9 +337,7 @@ export default function AdminProductDetailPage() {
           <section className="order__block">
             <h2>Ruční změna zásoby</h2>
             <p className="admin-form__note">
-              Každá změna se zapisuje jako podepsaný pohyb do ledgeru – důvod je povinný, záporná zásoba ani
-              překročení stropu se nikdy nevytvoří.
-            </p>
+              Pro příjem zadejte kladný počet kusů, pro výdej záporný. Uveďte důvod změny.</p>
             {skladChyba ? (
               <p className="admin-form__error" role="alert">
                 {skladChyba}
@@ -336,15 +350,15 @@ export default function AdminProductDetailPage() {
             ) : null}
             <form className="admin-form" onSubmit={upravZasobu}>
               <label className="field">
-                <span>Změna (ks, kladná = naskladnění)</span>
-                <input value={zmena} onChange={(e) => setZmena(e.target.value)} required inputMode="numeric" placeholder="např. 10 nebo -3" />
+                <span>Změna zásoby v kusech</span>
+                <input value={zmena} onChange={(e) => setZmena(e.target.value)} required type="number" step="1" min="-65535" max="65535" placeholder="např. 10 nebo −3" />
               </label>
               <label className="field">
                 <span>Důvod (povinný)</span>
                 <input value={dovod} onChange={(e) => setDovod(e.target.value)} required maxLength={255} placeholder="např. naskladnění od dodavatele, inventurní korekce" />
               </label>
               <div className="admin-form__actions">
-                <button type="submit" className="btn btn--gold btn--sm" disabled={skladPending}>
+                <button type="submit" className="btn btn--gold btn--sm" disabled={skladPending || saving}>
                   {skladPending ? "Zapisuji…" : "Zapsat pohyb"}
                 </button>
               </div>

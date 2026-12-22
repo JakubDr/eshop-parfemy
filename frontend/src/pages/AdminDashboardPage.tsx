@@ -24,23 +24,28 @@ function dnesniUTC(): string {
 
 export default function AdminDashboardPage() {
   const [filtry, setFiltry] = useState<{ od?: string; do?: string }>({});
-  const [draftOd, setDraftOd] = useState("");
-  const [draftDo, setDraftDo] = useState("");
+  const [draftOd, setDraftOd] = useState(() => predDni(30));
+  const [draftDo, setDraftDo] = useState(dnesniUTC);
   const [data, setData] = useState<AdminPrehled | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
-  const nacteni = useCallback(async () => {
+  const nacteni = useCallback(async (signal: AbortSignal) => {
     setError(null);
     try {
-      setData(await fetchAdminPrehled(filtry));
+      const data = await fetchAdminPrehled(filtry, signal);
+      if (!signal.aborted) setData(data);
     } catch (e) {
+      if (signal.aborted) return;
+      setData(null);
       setError(e instanceof Error ? e.message : "Načtení přehledu se nepovedlo.");
     }
   }, [filtry]);
 
   useEffect(() => {
-    nacteni().catch(() => undefined);
+    const controller = new AbortController();
+    void nacteni(controller.signal);
+    return () => controller.abort();
   }, [nacteni, reload]);
 
   const pouzijObdobi = (e: FormEvent) => {
@@ -56,10 +61,15 @@ export default function AdminDashboardPage() {
     setFiltry({ od, do: do_ });
   };
 
-  const maxRada = data ? Math.max(1, ...data.denni_rada.map((b) => b.objednavek)) : 1;
+  const [metrika, setMetrika] = useState<"trzby" | "objednavek">("objednavek");
+  const [vybranyDen, setVybranyDen] = useState("");
+  const maximum = Math.max(0, ...(data?.denni_rada.map(b => b[metrika]) ?? []));
+  const bod = data?.denni_rada.find(b => b.den === vybranyDen)
+    ?? data?.denni_rada.find(b => b[metrika] === maximum) ?? data?.denni_rada.at(-1);
 
   return (
     <>
+      <div className="page-head"><h1>Přehled</h1></div>
       <form className="admin-bar" onSubmit={pouzijObdobi} role="search" aria-label="Volba období přehledu">
         <div className="admin-filter">
           <label className="field">
@@ -73,21 +83,10 @@ export default function AdminDashboardPage() {
           <button type="submit" className="btn btn--gold btn--sm">
             Použít období
           </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => {
-              setDraftOd("");
-              setDraftDo("");
-              setFiltry({});
-            }}
-          >
-            Implicitních 30 dní
-          </button>
         </div>
         <div className="admin-filter" aria-label="Rychlé volby období">
           {PRESETY.map((p) => (
-            <button key={p.dni} type="button" className="chip" onClick={() => nastavPreset(p.dni)}>
+            <button key={p.dni} type="button" className="chip" aria-pressed={draftOd === predDni(p.dni) && draftDo === dnesniUTC()} onClick={() => nastavPreset(p.dni)}>
               {p.label}
             </button>
           ))}
@@ -105,18 +104,18 @@ export default function AdminDashboardPage() {
           <section className="admin-cards" aria-label="Souhrnné karty">
             <div className="admin-card">
               <p className="admin-card__num">{czk.format(data.trzby_zaplacene)}</p>
-              <p className="admin-card__label">Tržby zaplacené (celkem)</p>
-              <p className="admin-card__hint">jen platby skutečně označené za zaplacené</p>
+              <p className="admin-card__label">Zaplacené tržby celkem</p>
+              <p className="admin-card__hint">Bez vrácených plateb</p>
             </div>
             <div className="admin-card">
               <p className="admin-card__num">{czk.format(data.hodnota_nestornovanych)}</p>
               <p className="admin-card__label">Hodnota nestornovaných objednávek</p>
-              <p className="admin-card__hint">slibované tržby napříč celou dobou</p>
+              <p className="admin-card__hint">Včetně nezaplacených objednávek</p>
             </div>
             <div className="admin-card">
               <p className="admin-card__num">{data.objednavek_celkem}</p>
               <p className="admin-card__label">Objednávek celkem</p>
-              <p className="admin-card__hint">{data.objednavek_nova} čeká na vyřízení</p>
+              <p className="admin-card__hint">K vyřízení: {data.objednavek_nova}</p>
             </div>
             <div className="admin-card">
               <p className="admin-card__num">{data.objednavek_v_obdobi}</p>
@@ -128,43 +127,53 @@ export default function AdminDashboardPage() {
             <div className="admin-card">
               <p className="admin-card__num">{data.zakazniku_celkem}</p>
               <p className="admin-card__label">Zákazníků celkem</p>
-              <p className="admin-card__hint">{data.zakazniku_aktivnich} aktivních</p>
+              <p className="admin-card__hint">Aktivní profily: {data.zakazniku_aktivnich}</p>
             </div>
             <div className="admin-card">
               <p className="admin-card__num">{data.produktu_celkem}</p>
               <p className="admin-card__label">Produktů celkem</p>
               <p className="admin-card__hint">
-                {data.produktu_nizka_zasoba} nízká zásoba · {data.produktu_vyprodanych} vyprodáno
+                <Link to="/admin/produkty?zasoba=nizka">Nízká zásoba: {data.produktu_nizka_zasoba}</Link>
+                {" · "}<Link to="/admin/produkty?zasoba=vyprodane">Vyprodáno: {data.produktu_vyprodanych}</Link>
               </p>
             </div>
           </section>
 
-          <section className="admin-panel" aria-label="Vývoj objednávek po dnech">
+          <section className="admin-panel" aria-label="Vývoj po dnech">
             <div className="admin-panel__head">
-              <h2>Denní řada – nestornované objednávky</h2>
-              <span className="muted">
-                {cetnost(data.denni_rada.length, "den", "dny", "dní")} v okně {formatUtcDate(data.obdobi_od)} –{" "}
-                {formatUtcDate(data.obdobi_do)}
-              </span>
+              <div>
+                <h2>{metrika === "trzby" ? "Zaplacené tržby" : "Nestornované objednávky"} po dnech</h2>
+                <p className="admin-card__hint">Tržby za období podle dne platby (UTC): {czk.format(data.trzby_v_obdobi)}</p>
+              </div>
+              <div className="admin-filter">
+                {(["objednavek", "trzby"] as const).map(m => (
+                  <button key={m} className={metrika === m ? "chip is-active" : "chip"}
+                    aria-pressed={metrika === m} onClick={() => { setMetrika(m); setVybranyDen(""); }}>
+                    {m === "trzby" ? "Zaplacené tržby" : "Objednávky bez storen"}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="admin-series" role="img" aria-label="Sloupcový graf počtu objednávek po dnech">
-              {data.denni_rada.map((bod) => (
-                <div
-                  key={bod.den}
-                  className="admin-series__col"
-                  title={`${formatUtcDate(bod.den)}: ${cetnost(bod.objednavek, "objednávka", "objednávky", "objednávek")}, ${czk.format(bod.hodnota)}`}
-                >
-                  <div
-                    className={`admin-series__bar${bod.objednavek === 0 ? " is-zero" : ""}`}
-                    style={{ height: `${Math.round((bod.objednavek / maxRada) * 100)}%` }}
-                  />
+            <div className="admin-series" aria-hidden="true">
+              {data.denni_rada.map(b => (
+                <div key={b.den} className={bod?.den === b.den ? "admin-series__col is-selected" : "admin-series__col"}
+                  onPointerEnter={() => setVybranyDen(b.den)} onClick={() => setVybranyDen(b.den)}>
+                  <div className={`admin-series__bar${b[metrika] === 0 ? " is-zero" : ""}`}
+                    style={{ height: `${(b[metrika] / (maximum || 1)) * 100}%` }} />
                 </div>
               ))}
             </div>
-            <div className="admin-series__axis" aria-hidden="true">
-              <span>{formatUtcDate(data.denni_rada[0].den)}</span>
-              <span>{formatUtcDate(data.denni_rada[data.denni_rada.length - 1].den)}</span>
+            <div className="admin-series__axis">
+              <span>{formatUtcDate(data.obdobi_od)}</span>
+              <span>Maximum: {metrika === "trzby" ? czk.format(maximum) : maximum}</span>
+              <span>{formatUtcDate(data.obdobi_do)}</span>
             </div>
+            {bod && <label className="admin-day">
+              <select aria-label="Detail dne" value={bod.den} onChange={e => setVybranyDen(e.target.value)}>
+                {data.denni_rada.map(b => <option key={b.den} value={b.den}>{formatUtcDate(b.den)}</option>)}
+              </select>
+              <span>{cetnost(bod.objednavek, "objednávka", "objednávky", "objednávek")} za {czk.format(bod.hodnota)} · Tržby {czk.format(bod.trzby)}</span>
+            </label>}
           </section>
 
           <div className="admin-duo">
@@ -204,7 +213,7 @@ export default function AdminDashboardPage() {
                       <Link to={`/admin/produkty/${t.parfem_id}`}>
                         {t.znacka_nazev} {t.nazev}
                       </Link>
-                      <span className="admin-rank__count">{cetnost(t.kusy_prodej, "kus", "kusy", "kusů")} prodáno</span>
+                      <span className="admin-rank__count">{cetnost(t.kusy_prodej, "kus", "kusy", "kusů")}</span>
                     </li>
                   ))}
                 </ol>
@@ -214,7 +223,7 @@ export default function AdminDashboardPage() {
 
           <section className="admin-panel" aria-label="Posledních pět objednávek">
             <h2>Poslední objednávky</h2>
-            <table className="admin-table">
+            <table className="admin-list admin-table">
               <thead>
                 <tr>
                   <th>#</th>
@@ -228,18 +237,18 @@ export default function AdminDashboardPage() {
               <tbody>
                 {data.posledni_objednavky.map((o) => (
                   <tr key={o.objednavka_id}>
-                    <td>#{o.objednavka_id}</td>
-                    <td>{formatUtcNaive(o.vytvoreno)}</td>
-                    <td>
+                    <td data-label="Číslo">#{o.objednavka_id}</td>
+                    <td data-label="Vytvořeno">{formatUtcNaive(o.vytvoreno)}</td>
+                    <td data-label="Zákazník">
                       <strong>
                         {o.zakaznik_jmeno} {o.zakaznik_prijmeni}
                       </strong>
                     </td>
-                    <td>
+                    <td data-label="Stav">
                       <span className={`pill pill--${o.stav}`}>{STAV_OBJEDNAVKY_LABEL[o.stav]}</span>
                     </td>
-                    <td className="num">{czk.format(o.celkova_cena)}</td>
-                    <td>
+                    <td data-label="Celkem" className="num">{czk.format(o.celkova_cena)}</td>
+                    <td data-label="Akce">
                       <Link to={`/admin/objednavky/${o.objednavka_id}`} className="btn btn--ghost btn--sm">
                         Detail
                       </Link>

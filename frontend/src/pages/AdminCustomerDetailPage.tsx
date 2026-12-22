@@ -1,3 +1,5 @@
+import { chybaJmeno, chybaTelefon } from "../validation";
+import AdminConfirm from "../components/AdminConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -14,7 +16,7 @@ import { STAV_OBJEDNAVKY_LABEL, type AdminZakaznikDetail } from "../types";
 
 export default function AdminCustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { isAdmin, status } = useAuth();
+  const { isAdmin, status, user } = useAuth();
   const [detail, setDetail] = useState<AdminZakaznikDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,6 +26,7 @@ export default function AdminCustomerDetailPage() {
   const [telefon, setTelefon] = useState("");
   const [formChyba, setFormChyba] = useState<string | null>(null);
   const [formOk, setFormOk] = useState<string | null>(null);
+  const [chybyPoli, setChybyPoli] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [potvrzeni, setPotvrzeni] = useState<"aktivace" | "deaktivace" | null>(null);
   const [akceChyba, setAkceChyba] = useState<string | null>(null);
@@ -72,6 +75,17 @@ export default function AdminCustomerDetailPage() {
     e.preventDefault();
     setFormChyba(null);
     setFormOk(null);
+    const chyby: Record<string, string> = {};
+    const j = chybaJmeno(jmeno, "Jméno");
+    const p = chybaJmeno(prijmeni, "Příjmení");
+    const t = chybaTelefon(telefon);
+    if (j) chyby.jmeno = j;
+    if (p) chyby.prijmeni = p;
+    if (t || (telefon.trim() && (telefon.match(/\d/g) ?? []).length < 5)) {
+      chyby.telefon = t ?? "Zadejte alespoň pět číslic.";
+    }
+    setChybyPoli(chyby);
+    if (Object.keys(chyby).length) return;
     setSaving(true);
     try {
       const updated = await updateAdminCustomer(zakaznik.zakaznik_id, {
@@ -101,7 +115,7 @@ export default function AdminCustomerDetailPage() {
       setAkceChyba(
         e instanceof Error
           ? e.message
-          : "Změnu aktivace nelze provést – obraťte se na CLI operátora.",
+          : "Stav profilu se nepodařilo změnit. Zkuste to prosím znovu.",
       );
     } finally {
       setAkcePending(false);
@@ -136,10 +150,12 @@ export default function AdminCustomerDetailPage() {
             <dd>#{zakaznik.zakaznik_id}</dd>
             <dt>E-mail</dt>
             <dd>{zakaznik.email}</dd>
+            <dt>Telefon</dt>
+            <dd>{zakaznik.telefon ?? "Neuveden"}</dd>
             <dt>Registrace</dt>
             <dd>{formatUtcNaive(zakaznik.registrace)}</dd>
-            <dt>Účet k prihlaseni</dt>
-            <dd>{zakaznik.ma_uctet ? (zakaznik.ucet_aktivni ? "ano – aktivní" : "ano – neaktivní") : "ne"}</dd>
+            <dt>Přihlašovací účet</dt>
+            <dd>{zakaznik.ma_uctet ? (zakaznik.ucet_aktivni ? "aktivní" : "neaktivní") : "ne"}</dd>
             <dt>Objednávek</dt>
             <dd>{zakaznik.pocet_objednavek}</dd>
             <dt>Obrat bez storn</dt>
@@ -148,8 +164,7 @@ export default function AdminCustomerDetailPage() {
 
           <h2>Upravit profil</h2>
           <p className="admin-form__note">
-            E-mail je unikátní klíč napojený na účet – mění ho výhradně CLI operátor. Role se přes rozhraní
-            nastavit nedá.
+            E-mail slouží k přihlášení a nelze ho zde změnit.
           </p>
           {formChyba ? (
             <p className="admin-form__error" role="alert">
@@ -165,16 +180,19 @@ export default function AdminCustomerDetailPage() {
             <div className="admin-form__row">
               <label className="field">
                 <span>Jméno</span>
-                <input value={jmeno} onChange={(e) => setJmeno(e.target.value)} required minLength={2} maxLength={50} />
+                <input aria-invalid={!!chybyPoli.jmeno} value={jmeno} onChange={(e) => setJmeno(e.target.value)} required minLength={2} maxLength={50} />
+                {chybyPoli.jmeno && <small className="field__error" role="alert">{chybyPoli.jmeno}</small>}
               </label>
               <label className="field">
                 <span>Příjmení</span>
-                <input value={prijmeni} onChange={(e) => setPrijmeni(e.target.value)} required minLength={2} maxLength={50} />
+                <input aria-invalid={!!chybyPoli.prijmeni} value={prijmeni} onChange={(e) => setPrijmeni(e.target.value)} required minLength={2} maxLength={50} />
+                {chybyPoli.prijmeni && <small className="field__error" role="alert">{chybyPoli.prijmeni}</small>}
               </label>
             </div>
             <label className="field">
               <span>Telefon (volitelný)</span>
-              <input value={telefon} onChange={(e) => setTelefon(e.target.value)} maxLength={20} placeholder="např. +420 777 123 456" />
+              <input aria-invalid={!!chybyPoli.telefon} value={telefon} onChange={(e) => setTelefon(e.target.value)} maxLength={20} placeholder="např. +420 777 123 456" />
+              {chybyPoli.telefon && <small className="field__error" role="alert">{chybyPoli.telefon}</small>}
             </label>
             <div className="admin-form__actions">
               <button type="submit" className="btn btn--gold btn--sm" disabled={saving}>
@@ -183,49 +201,32 @@ export default function AdminCustomerDetailPage() {
             </div>
           </form>
 
-          <h2>Aktivace účtu</h2>
-          <p className="admin-form__note">
-            Deaktivace okamžitě přestane platit na všechny dříve vydané tokeny – zákazník okamžitě přijde o
-            přihlášení. Historie objednávek zůstává nedotčená.
-          </p>
-          {zakaznik.aktivni ? (
-            potvrzeni === "deaktivace" ? (
-              <div className="admin__actions">
-                <button
-                  type="button"
-                  className="btn btn--danger btn--sm"
-                  disabled={akcePending}
-                  onClick={() => prepnoutStav(false)}
-                >
-                  {akcePending ? "…" : "Ano, deaktivovat"}
-                </button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPotvrzeni(null)}>
-                  Zrušit
-                </button>
-              </div>
-            ) : (
-              <div className="admin__actions">
-                <button type="button" className="btn btn--danger btn--sm" onClick={() => setPotvrzeni("deaktivace")}>
-                  Deaktivovat profil i účet
-                </button>
-              </div>
-            )
+          <h2>Stav profilu</h2>
+          {user?.zakaznik_id === zakaznik.zakaznik_id ? (
+            <p className="admin-form__note">Vlastní účet nemůžete deaktivovat.</p>
           ) : (
             <div className="admin__actions">
-              <button type="button" className="btn btn--gold btn--sm" disabled={akcePending} onClick={() => prepnoutStav(true)}>
-                {akcePending ? "…" : "Obnovit aktivaci"}
+              <button type="button" className={zakaznik.aktivni ? "btn btn--danger" : "btn btn--gold"}
+                disabled={akcePending} onClick={() => setPotvrzeni(zakaznik.aktivni ? "deaktivace" : "aktivace")}>
+                {zakaznik.aktivni ? "Deaktivovat profil" : "Obnovit profil"}
               </button>
             </div>
           )}
+          {potvrzeni && <AdminConfirm title={`${zakaznik.jmeno} ${zakaznik.prijmeni} · #${zakaznik.zakaznik_id}`}
+            description={potvrzeni === "deaktivace"
+              ? "Deaktivací profilu ukončíte všechna přihlášení. Historie objednávek zůstane zachována."
+              : "Profil bude opět aktivní. K existujícímu účtu se bude možné znovu přihlásit."}
+            action={potvrzeni === "deaktivace" ? "Deaktivovat" : "Obnovit"} danger={potvrzeni === "deaktivace"}
+            onCancel={() => setPotvrzeni(null)} onConfirm={() => void prepnoutStav(potvrzeni === "aktivace")} />}
         </section>
 
         <aside className="order__side">
           <section className="order__block">
             <h2>Historie objednávek</h2>
             {detail.objednavky.length === 0 ? (
-              <p className="order__muted">Zatím nic nenakoupil.</p>
+              <p className="order__muted">Zatím žádné objednávky.</p>
             ) : (
-              <table className="order-table">
+              <table className="admin-list order-table">
                 <thead>
                   <tr>
                     <th>#</th>
@@ -237,12 +238,12 @@ export default function AdminCustomerDetailPage() {
                 <tbody>
                   {detail.objednavky.map((o) => (
                     <tr key={o.objednavka_id}>
-                      <td>#{o.objednavka_id}</td>
-                      <td>
+                      <td data-label="Číslo">#{o.objednavka_id}<br /><small>{formatUtcNaive(o.vytvoreno)}</small></td>
+                      <td data-label="Stav">
                         <span className={`pill pill--${o.stav}`}>{STAV_OBJEDNAVKY_LABEL[o.stav]}</span>
                       </td>
-                      <td className="num">{czk.format(o.celkova_cena)}</td>
-                      <td>
+                      <td data-label="Celkem" className="num">{czk.format(o.celkova_cena)}</td>
+                      <td data-label="Akce">
                         <Link to={`/admin/objednavky/${o.objednavka_id}`} className="btn btn--ghost btn--sm">
                           Detail
                         </Link>

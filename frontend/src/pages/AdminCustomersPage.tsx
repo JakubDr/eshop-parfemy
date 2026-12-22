@@ -1,3 +1,4 @@
+import AdminConfirm from "../components/AdminConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { czk, deactivateAdminCustomer, fetchAdminCustomers, formatUtcNaive } from "../api";
@@ -14,7 +15,8 @@ const SORTY = Object.keys(ADMIN_SORT_ZAKAZNIKU_LABEL) as AdminSortZakazniku[];
 const PAGE_SIZE = 20;
 
 export default function AdminCustomersPage() {
-  const { isAdmin, status } = useAuth();
+  const { isAdmin, status, user } = useAuth();
+  const [draftQ, setDraftQ] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<AdminSortZakazniku>("registrace_desc");
   const [page, setPage] = useState(1);
@@ -26,7 +28,7 @@ export default function AdminCustomersPage() {
   const [potvrzeni, setPotvrzeni] = useState<number | null>(null);
   const [pending, setPending] = useState<number | null>(null);
 
-  const nacteni = useCallback(async () => {
+  const nacteni = useCallback(async (signal: AbortSignal) => {
     setError(null);
     try {
       const res = await fetchAdminCustomers({
@@ -34,15 +36,20 @@ export default function AdminCustomersPage() {
         sort,
         page,
         page_size: PAGE_SIZE,
-      });
+      }, signal);
+      if (signal.aborted) return;
       setData({ items: res.items, total: res.total, pages: res.pages });
     } catch (e) {
+      if (signal.aborted) return;
+      setData(null);
       setError(e instanceof Error ? e.message : "Načtení zákazníků se nepovedlo.");
     }
   }, [q, sort, page]);
 
   useEffect(() => {
-    if (status === "authed" && isAdmin) nacteni().catch(() => undefined);
+    const controller = new AbortController();
+    if (status === "authed" && isAdmin) void nacteni(controller.signal);
+    return () => controller.abort();
   }, [status, isAdmin, nacteni, reload]);
 
   if (!isAdmin) {
@@ -59,6 +66,7 @@ export default function AdminCustomersPage() {
 
   const vyhledat = (e: FormEvent) => {
     e.preventDefault();
+    setQ(draftQ);
     setPage(1);
   };
 
@@ -73,7 +81,7 @@ export default function AdminCustomersPage() {
       setAkceChyba(
         e instanceof Error
           ? e.message
-          : "Deaktivace se nepovedla. Zkuste to znovu nebo se obraťte na CLI operátora.",
+          : "Deaktivace se nepovedla. Zkuste to prosím znovu.",
       );
     } finally {
       setPending(null);
@@ -99,12 +107,11 @@ export default function AdminCustomersPage() {
             <span>Hledat jméno nebo e-mail</span>
             <input
               type="search"
-              value={q}
+              value={draftQ}
               maxLength={120}
               placeholder="např. Alena nebo alena@example.com"
               onChange={(e) => {
-                setQ(e.target.value);
-                setPage(1);
+                setDraftQ(e.target.value);
               }}
             />
           </label>
@@ -144,7 +151,7 @@ export default function AdminCustomersPage() {
             <p>Zadejte jiné jméno, příjmení nebo e-mail.</p>
           </div>
         ) : (
-          <table className="admin-table">
+          <table className="admin-list admin-table">
             <thead>
               <tr>
                 <th>#</th>
@@ -160,22 +167,22 @@ export default function AdminCustomersPage() {
             <tbody>
               {data.items.map((z) => (
                 <tr key={z.zakaznik_id}>
-                  <td>#{z.zakaznik_id}</td>
-                  <td>
+                  <td data-label="Číslo">#{z.zakaznik_id}</td>
+                  <td data-label="Jméno">
                     <strong>
                       <Link to={`/admin/zakaznici/${z.zakaznik_id}`}>
                         {z.jmeno} {z.prijmeni}
                       </Link>
                     </strong>
                   </td>
-                  <td>
+                  <td data-label="Kontakt">
                     {z.email}
                     {z.telefon ? <><br /><span className="muted">{z.telefon}</span></> : null}
                   </td>
-                  <td>{formatUtcNaive(z.registrace)}</td>
-                  <td className="num">{z.pocet_objednavek}</td>
-                  <td className="num">{czk.format(z.hodnota_nestornovanych)}</td>
-                  <td>
+                  <td data-label="Registrace">{formatUtcNaive(z.registrace)}</td>
+                  <td data-label="Objednávek" className="num">{z.pocet_objednavek}</td>
+                  <td data-label="Obrat bez storn" className="num">{czk.format(z.hodnota_nestornovanych)}</td>
+                  <td data-label="Stav">
                     <span className={`pill ${z.aktivni ? "pill--zaplacena" : "pill--neaktivni"}`}>
                       {z.aktivni ? "aktivní" : "neaktivní"}
                     </span>
@@ -185,35 +192,22 @@ export default function AdminCustomersPage() {
                       <span className="muted"> · bez účtu</span>
                     )}
                   </td>
-                  <td>
+                  <td data-label="Akce">
                     <div className="admin__actions">
                       <Link to={`/admin/zakaznici/${z.zakaznik_id}`} className="btn btn--ghost btn--sm">
                         Detail
                       </Link>
-                      {z.aktivni ? (
+                      {z.aktivni && z.zakaznik_id !== user?.zakaznik_id ? (
                         potvrzeni === z.zakaznik_id ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn--danger btn--sm"
-                              disabled={pending === z.zakaznik_id}
-                              onClick={() => deaktivace(z)}
-                            >
-                              {pending === z.zakaznik_id ? "…" : "Ano, deaktivovat"}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--ghost btn--sm"
-                              onClick={() => setPotvrzeni(null)}
-                            >
-                              Zrušit
-                            </button>
-                          </>
+                          <AdminConfirm title={`Deaktivovat profil #${z.zakaznik_id}?`}
+                            description={`${z.jmeno} ${z.prijmeni} · Ukončíte všechna přihlášení. Historie objednávek zůstane zachována.`}
+                            action="Deaktivovat" danger onCancel={() => setPotvrzeni(null)}
+                            onConfirm={() => { setPotvrzeni(null); void deaktivace(z); }} />
                         ) : (
                           <button
                             type="button"
                             className="btn btn--ghost btn--sm"
-                            onClick={() => setPotvrzeni(z.zakaznik_id)}
+                            disabled={pending !== null} onClick={() => setPotvrzeni(z.zakaznik_id)}
                           >
                             Deaktivovat
                           </button>

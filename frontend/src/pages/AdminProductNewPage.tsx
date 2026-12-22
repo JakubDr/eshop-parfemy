@@ -1,3 +1,4 @@
+import { chybyProduktu } from "../adminValidation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createAdminProduct, fetchBrands, fetchCategories } from "../api";
@@ -22,6 +23,7 @@ export default function AdminProductNewPage() {
   const [kategorieId, setKategorieId] = useState("");
   const [pocetniZasoba, setPocetniZasoba] = useState("0");
   const [chyba, setChyba] = useState<string | null>(null);
+  const [chybyPoli, setChybyPoli] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -32,7 +34,9 @@ export default function AdminProductNewPage() {
         setZnacky(b);
         setKategorie(k);
       })
-      .catch(() => setChyba("Nepodařilo se načíst značky a kategorie – zkuste to znovu."));
+      .catch(() => {
+        if (!controller.signal.aborted) setChyba("Nepodařilo se načíst značky a kategorie. Obnovte prosím stránku.");
+      });
     return () => controller.abort();
   }, [status, isAdmin]);
 
@@ -64,22 +68,9 @@ export default function AdminProductNewPage() {
     const cenaCislo = Number(cena.replace(",", "."));
     const objemCislo = Number(objem.replace(",", "."));
     const zasobaCislo = Number(pocetniZasoba);
-    if (nazev.trim().length < 2) {
-      setChyba("Název musí mít alespoň 2 znaky.");
-      return;
-    }
-    if (!Number.isFinite(cenaCislo) || cenaCislo <= 0) {
-      setChyba("Cena musí být kladné číslo.");
-      return;
-    }
-    if (!Number.isFinite(objemCislo) || objemCislo <= 0) {
-      setChyba("Objem musí být kladné číslo.");
-      return;
-    }
-    if (!Number.isInteger(zasobaCislo) || zasobaCislo < 0) {
-      setChyba("Počáteční zásoba musí být nezáporné celé číslo.");
-      return;
-    }
+    const chyby = chybyProduktu(nazev, cena, objem, pocetniZasoba);
+    setChybyPoli(chyby);
+    if (Object.keys(chyby).length) return;
     setSaving(true);
     try {
       const created = await createAdminProduct({
@@ -115,10 +106,11 @@ export default function AdminProductNewPage() {
         </p>
       ) : null}
 
-      <form className="admin-form" onSubmit={odeslat} style={{ maxWidth: "640px" }}>
+      <form className="admin-form admin-panel admin-new" onSubmit={odeslat}>
         <label className="field">
           <span>Název</span>
-          <input value={nazev} onChange={(e) => setNazev(e.target.value)} required minLength={2} maxLength={120} placeholder="např. Vanilkový sen" />
+          <input aria-invalid={!!chybyPoli.nazev} value={nazev} onChange={(e) => setNazev(e.target.value)} required minLength={2} maxLength={120} placeholder="např. Vanilkový sen" />
+          {chybyPoli.nazev && <small className="field__error" role="alert">{chybyPoli.nazev}</small>}
         </label>
         <div className="admin-form__row">
           <label className="field">
@@ -157,17 +149,20 @@ export default function AdminProductNewPage() {
           </label>
           <label className="field">
             <span>Objem (ml)</span>
-            <input value={objem} onChange={(e) => setObjem(e.target.value)} required inputMode="decimal" />
+            <input aria-invalid={!!chybyPoli.objem} value={objem} onChange={(e) => setObjem(e.target.value)} required inputMode="decimal" />
+            {chybyPoli.objem && <small className="field__error" role="alert">{chybyPoli.objem}</small>}
           </label>
         </div>
         <div className="admin-form__row">
           <label className="field">
             <span>Cena (Kč)</span>
-            <input value={cena} onChange={(e) => setCena(e.target.value)} required inputMode="decimal" placeholder="např. 1290" />
+            <input aria-invalid={!!chybyPoli.cena} value={cena} onChange={(e) => setCena(e.target.value)} required inputMode="decimal" placeholder="např. 1290" />
+            {chybyPoli.cena && <small className="field__error" role="alert">{chybyPoli.cena}</small>}
           </label>
           <label className="field">
             <span>Počáteční zásoba (ks)</span>
-            <input value={pocetniZasoba} onChange={(e) => setPocetniZasoba(e.target.value)} required inputMode="numeric" />
+            <input aria-invalid={!!chybyPoli.pocetniZasoba} value={pocetniZasoba} onChange={(e) => setPocetniZasoba(e.target.value)} required inputMode="numeric" />
+            {chybyPoli.pocetniZasoba && <small className="field__error" role="alert">{chybyPoli.pocetniZasoba}</small>}
           </label>
         </div>
         <label className="field">
@@ -175,9 +170,7 @@ export default function AdminProductNewPage() {
           <textarea className="field__area" rows={3} value={popis} onChange={(e) => setPopis(e.target.value)} maxLength={4000} />
         </label>
         <p className="admin-form__note">
-          Počáteční zásoba se zakládá záznamem v ledgeru (typ příjem) – historie zásob tak u nového zboží
-          nezačíná od nuly beze stopy.
-        </p>
+          Počáteční zásobu najdete v historii skladu jako první příjem.</p>
         <div className="admin-form__actions">
           <button type="submit" className="btn btn--gold btn--sm" disabled={saving}>
             {saving ? "Vytvářím…" : "Vytvořit produkt"}

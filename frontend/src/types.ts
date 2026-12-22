@@ -437,6 +437,7 @@ export interface AdminTopProdukt {
 }
 
 export interface AdminDenniBod {
+  trzby: number;
   den: string; // YYYY-MM-DD (UTC)
   objednavek: number;
   hodnota: number;
@@ -453,6 +454,7 @@ export interface AdminPrehled {
   produktu_vyprodanych: number;
   hodnota_nestornovanych: number;
   trzby_zaplacene: number;
+  trzby_v_obdobi: number;
   posledni_objednavky: AdminOrder[];
   rozdeleni_stavu: AdminStavRozdeneleni[];
   top_prodej: AdminTopProdukt[];

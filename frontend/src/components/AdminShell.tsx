@@ -28,7 +28,7 @@ export default function AdminShell() {
         <h1>Administrace</h1>
         <p>
           Tato sekce je vyhrazená administrátorům. Přihlaste se účtem s rolí
-          administrátor – běžný zákazník sem nesmí.
+          administrátora.
         </p>
         <Link to="/prihlaseni" className="btn btn--gold">
           Přihlásit se
@@ -38,14 +38,8 @@ export default function AdminShell() {
   }
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Administrace</h1>
-          <p>Objednávky, zákazníci, katalog a sklad – všechna čísla počítá backend, nic se nepočítá v prohlížeči.</p>
-        </div>
-      </div>
-
+    <div className="admin">
+      <div className="admin-heading">Administrace</div>
       <nav className="admin-tabs" aria-label="Sekce administrace">
         {TABY.map((tab) => (
           <NavLink
@@ -59,6 +53,6 @@ export default function AdminShell() {
       </nav>
 
       <Outlet />
-    </>
+    </div>
   );
 }
