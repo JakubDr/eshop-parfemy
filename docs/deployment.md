@@ -110,11 +110,8 @@ kubectl -n eshop rollout status deployment/frontend
 Invoke-RestMethod https://<school-host>/api/health    # {"status":"ok","db":"ok","db_check_ms":<ms>}
 ```
 Prohlížeč: `https://<school-host>/` – katalog, detail, registrace,
-přihlášení, košík, checkout, historie objednávek. První admin:
-```powershell
-kubectl -n eshop exec -it deployment/backend -- python -m app.cli_create_admin
-```
-(CLI se ptá na jméno/heslo interaktivně – bez `-it` to neprojde.)
+přihlášení, košík, checkout, historie objednávek. Pro první účet správce použijte
+[postup založení správce](ADMIN_ACCOUNT.md).
 
 ### 5.1 Školský overlay – `deploy/student-cluster/` (k3s + Rancher, nasazeno 2026-12-20)
 

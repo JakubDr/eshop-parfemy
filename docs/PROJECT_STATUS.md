@@ -4,6 +4,20 @@ Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
+## Fáze 7B – lokální kontrola administrace (22. 12. 2026)
+
+- 1.3.0 zůstává nevydaná. Kód hlásí 1.2.0. Produkce nebyla kontaktována.
+- Prošlo 206 testů SQLite, 15 testů MySQL 8.4.2, dva testy obrázků a build.
+  Playwright na třech rozlišeních ověřil devět stránek a nákup se stornem.
+  [Pracovní deník](WORK_PROGRESS.md) obsahuje rozsah ověření a známá omezení.
+- Ochrana posledního správce je založena na zamčení účtů a opětovné kontrole
+  oprávnění. Deaktivace vyžaduje po obnově nové přihlášení. Po vydání se
+  uživatelé s předchozím formátem tokenu rovněž přihlásí znovu.
+- [Založení správce](ADMIN_ACCOUNT.md) prošlo v testovacím prostředí.
+  Před vydáním zbývá sjednotit verze v aplikaci, ověřit finální sestavení
+  a při schválené provozní kontrole ověřit sdílení klíče a ochranu osobních údajů
+  z vyhledávání v přístupových protokolech proxy.
+
 ## Fáze 7A – administrace 1.3.0 (příprava, NENÍ vydáno ani nasazeno – 2026-12-22)
 
 - Na vývojové větvi `feature/velora-admin-v1.3.0` (commity `8d39deb` backend,
@@ -20,7 +34,7 @@ přiznané dluhy.
   - přechody #14: Nová → Zaplacena (platba zaplacena) a poté Stornováno –
     exactly-once vrácení +2 ks do ledgeru, platba vrácena, historie sedí,
     koncový stav blokuje další změny;
-  - zákazníci: 14 řádků, hledání `qa130` → 2, deaktivace účtu zabila tokeny
+  - zákazníci: 14 řádků, hledání `qa130` → 2, deaktivace zablokovala přihlášení
     (přihlášení 403), po obnově opět 200 s tokenem role zakaznik;
   - produkty: hledání `sauvage` → 1, ruční zásoba +5 ks s důvodem zapsána
     jako příjem (stav po 21), nový produkt #21 založen s počátečním příjmem

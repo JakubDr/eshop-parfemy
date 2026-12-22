@@ -4,38 +4,33 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 
 ## 1.3.0 – zatím nevydáno (vývojová větev `feature/velora-admin-v1.3.0`)
 
-### Nově – rozšířená administrace (12 nových endpointů, celkem 15, 7 stránek)
-- **Zákazníci**: výpis s vyhledováním, řazením podle obratu a počtem nákupů;
-  detail s historií objednávek a dvousloupcovým potvrzením deaktivace.
-  Deaktivace okamžitě znehodnotí všechny jeho tokeny (přihlášení pak vrátí
-  403 „Účet je deaktivován“); obnova je tentýž proces. Účet bez objednávky
-  lze smazat jen CLI, zákazníky s historií smazát nelze.
-- **Produkty**: výpis se stavem zásoby (badge nízká zásoba ≤ 3 ks, vyprodáno),
-  search podle názvu, editace katalogových údajů (zásoba, cena e-mailu a role
-  se přes rozhraní měnit nedají), nový produkt i s počátečním naskladněním.
-- **Sklad**: ruční změna zásoby probíhá výhradně jako skladový pohyb
-  (`prijem`/`korekce`) s povinným důvodem ≥ 3 znaky; stránka Sklad ukazuje
-  kompletní ledger včetně pohybu provázejícího objednávky a storna.
-- **Přehled**: šest karet (tržby počítá jen platby skutečně označené jako
-  zaplacené, slibované tržby bez storn, čekající objednávky, zákazníci,
-  produkty) plus denní řada a rozdělení stavů za posledních 30 dní.
-- **Objednávky**: seznam nově hledá podle čísla, jména i e-mailu zákazníka,
-  má datumové okno a šest řadicích režimů; detail přidal blok zákazníka.
-- Zásoba zůstává důsledkem ledgeru, staré objednávky si drží zmrazenou
-  jednotkovou cenu; žádná změna schématu ani migrace, žádná nová závislost.
-  Administrátorský účet vzniká stále jen CLI (`python -m app.cli_create_admin`).
+### Administrace
+- Přibylo 12 operací API (celkem 15) a sedm stránek. Dvě původní stránky objednávek jsou rozšířené.
+- Přehled odděluje hodnotu nestornovaných objednávek od zaplacených tržeb.
+  Denní graf používá datum objednání nebo přijetí platby v UTC. Nabízí 7, 30, 90 dní a vlastní období do 92 dnů.
+  Součástí jsou poslední objednávky, prodeje v kusech a odkazy na nízkou (1–3 ks) a nulovou zásobu.
+- Zákazníky lze hledat, řadit, stránkovat, prohlížet jejich objednávky, měnit jméno, příjmení a telefon
+  a deaktivovat nebo obnovit profil. E-mail ani roli zde nelze změnit.
+- Produkty lze vytvářet a upravovat včetně cen, popisů a výběru existující značky a kategorie.
+  Náhledy používají lokální obrázky nebo náhradní flakon. Ruční příjem a výdej vyžadují důvod.
+- Objednávky podporují hledání, řazení a filtr stavu a období. Potvrzení změny vrací celý detail včetně zákazníka.
+  Storno vrací zásobu a upravuje evidenci platby. Skutečné peníze demo nepřevádí.
+- Tabulky se na menších obrazovkách mění na karty. Přibyla potvrzení citlivých změn a chyby u polí.
+  Ceny zachovávají i haléře.
 
-### Ověřeno 2026-12-22 (lokálně, ne na produkci)
-- `pytest -q`: 191 unitových testů prošlo (13 přeskočeno), `pytest -m integration`
-  na MySQL 8.4.2: 13 prošlo. `npm.cmd run build` prošel.
-- Paritní test `test_api_parity.py` hlídá 31 klientských volání proti OpenAPI.
-- Playwright E2E na 1440×900, 768×1024 a 390×844: přechod #14 Nová → Zaplacena
-  → Stornováno exactly-once (platba vrácena, jednorázové vrácení +2 ks do
-  ledgeru); deaktivace zákazníka zablokovala jeho přihlášení (403) a po obnově
-  se přihlášení vrátilo (200 s tokenem); nákup zákazníka vytvořil objednávku
-  #17 (2 859 Kč), kterou administrace okamžitě vidí; ruční zásoba +5 ks i nový
-  produkt s počátečním příjmem se zapsaly do ledgeru. Chyby konzoly ani
-  přetečení stránky nulové na všech rozlišeních.
+### Opravy a provozní dopady
+- Souběžná deaktivace správců nemůže odstavit posledního aktivního správce.
+  Staré přihlášení po reaktivaci neožije. Po přechodu z 1.2.0 se všichni přihlásí znovu.
+- Storno zamyká také platbu a produkty. Změny zásoby nemění historické jednotkové ceny.
+  API odmítá nepovolené prázdné hodnoty, nadměrnou přesnost i překročení skladového limitu.
+- Nová spojení s MySQL pracují v UTC. Dříve uložené časy se nepřepisují.
+  Chyby validace nevracejí vstup. Přístupový log Uvicornu vynechává parametry dotazu.
+  Rozhraní posílá kontaktní údaje hledaného zákazníka mimo URL. Odpovědi správce zakazují ukládání do mezipaměti.
+- Beze změn schématu, migrací a závislostí. [Založení správce](docs/ADMIN_ACCOUNT.md).
+
+### Lokální ověření 22. 12. 2026
+Prošlo 206 testů SQLite, 15 testů MySQL 8.4.2, dva testy obrázků a produkční build frontendu.
+Podrobnosti o Playwrightu a předchozí fázi jsou v [deníku](docs/WORK_PROGRESS.md).
 
 ## 1.2.0 – 2026-12-21
 
