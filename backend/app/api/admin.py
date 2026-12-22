@@ -130,14 +130,10 @@ def list_orders(
     Nově i fulltextové hledání, datumové okno a volba řazení."""
     filtry = _filtry(stav, q, od, do_)
 
-    # počet řádků – JOINy jsou 1:1 (zakazník, doprava), takže count sedí
-    total = db.execute(
-        select(func.count())
-        .select_from(Objednavka)
-        .join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
-        .join(ZpusobDopravy, Objednavka.doprava_id == ZpusobDopravy.doprava_id)
-        .where(*filtry)
-    ).scalar_one()
+    pocet = select(func.count()).select_from(Objednavka)
+    if q:
+        pocet = pocet.join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
+    total = db.scalar(pocet.where(*filtry))
 
     radky = db.execute(
         select(

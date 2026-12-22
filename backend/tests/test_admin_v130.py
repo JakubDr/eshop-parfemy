@@ -674,6 +674,7 @@ def test_prihlaska_zamitne_spatne_obdobi(client, admin):
 
 
 @pytest.mark.parametrize("route,body", [
+    ("customers/1", {"telefon": "------"}),
     ("customers/1", {"jmeno": None}), ("customers/1", {"prijmeni": " A "}),
     ("products/1", {"cena": None}), ("products/1", {"nazev": None}),
     ("products/1", {"znacka_id": None}), ("products/1", {"koncentrace": None}),

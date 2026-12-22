@@ -16,6 +16,8 @@ settings = get_settings()
 
 engine = create_engine(
     settings.sqlalchemy_url,
+    # DATETIME s DEFAULT CURRENT_TIMESTAMP musí odpovídat UTC časům API.
+    connect_args={"init_command": "SET SESSION time_zone = '+00:00'"},
     pool_pre_ping=True,   # overi spojeni pred pouzitim (typicke pro dlouho bezici API)
     pool_recycle=280,     # MySQL si spojeni sám zabije po 8h – recycle driv, nez to stihne
     echo=False,

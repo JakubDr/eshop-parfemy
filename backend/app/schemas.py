@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Generic, Optional, TypeVar
 
+import re
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -364,6 +365,15 @@ class AdminZakaznikEditRequest(BaseModel):
     jmeno: str | None = Field(None, min_length=2, max_length=50)
     prijmeni: str | None = Field(None, min_length=2, max_length=50)
     telefon: str | None = Field(None, max_length=20)
+
+    @field_validator("telefon")
+    @classmethod
+    def _telefon(cls, hodnota: str | None) -> str | None:
+        if not hodnota:
+            return None
+        if not re.fullmatch(r"\+?[0-9 ()-]+", hodnota) or sum(c.isdigit() for c in hodnota) < 5:
+            raise ValueError("Zkontrolujte telefonní číslo.")
+        return hodnota
 
     @field_validator("jmeno", "prijmeni")
     @classmethod

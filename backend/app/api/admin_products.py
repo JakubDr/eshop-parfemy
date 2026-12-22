@@ -105,19 +105,15 @@ def _pohyby_select():
 def _detail(db: Session, parfem_id: int) -> AdminProductDetail:
     """Kompletní spravovatelský detail produktu + posledních 10 pohybů."""
     r = db.execute(
-        select(
-            Parfem,
-            Znacka.nazev.label("znacka_nazev"),
-            Kategorie.nazev.label("kategorie_nazev"),
-            Kategorie.urceni,
-        )
+        select(Parfem, Znacka, Kategorie)
+        .execution_options(populate_existing=True)
         .join(Znacka, Parfem.znacka_id == Znacka.znacka_id)
         .join(Kategorie, Parfem.kategorie_id == Kategorie.kategorie_id)
         .where(Parfem.parfem_id == parfem_id)
     ).first()
     if r is None:
         raise HTTPException(status_code=404, detail="Produkt nebyl nalezen.")
-    parfem = r[0]
+    parfem, znacka, kategorie = r
 
     radky = db.execute(
         _pohyby_select()
@@ -138,13 +134,13 @@ def _detail(db: Session, parfem_id: int) -> AdminProductDetail:
         popis=parfem.popis,
         znacka_id=parfem.znacka_id,
         kategorie_id=parfem.kategorie_id,
-        znacka_nazev=r._mapping["znacka_nazev"],
-        kategorie_nazev=r._mapping["kategorie_nazev"],
-        urceni=r._mapping["urceni"],  # type: ignore[arg-type]
+        znacka_nazev=znacka.nazev,
+        kategorie_nazev=kategorie.nazev,
+        urceni=kategorie.urceni,
         nizka_zasoba=0 < parfem.skladem <= NIZKA_ZASOBA,
         vyprodano=parfem.skladem == 0,
-        znacka=Brand.model_validate(parfem.znacka),
-        kategorie=Category.model_validate(parfem.kategorie),
+        znacka=Brand.model_validate(znacka),
+        kategorie=Category.model_validate(kategorie),
         posledni_pohyby=posledni,
     )
 
@@ -181,8 +177,6 @@ def list_products(
     total = db.execute(
         select(func.count())
         .select_from(Parfem)
-        .join(Znacka, Parfem.znacka_id == Znacka.znacka_id)
-        .join(Kategorie, Parfem.kategorie_id == Kategorie.kategorie_id)
         .where(*filters)
     ).scalar_one()
 

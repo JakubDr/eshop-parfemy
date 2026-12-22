@@ -17,14 +17,13 @@ Použití (uvnitř kontejneru `backend`, nebo lokálně s venv + spuštěnou DB)
 import getpass
 import sys
 
-from pydantic import EmailStr, TypeAdapter, ValidationError
+from pydantic import EmailStr, TypeAdapter
 
 from sqlalchemy import select
 
 from .db import SessionLocal
 from .models import Uzivatel, UzivatelRole, Zakaznik
 from .security import hash_heslo
-
 
 
 def _ptej(text: str) -> str:
@@ -61,7 +60,7 @@ def main() -> int:
         email = TypeAdapter(EmailStr).validate_python(email)
         if len(email) > 120:
             raise ValueError
-    except (ValidationError, ValueError):
+    except ValueError:
         print("CHYBA: neplatný formát e-mailu.", file=sys.stderr)
         return 2
 
