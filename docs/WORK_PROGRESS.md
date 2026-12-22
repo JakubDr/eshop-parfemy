@@ -209,3 +209,72 @@ zákaznické chybové hlášky do zákaznické češtiny a doladit mobilní UX n
   přepsáno výše; chování API se nemění, testová assertování zachována.
 - Nákupní tlačítko je v emulovaném desktopovém prohlížeči 42 px (pointer: fine);
   pravidlo ≥ 44 px platí pro `pointer: coarse` na touch zařízeních.
+
+## FAZE 7A – administrace 1.3.0 (2026-12-22, nevydáno)
+
+**Cíle**: dokončit plnohodnotnou správu nad stávajícím schématem –
+správa zákazníků, produktů a skladu, přehled a filtrované objednávky –
+bez změny schématu, bez nových závislostí, vše česky a s backendem jako
+jedinou autoritou.
+
+### Prostředí (dočasné, vše lokální)
+- Portabilní MySQL 8.4.2 (`%TEMP%\opencode\mysql84`, port 13306) –
+  `qa_int` (integrace) a `qa_v130` (E2E: školní dump + `alembic stamp
+  0001_baseline` + `upgrade head` + QA seed: admin + zákazník + objednávky
+  #14–#16 s backdatovaným `vytvoreno`).
+- Uvicorn na 127.0.0.1:8001 (env `DB_*`), vite dev server na 5173
+  (`VITE_API_PROXY`), Playwright MCP; screenshoty → `artifacts/admin-v1.3.0/`
+  (nekommitují se). QA hesla žila jen v dočasném skriptu a v chatu, nikdy
+  ne v repozitáři.
+
+### Změny (dva vývojové commity + tato dokumentace)
+- `feat(admin)` – `admin_customers.py`, `admin_products.py`,
+  `admin_dashboard.py`, `_search.py`, rozšířené `admin.py`, `schemas.py`,
+  `main.py`: zákazníci (vyhledování, řazení obratem, deaktivace/aktivace
+  rušící tokeny, stráž posledního admina), produkty (vyhledování, editace,
+  nový produkt s počátečním příjmem, ruční zásoba jen přes ledger s
+  povinným důvodem), přehled (karty + denní řada + rozdělení stavů),
+  objednávky s `q`/`od`/`do`/`sort`. `test_admin_v130.py` +663 řádků.
+- `feat(frontend)` – `AdminShell.tsx` + 7 stránek, `App.tsx` (routy
+  `/admin/{prehled,objednavky,zakaznici,produkty,sklad}`, `produkty/novy`,
+  redirect staré adresy), `api.ts` +189 řádků, `types.ts`, `styles.css`
+  (taby, karty, badge nízká zásoba, pilulka neaktivní), `test_api_parity.py`
+  +12 volání.
+
+### Klíčová rozhodnutí
+- Žádná migrace: vše se vejde do stávajících tabulek (`skladovy_pohyb`,
+  `historie_objednavky`); ruční zásoba = `prijem`/`korekce` pohyb
+  s povinným `důvod` ≥ 3 znaky.
+- Přehled počítá tržby jen z `platba.stav = zaplacena`; storno nijak
+  nepřepisuje historii ani zmrazené ceny starých objednávek.
+- Deaktivace zákazníka = `uzivatel.aktivni = 0` + inkrementace token
+  generace → jeho JWT okamžitě neplatí (ověřeno HTTP 403).
+- Mazání zákazníka s historií rozhraní neumožňuje (cizí klíče + audit);
+  smazání účtů bez nákupů zůstává CLI operací.
+
+### Výsledky ověření (VERIFIED, 22. 12. večer)
+| Kontrola | Výsledek |
+|---|---|
+| `pytest -q` (unit, SQLite) | ✅ 191 prošlo, 13 přeskočeno |
+| `pytest -m integration` (MySQL 8.4.2, `qa_int`) | ✅ 13 prošlo |
+| `npm.cmd run build` (tsc + vite) | ✅ prošlo |
+| E2E objednávky – hledání/okno/řazení/reset (1440) | ✅ VERIFIED – 16→3→2→16, ceny sestupně |
+| E2E přechody #14 + exactly-once vrácení do ledgeru | ✅ VERIFIED – jednorázový +2 ks, platba vrácena, koncový stav |
+| E2E zákazníci – hledání, deaktivace 403, obnova 200 s tokenem | ✅ VERIFIED – zabití tokenů živě ověřeno |
+| E2E produkty – hledání, ruční zásoba +5 s důvodem, nový produkt #21 | ✅ VERIFIED – ledger `prijem` záznamy sedí |
+| E2E sklad ledger (10 pohybů, typy, důvody, odkazy) | ✅ VERIFIED |
+| E2E nákupní regrese zákazník → objednávka #17 viditelná adminovi | ✅ VERIFIED – 2 859 Kč, košík vyprázdněn |
+| Rozlišení 1440×900 / 768×1024 / 390×844 (5 admin stránek + menu) | ✅ VERIFIED – přetečení nulové, mobilní menu s odkazem Administrace |
+| Chyby konzoly | ✅ nulové (záporné kódy jen ze záměrných testů) |
+
+### Klíčové nálezy
+- Tabulky ve školním dumpu mají singularní názvy (`objednavka`, `parfem`,
+  `skladovy_pohyb`) – ověřovací SQL musí mířit na ně, ne na domnělé
+  plurály (`objednavky`, `produkty`).
+- V `qa_v130` je druhé aktivní admin konto (dump `#2` má neznámé heslo),
+  proto UI test deaktivací mířil na zákaznický účet, nikdy ne na QA admina.
+- Vytvoření objednávky přes API nezapisuje úvodní záznam do
+  `historie_objednavky` (záznamy vznikají až při přechodech) – shodné
+  chování jako ve 1.2.0, není to regrese.
+- Texty administrace jsou česky na vykání, enuma se překládají přes
+  mapy (`URCENI_LABEL` apod.), počty se skloňují (`cetnost`).

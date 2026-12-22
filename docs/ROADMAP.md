@@ -30,22 +30,25 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 - Lokální ilustrační obrázky, responzivní banner, česká typografie a úpravy rozhraní.
 - Správa obrázků, změny schématu a plná administrace zůstávají pro samostatnou fázi.
 
-## Plná administrace – termín neurčen
-- **Trvalý administrátorský účet** (CLI bootstrap + rotace hesla), žádné
-  sdílené účty.
-- Správa **zákazníků** (výpis, detail, deaktivace/aktivace).
-- **Reset hesla e-mailem** (vyžaduje SMTP školy – dohodnout předem).
-- Správa **produktů a fotek** (CRUD produktů, nahrání/ořezání obrázků).
-- Správa **značek a kategorií** (CRUD + přiřazování parfémů).
-- Správa **skladů** (více skladů, převody, zámkování) – navazuje na ledger.
-- **Audit operací** administrace (kdo/co/kdy mimo historii objednávek).
-- **RBAC** – role além „zakazník/admin“ (editace, čtenář, operátor).
+## Plná administrace – částečně splněno (1.3.0 ve vývoji, zatím nevydáno)
+- Splněno ve 1.3.0 (viz `CHANGELOG.md`): výpis/detail/deaktivace zákazníků,
+  CRUD produktů krom fotek, ruční správa skladu přes ledger s povinným
+  důvodem, přehled s kartami a denní řadou.
+- Zbývá:
+  - **Trvalý administrátorský účet** (CLI bootstrap + rotace hesla), žádné
+    sdílené účty.
+  - **Reset hesla e-mailem** (vyžaduje SMTP školy – dohodnout předem).
+  - Správa **fotek** (nahrávání/ořezání) – CRUD produktů už v rozhraní sedí.
+  - Správa **značek a kategorií** (CRUD + přiřazování parfémů).
+  - Správa **skladů** (více skladů, převody, zámkování) – navazuje na ledger.
+  - **Audit operací** administrace (kdo/co/kdy mimo historii objednávek).
+  - **RBAC** – role além „zakazník/admin“ (editace, čtenář, operátor).
 
-## [1.3.0] – dashboard/analytics + dokumentace projektu
-- **Dashboard/analytics** postavený na **SQL views** (tržby dny/týdny,
-  oblíbené značky, obrat zásob) + stránka správy.
+## [1.3.0] – administrace + základní přehled (ve vývoji, nevydáno)
+- Číslo 1.3.0 náleží rozšířené administraci (detail v `CHANGELOG.md`);
+  původní plán **plných analitik nad SQL views** a **ER diagramu** se
+  posouvá do dalšího vydání.
 - ~~Stránka **O projektu**~~ – splněno dříve ve 1.1.0 (popis pro návštěvníky + školní kontext).
-- **ER diagram** schématu (aktualizovaný po každé revizi).
 
 ## Průběžné technické dluhy (zařadit kdykoli)
 - Opravit downgrade chain revizí 0002/0003 (P1 audit).

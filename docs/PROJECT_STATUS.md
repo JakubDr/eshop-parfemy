@@ -1,8 +1,41 @@
-# PROJECT_STATUS – aktuální stav (příprava 1.2.0, 2026-12-21)
+# PROJECT_STATUS – aktuální stav (příprava 1.3.0, 2026-12-22)
 
 Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
+
+## Fáze 7A – administrace 1.3.0 (příprava, NENÍ vydáno ani nasazeno – 2026-12-22)
+
+- Na vývojové větvi `feature/velora-admin-v1.3.0` (commity `8d39deb` backend,
+  `03c4384` frontend) je rozšířená administrace: zákazníci, produkty/sklad,
+  přehled a filtrované objednávky. Verze kódu zůstává 1.2.0, 1.3.0 je zatím
+  jen položka CHANGELOGU – vydání tagem i nasazení vyžadují souhlas člověka.
+- **VERIFIED** strojem: `pytest -q` 191 prošlo / 13 přeskočeno (čerstvě
+  přeběhnuto 22. 12. večer), `pytest -m integration` na MySQL 8.4.2 13 prošlo,
+  `npm.cmd run build` prošel, `test_api_parity.py` hlídá 31 volání `api.ts`
+  proti OpenAPI. Žádná změna schématu ani migrace.
+- **VERIFIED** E2E (Playwright + portabilní MySQL 8.4.2, `qa_v130`):
+  - objednávky: hledání `qa130` zúžilo 16 na 3, okno od 15. 12. vybralo
+    #15 a #14, řazení podle ceny sestupně sedí, reset filtrů vrací 16;
+  - přechody #14: Nová → Zaplacena (platba zaplacena) a poté Stornováno –
+    exactly-once vrácení +2 ks do ledgeru, platba vrácena, historie sedí,
+    koncový stav blokuje další změny;
+  - zákazníci: 14 řádků, hledání `qa130` → 2, deaktivace účtu zabila tokeny
+    (přihlášení 403), po obnově opět 200 s tokenem role zakaznik;
+  - produkty: hledání `sauvage` → 1, ruční zásoba +5 ks s důvodem zapsána
+    jako příjem (stav po 21), nový produkt #21 založen s počátečním příjmem
+    +5 ks, badge nízká zásoba u 3 ks;
+  - sklad: ledger 10 pohybů (Prodej/Příjem/Vrácení), poznámky s důvody,
+    odkazy na objednávky;
+  - nákupní regrese: zákaznické rozhraní vytvořilo objednávku #17
+    (2 859 Kč = 2 790 Kč zboží + 69 Kč dobírka), košík se vyprázdnil,
+    administrace ji ihned vidí v seznamu i v kartách přehledu.
+- **VERIFIED** rozlišení 1440×900, 768×1024, 390×844: přetečení stránky
+  nulové na všech stránkách administrace, mobilní menu obsahuje odkaz
+  Administrace, chyby konzoly nulové (záporné výsledky pouze ze záměrných
+  testovacích požadavků).
+- Produkční databáze ani školská infrastruktura nebyly nijak zasaženy. Screenshoty
+  zůstávají lokálně v `artifacts/admin-v1.3.0/` (mimo Git).
 
 ## Fáze 6C – ověření verze 1.2.0 před vydáním
 

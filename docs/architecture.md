@@ -92,10 +92,10 @@ Poznámky:
 | POST | `/api/orders` | checkout (transakce + `FOR UPDATE` + idempotency klíč) |
 | GET | `/api/orders`, `/api/orders/{id}` | historie + detail (jen vlastní objednávky) |
 | PATCH | `/api/admin/orders/{id}/status` | přechod stavu objednávky – **pouze administrátor** (backend to ověřuje přes `get_current_admin`; pravidla přechodů hájá backend) |
-| admin `/api/admin/*` | zatím objednávky (seznam, detail, změna stavu) – správa katalogu a zákazníků je ve plánu | jen role admin (`get_current_admin`) |
+| admin `/api/admin/*` | objednávky (seznam s hledáním/obdobím/řazením, detail, změna stavu), zákazníci (výpis, detail, úprava, deaktivace/aktivace), produkty (výpis, detail, create, editace, ruční pohyb zásoby), skladový ledger, přehled – celkem 15 endpointů od 1.3.0 (ve vývoji) | jen role admin (`get_current_admin` na každé routě) |
 
 Vše je popsáno v OpenAPI (`/docs`). Parita frontendového klienta ↔ OpenAPI je
-chráněna testem `tests/test_api_parity.py` (19 volání, žádný mrtvý endpoint).
+chráněna testem `tests/test_api_parity.py` (31 volání, žádný mrtvý endpoint).
 
 Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
 `kategorie_id`, `koncentrace`, `urceni`, `cena_min`, `cena_max`, `sort`
@@ -112,7 +112,9 @@ Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
   tabu); nikdy cookie/localStorage → žádný CSRF útok na token.
 - Role rozhoduje výhradně backend; frontend indikátor je ozdobný.
 - Vlastnictví zdrojů: zákazník čte jen svoje objednávky; stav objednávek mění
-  správce přes `/api/admin/*` (katalog a zákazníci ve správě zatím ve plánu).
+  správce přes `/api/admin/*` (od 1.3.0 ve vývoji spravuje rozhraní i katalog,
+  zákazníky a sklad – vždy jen s role admin a s ledgerem jako jedinou cestou
+  ke změně zásoby).
 - Validace vstupu Pydanticem (e-mail, PSČ, telefon, objemy, koncentrace) →
   422; neexistující zdroj → 404; DB down → 503.
 - `SELECT ... FOR UPDATE` chrání zásoby proti dvojprodeji (na MySQL;

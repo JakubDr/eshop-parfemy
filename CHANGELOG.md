@@ -2,6 +2,41 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
+## 1.3.0 – zatím nevydáno (vývojová větev `feature/velora-admin-v1.3.0`)
+
+### Nově – rozšířená administrace (12 nových endpointů, celkem 15, 7 stránek)
+- **Zákazníci**: výpis s vyhledováním, řazením podle obratu a počtem nákupů;
+  detail s historií objednávek a dvousloupcovým potvrzením deaktivace.
+  Deaktivace okamžitě znehodnotí všechny jeho tokeny (přihlášení pak vrátí
+  403 „Účet je deaktivován“); obnova je tentýž proces. Účet bez objednávky
+  lze smazat jen CLI, zákazníky s historií smazát nelze.
+- **Produkty**: výpis se stavem zásoby (badge nízká zásoba ≤ 3 ks, vyprodáno),
+  search podle názvu, editace katalogových údajů (zásoba, cena e-mailu a role
+  se přes rozhraní měnit nedají), nový produkt i s počátečním naskladněním.
+- **Sklad**: ruční změna zásoby probíhá výhradně jako skladový pohyb
+  (`prijem`/`korekce`) s povinným důvodem ≥ 3 znaky; stránka Sklad ukazuje
+  kompletní ledger včetně pohybu provázejícího objednávky a storna.
+- **Přehled**: šest karet (tržby počítá jen platby skutečně označené jako
+  zaplacené, slibované tržby bez storn, čekající objednávky, zákazníci,
+  produkty) plus denní řada a rozdělení stavů za posledních 30 dní.
+- **Objednávky**: seznam nově hledá podle čísla, jména i e-mailu zákazníka,
+  má datumové okno a šest řadicích režimů; detail přidal blok zákazníka.
+- Zásoba zůstává důsledkem ledgeru, staré objednávky si drží zmrazenou
+  jednotkovou cenu; žádná změna schématu ani migrace, žádná nová závislost.
+  Administrátorský účet vzniká stále jen CLI (`python -m app.cli_create_admin`).
+
+### Ověřeno 2026-12-22 (lokálně, ne na produkci)
+- `pytest -q`: 191 unitových testů prošlo (13 přeskočeno), `pytest -m integration`
+  na MySQL 8.4.2: 13 prošlo. `npm.cmd run build` prošel.
+- Paritní test `test_api_parity.py` hlídá 31 klientských volání proti OpenAPI.
+- Playwright E2E na 1440×900, 768×1024 a 390×844: přechod #14 Nová → Zaplacena
+  → Stornováno exactly-once (platba vrácena, jednorázové vrácení +2 ks do
+  ledgeru); deaktivace zákazníka zablokovala jeho přihlášení (403) a po obnově
+  se přihlášení vrátilo (200 s tokenem); nákup zákazníka vytvořil objednávku
+  #17 (2 859 Kč), kterou administrace okamžitě vidí; ruční zásoba +5 ks i nový
+  produkt s počátečním příjmem se zapsaly do ledgeru. Chyby konzoly ani
+  přetečení stránky nulové na všech rozlišeních.
+
 ## 1.2.0 – 2026-12-21
 
 - Katalog, detail, košík a objednávky zobrazují ilustrační vizualizace 20 parfémů vytvořené pomocí AI.
