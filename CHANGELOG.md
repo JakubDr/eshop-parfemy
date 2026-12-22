@@ -2,6 +2,36 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
+## 1.3.0 – 22. 12. 2026
+
+### Administrace
+- Přibylo 12 operací API (celkem 15) a sedm stránek. Dvě původní stránky objednávek jsou rozšířené.
+- Přehled odděluje hodnotu nestornovaných objednávek od zaplacených tržeb.
+  Denní graf používá datum objednání nebo přijetí platby v UTC. Nabízí 7, 30, 90 dní a vlastní období do 92 dnů.
+  Součástí jsou poslední objednávky, prodeje v kusech a odkazy na nízkou (1–3 ks) a nulovou zásobu.
+- Zákazníky lze hledat, řadit, stránkovat, prohlížet jejich objednávky, měnit jméno, příjmení a telefon
+  a deaktivovat nebo obnovit profil. E-mail ani roli zde nelze změnit.
+- Produkty lze vytvářet a upravovat včetně cen, popisů a výběru existující značky a kategorie.
+  Náhledy používají lokální obrázky nebo náhradní flakon. Ruční příjem a výdej vyžadují důvod.
+- Objednávky podporují hledání, řazení a filtr stavu a období. Potvrzení změny vrací celý detail včetně zákazníka.
+  Storno vrací zásobu a upravuje evidenci platby. Skutečné peníze demo nepřevádí.
+- Tabulky se na menších obrazovkách mění na karty. Přibyla potvrzení citlivých změn a chyby u polí.
+  Ceny zachovávají i haléře.
+
+### Opravy a provozní dopady
+- Souběžná deaktivace správců nemůže odstavit posledního aktivního správce.
+  Staré přihlášení po reaktivaci neožije. Po přechodu z 1.2.0 se všichni přihlásí znovu.
+- Storno zamyká také platbu a produkty. Změny zásoby nemění historické jednotkové ceny.
+  API odmítá nepovolené prázdné hodnoty, nadměrnou přesnost i překročení skladového limitu.
+- Nová spojení s MySQL pracují v UTC. Dříve uložené časy se nepřepisují.
+  Chyby validace nevracejí vstup. Přístupový log Uvicornu vynechává parametry dotazu.
+  Rozhraní posílá kontaktní údaje hledaného zákazníka mimo URL. Odpovědi správce zakazují ukládání do mezipaměti.
+- Beze změn schématu, migrací a závislostí. [Založení správce](docs/ADMIN_ACCOUNT.md).
+
+### Lokální ověření 22. 12. 2026
+Prošlo 206 testů SQLite, 15 testů MySQL 8.4.2, dva testy obrázků a produkční build frontendu.
+Podrobnosti o Playwrightu a předchozí fázi jsou v [deníku](docs/WORK_PROGRESS.md).
+
 ## 1.2.0 – 2026-12-21
 
 - Katalog, detail, košík a objednávky zobrazují ilustrační vizualizace 20 parfémů vytvořené pomocí AI.

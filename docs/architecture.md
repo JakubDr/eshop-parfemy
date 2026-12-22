@@ -44,7 +44,7 @@ platí jen pro případné přímé volání API z jiné origem.
 | ORM | SQLAlchemy 2.0 **synchronní** | žádný důvod pro async; méně riziko chyb |
 | DB | MySQL 8.4 (oficiální image) | požadavek; collation `_0900_ai_ci` ve dumpu to vyžaduje |
 | Migrace | Alembic (`0001→0002→0003`, head) | dump je jen baseline; změny schématu výhradně migracemi |
-| Autentizace | Argon2id + JWT (HS256) | doporučený profil hashování (RFC 9126); token krátká session |
+| Autentizace | Argon2id + JWT (HS256) | hesla s náhodnou solí a časově omezené přihlášení |
 | Dev kontejnery | Docker Compose (`name: eshop-app`) | lokální prostředí; jména volumů izolovaná |
 | Prod kontejnery | `Dockerfile.prod` + Kustomize | GHCR + školní K8s; manifesty bez školních specifik |
 
@@ -91,11 +91,11 @@ Poznámky:
 | GET/POST/PATCH/DELETE | `/api/cart*` | košík přihlášeného uživatele (PATCH mění množství položky) |
 | POST | `/api/orders` | checkout (transakce + `FOR UPDATE` + idempotency klíč) |
 | GET | `/api/orders`, `/api/orders/{id}` | historie + detail (jen vlastní objednávky) |
-| PATCH | `/api/admin/orders/{id}/status` | přechod stavu objednávky – **pouze administrátor** (backend to ověřuje přes `get_current_admin`; pravidla přechodů hájá backend) |
-| admin `/api/admin/*` | zatím objednávky (seznam, detail, změna stavu) – správa katalogu a zákazníků je ve plánu | jen role admin (`get_current_admin`) |
+| PATCH | `/api/admin/orders/{id}/status` | přechod stavu objednávky – **pouze administrátor** (backend to ověřuje přes `get_current_admin`; pravidla přechodů hlídá backend) |
+| admin `/api/admin/*` | objednávky (seznam s hledáním/obdobím/řazením, detail, změna stavu), zákazníci (výpis, detail, úprava, deaktivace/aktivace), produkty (výpis, detail, create, editace, ruční pohyb zásoby), skladový ledger, přehled – celkem 15 endpointů od 1.3.0 (ve vývoji) | jen role admin (`get_current_admin` na každé routě) |
 
 Vše je popsáno v OpenAPI (`/docs`). Parita frontendového klienta ↔ OpenAPI je
-chráněna testem `tests/test_api_parity.py` (19 volání, žádný mrtvý endpoint).
+chráněna testem `tests/test_api_parity.py` (31 volání, žádný mrtvý endpoint).
 
 Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
 `kategorie_id`, `koncentrace`, `urceni`, `cena_min`, `cena_max`, `sort`
@@ -112,7 +112,9 @@ Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
   tabu); nikdy cookie/localStorage → žádný CSRF útok na token.
 - Role rozhoduje výhradně backend; frontend indikátor je ozdobný.
 - Vlastnictví zdrojů: zákazník čte jen svoje objednávky; stav objednávek mění
-  správce přes `/api/admin/*` (katalog a zákazníci ve správě zatím ve plánu).
+  správce přes `/api/admin/*` (od 1.3.0 ve vývoji spravuje rozhraní i katalog,
+  zákazníky a sklad – vždy jen s rolí admin a s ledgerem jako jedinou cestou
+  ke změně zásoby).
 - Validace vstupu Pydanticem (e-mail, PSČ, telefon, objemy, koncentrace) →
   422; neexistující zdroj → 404; DB down → 503.
 - `SELECT ... FOR UPDATE` chrání zásoby proti dvojprodeji (na MySQL;
@@ -124,3 +126,26 @@ Parametry `/api/products`: `q` (vyhledávání v názvu), `znacka_id`,
   `readOnlyRootFilesystem` + prázdné `emptyDir`, `capabilities: drop ALL`,
   `seccompProfile: RuntimeDefault`, NetworkPolicy default-deny + jen povolené
   hrany, Secret vytvářen mimo Git.
+
+### Administrace 1.3.0 – provozní souvislosti
+
+- Deaktivace zamyká účty správce a cíle v pořadí klíčů a znovu ověřuje
+  oprávnění správce. Vlastní deaktivace je zakázána. Alespoň provádějící
+  správce proto zůstává aktivní. Kontrola probíhá při každém požadavku.
+- Deaktivace vynuluje poslední přihlášení. Do nového přihlášení API odmítá
+  i předchozí JWT. Po ověření hesla se při prvním přihlášení obnoví hash
+  s novou solí a tím i odvozená verze relace v JWT. Samotný hash v JWT není.
+  Staré tokeny z 1.2.0 neobsahují verzi relace, proto je nutné nové přihlášení.
+- Storno zamkne objednávku, platbu, položky a příslušné produkty.
+  Změny stavu, platby, skladu a historie se potvrzují dohromady.
+- Denní řada pracuje s UTC. Počty a hodnoty používají den vytvoření
+  nestornovaných objednávek. Tržby používají den přijetí zaplacených plateb
+  za nestornované objednávky. Vrácená platba z řady zmizí i zpětně.
+  Platba bez data se může započítat jen do celkových tržeb.
+  Stavy, nejprodávanější položky a poslední objednávky jsou za celé období.
+- Vstup ve validačních chybách a parametry SQL se nevypisují. Filtr Uvicornu
+  odstraňuje parametry URL z jeho přístupových logů. Administrace posílá
+  jméno či e-mail pro hledání zákazníků a objednávek v hlavičce
+  `X-Admin-Search` kódované přes `encodeURIComponent`. Hlavičku nelogujte.
+  Kompatibilní parametr `q` zůstává pro ostatní klienty. Jejich URL může
+  obsahovat e-mail. Odpovědi správce mají `Cache-Control: private, no-store`.

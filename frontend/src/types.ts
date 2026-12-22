@@ -272,3 +272,193 @@ export interface CheckoutPayload {
   idempotency_klic: string;
   poznamka?: string | null;
 }
+
+/* ==========================================================================
+   Fáze 7 (nevydaná 1.3.0) – administrátorská vrstva: přehled, zákazníci,
+   produkty, sklad. Typy zrcadlí sekci „Fáze 7“ v app/schemas.py 1:1.
+   ========================================================================== */
+
+/** Databázový enum `typ` skladového pohybu. */
+export type TypPohybu = "prodej" | "prijem" | "vraceni" | "korekce";
+
+export const TYP_POHYBU_LABEL: Record<TypPohybu, string> = {
+  prodej: "Prodej",
+  prijem: "Příjem",
+  vraceni: "Vrácení",
+  korekce: "Korekce",
+};
+
+/** Filtr zásoby v administraci produktů (backend StavZasoby). */
+export type StavZasoby = "skladem" | "nizka" | "vyprodane";
+
+export const STAV_ZASOBY_LABEL: Record<StavZasoby, string> = {
+  skladem: "Skladem",
+  nizka: "Nízká zásoba",
+  vyprodane: "Vyprodáno",
+};
+
+/** Řazení objednávek v administraci (SortOption v app/api/admin.py). */
+export type AdminSortObjednavek =
+  | "id_desc"
+  | "id_asc"
+  | "cena_desc"
+  | "cena_asc"
+  | "vytvoreno_desc"
+  | "vytvoreno_asc";
+
+export const ADMIN_SORT_OBJEDNAVEK_LABEL: Record<AdminSortObjednavek, string> = {
+  id_desc: "Podle čísla – novější",
+  id_asc: "Podle čísla – starší",
+  cena_desc: "Cena – nejdražší",
+  cena_asc: "Cena – nejlevnější",
+  vytvoreno_desc: "Datum vytvoření – novější",
+  vytvoreno_asc: "Datum vytvoření – starší",
+};
+
+/** Řazení zákazníků (SortOption v app/api/admin_customers.py). */
+export type AdminSortZakazniku =
+  | "registrace_desc"
+  | "registrace_asc"
+  | "jmeno_asc"
+  | "obrat_desc"
+  | "objednavky_desc";
+
+export const ADMIN_SORT_ZAKAZNIKU_LABEL: Record<AdminSortZakazniku, string> = {
+  registrace_desc: "Registrace – novější",
+  registrace_asc: "Registrace – starší",
+  jmeno_asc: "Jméno – od A",
+  obrat_desc: "Obrat – nejvyšší",
+  objednavky_desc: "Počet objednávek – nejvyšší",
+};
+
+/** Řazení produktů (SortOption v app/api/admin_products.py). */
+export type AdminSortProduktu =
+  | "id_desc"
+  | "id_asc"
+  | "cena_asc"
+  | "cena_desc"
+  | "sklad_asc"
+  | "sklad_desc"
+  | "nazev_asc";
+
+export const ADMIN_SORT_PRODUKTU_LABEL: Record<AdminSortProduktu, string> = {
+  id_desc: "Podle čísla – novější",
+  id_asc: "Podle čísla – starší",
+  cena_asc: "Cena – nejnižší",
+  cena_desc: "Cena – nejvyšší",
+  sklad_asc: "Zásoba – nejnižší",
+  sklad_desc: "Zásoba – nejvyšší",
+  nazev_asc: "Název – od A",
+};
+
+export interface AdminZakaznikBrief {
+  zakaznik_id: number;
+  jmeno: string;
+  prijmeni: string;
+  email: string;
+  telefon: string | null;
+  aktivni: boolean;
+}
+
+/** Administrátorský detail objednávky = zákaznický detail + identifikace zákazníka. */
+export interface AdminOrderDetail extends OrderDetail {
+  zakaznik: AdminZakaznikBrief | null;
+}
+
+export interface AdminZakaznik {
+  zakaznik_id: number;
+  jmeno: string;
+  prijmeni: string;
+  email: string;
+  telefon: string | null;
+  registrace: string;
+  aktivni: boolean;
+  ma_uctet: boolean;
+  ucet_aktivni: boolean | null; // None pokud zákazník nemá zřízený login
+  pocet_objednavek: number;
+  hodnota_nestornovanych: number;
+}
+
+export interface AdminZakaznikDetail {
+  zakaznik: AdminZakaznik;
+  objednavky: OrderBrief[];
+}
+
+export interface AdminProdukt {
+  parfem_id: number;
+  nazev: string;
+  koncentrace: Koncentrace;
+  objem_ml: number;
+  cena: number;
+  skladem: number;
+  znacka_id: number;
+  kategorie_id: number;
+  znacka_nazev: string;
+  kategorie_nazev: string;
+  urceni: Urceni;
+  nizka_zasoba: boolean;
+  vyprodano: boolean;
+}
+
+export interface AdminPohyb {
+  pohyb_id: number;
+  parfem_id: number;
+  parfem_nazev: string;
+  znacka_nazev: string;
+  objednavka_id: number | null;
+  typ: TypPohybu;
+  zmena: number;
+  stav_po: number;
+  uzivatel_id: number | null;
+  uzivatel_email: string | null;
+  poznamka: string | null;
+  cas: string;
+}
+
+export interface AdminProduktDetail extends AdminProdukt {
+  hodnoceni: number | null;
+  popis: string | null;
+  znacka: Brand;
+  kategorie: Category;
+  posledni_pohyby: AdminPohyb[];
+}
+
+export interface AdminStavRozdeneleni {
+  stav: StavObjednavky;
+  pocet: number;
+  hodnota: number;
+}
+
+export interface AdminTopProdukt {
+  parfem_id: number;
+  nazev: string;
+  znacka_nazev: string;
+  kusy_prodej: number;
+}
+
+export interface AdminDenniBod {
+  trzby: number;
+  den: string; // YYYY-MM-DD (UTC)
+  objednavek: number;
+  hodnota: number;
+}
+
+export interface AdminPrehled {
+  zakazniku_celkem: number;
+  zakazniku_aktivnich: number;
+  objednavek_celkem: number;
+  objednavek_nova: number;
+  objednavek_v_obdobi: number;
+  produktu_celkem: number;
+  produktu_nizka_zasoba: number;
+  produktu_vyprodanych: number;
+  hodnota_nestornovanych: number;
+  trzby_zaplacene: number;
+  trzby_v_obdobi: number;
+  posledni_objednavky: AdminOrder[];
+  rozdeleni_stavu: AdminStavRozdeneleni[];
+  top_prodej: AdminTopProdukt[];
+  denni_rada: AdminDenniBod[];
+  obdobi_od: string;
+  obdobi_do: string;
+}

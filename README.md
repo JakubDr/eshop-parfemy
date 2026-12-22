@@ -7,10 +7,14 @@ Vývojový projekt vycházející ze školního databázového návrhu
 > **Běžící aplikace:** <https://eshop.kube.sspu-opava.cz/> – školní demo na
 > k3s clusteru; data jsou fiktivní, platební brána záměrně chybí.
 >
-> **21. 12. 2026** · [VELORA v1.1.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) běží na [školním clusteru](https://eshop.kube.sspu-opava.cz/).
-> Aplikace byla sloučena v PR #6, nastavení obrazů v PR #7. Výsledky ověření jsou v [PROJECT_STATUS](docs/PROJECT_STATUS.md).
+> [Vydání](https://github.com/JakubDr/eshop-parfemy/releases) · [Stav ověření](docs/PROJECT_STATUS.md)
 
-## VELORA 1.2.0
+## VELORA 1.3.0
+
+Administrace zahrnuje přehled, objednávky, zákazníky, produkty a sklad.
+Po aktualizaci se přihlaste znovu. [Založení správce](docs/ADMIN_ACCOUNT.md).
+
+### Vizuální úpravy 1.2.0
 
 Vizuální aktualizace používá [lokální obrázky a fonty](docs/PRODUCT_IMAGES.md)
 a zachovává kompatibilitu s API 1.1.0. Produktové vizualizace jsou ilustrační
@@ -21,7 +25,7 @@ a byly vytvořeny pomocí AI. Stav kontrol je v [PROJECT_STATUS](docs/PROJECT_ST
 - **Alembic:** downgrade chain revizí `0002`/`0003` nejde sestavit pozpátku
   (upgrade cesty jsou ověřeny živě); `alembic check` hlásí drobný drift
   názvů/indexů – viz `docs/PROJECT_STATUS.md`.
-- Nový frontend vyžaduje API 1.1.0. Při aktualizaci přejděte nejprve na nový backend.
+- Nový frontend vyžaduje API 1.3.0. Při aktualizaci přejděte nejprve na nový backend.
 - **Validace 422:** u neznámých validačních chyb může pydantic echoed
   `input` v `detail` odpovědi (interní konvence FastAPI); frontend
   syrový detail nikdy nezobrazuje uživateli, jen mapuje chyby po polích.
@@ -75,8 +79,7 @@ Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
 - registrace a přihlášení: Argon2id + JWT (token žije v paměti + sessionStorage)
 - trvalý košík v DB (UNIQUE kosík×parfém), transakční checkout s
   `SELECT ... FOR UPDATE` (MySQL) a idempotency klíčem proti duplicitě
-- historie objednávek zákazníka, admin API (zatím objednávky – správa
-  katalogu a zákazníků je v plánu),
+- historie objednávek zákazníka, admin API pro objednávky, katalog, sklad a zákazníky,
   CLI `python -m app.cli_create_admin` pro prvního admina
 - skladový ledger `skladovy_pohyb` + audit přechodů stavu objednávky
 - Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history`
@@ -164,8 +167,8 @@ prohlížečem – viz `docs/PROJECT_STATUS.md`.
 ## 3) Produkční obrazy
 
 ```powershell
-docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:1.2.0 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:1.2.0 frontend
+docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:1.3.0 backend
+docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:1.3.0 frontend
 ```
 Publikaci na GHCR řeší workflow `release.yml` (tag `v*`) – viz `docs/github.md`.
 
@@ -228,13 +231,13 @@ eshop-app/
 | soubor | obsah |
 |---|---|
 | `AGENTS.md` | pravidla práce pro agenty i vývojáře (včetně git brzd) |
-| `CHANGELOG.md` | historie vydání do v1.1.0 |
+| `CHANGELOG.md` | historie vydání |
 | `docs/WORK_PROGRESS.md` | pracovní deník aktuální session (Etapy A–G, stavy VERIFIED) |
 | `docs/REPORT-VELORA-v1.1.0.md` | report z session v1.1.0 – co bylo uděláno a ověřeno |
 | `docs/PRODUCT_IMAGES.md` | seznam očekávaných názvů fotek produktů (20 z dumpu) |
 | `docs/PROJECT_CONTEXT.md` | školní zadání + nadstavba + klíčová rozhodnutí |
 | `docs/PROJECT_STATUS.md` | aktuální stav s VERIFIED/NOT VERIFIED a důkazy |
-| `docs/ROADMAP.md` | plán: 1.1.0 redesign (hotový), 1.2.0 administrace + fotky, 1.3.0 analytics |
+| `docs/ROADMAP.md` | plán rozvoje po 1.3.0 |
 | `docs/HANDOVER.md` | předání projektu bez předchozí konverzace + pasti |
 | `analyza-kvalita-f1.md` | audit kvality FAZE 1 (P0–P2 nálezy) |
 | `docs/architecture.md` | vrstvy (dev + prod), datový model, API povrch, zabezpečení |
@@ -282,8 +285,7 @@ eshop-app/
     záloha SVG u zbývajících produktů); skutečné fotky dosud žádné.
 
 Zbývá doplnit fotografie a
-obsahová rozšíření – viz `docs/ROADMAP.md` (1.2.0 administrace + fotky,
-1.3.0 dashboard/analytics).
+obsahová rozšíření – viz `docs/ROADMAP.md`.
 
 ## Využití AI (transparentně)
 

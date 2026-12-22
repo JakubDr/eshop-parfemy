@@ -30,26 +30,28 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 - Lokální ilustrační obrázky, responzivní banner, česká typografie a úpravy rozhraní.
 - Správa obrázků, změny schématu a plná administrace zůstávají pro samostatnou fázi.
 
-## Plná administrace – termín neurčen
-- **Trvalý administrátorský účet** (CLI bootstrap + rotace hesla), žádné
-  sdílené účty.
-- Správa **zákazníků** (výpis, detail, deaktivace/aktivace).
-- **Reset hesla e-mailem** (vyžaduje SMTP školy – dohodnout předem).
-- Správa **produktů a fotek** (CRUD produktů, nahrání/ořezání obrázků).
-- Správa **značek a kategorií** (CRUD + přiřazování parfémů).
-- Správa **skladů** (více skladů, převody, zámkování) – navazuje na ledger.
-- **Audit operací** administrace (kdo/co/kdy mimo historii objednávek).
-- **RBAC** – role além „zakazník/admin“ (editace, čtenář, operátor).
+## Plná administrace – částečně splněno (1.3.0)
+- Hotové jsou kontakty a historie zákazníků, deaktivace a obnova, správa
+  katalogu s přiřazením značky a kategorie, sklad s povinným důvodem změny,
+  grafy objednávek a plateb a [CLI pro založení správce](ADMIN_ACCOUNT.md).
+- Zbývá
+  - Rotace hesla správce a řízená obnova přístupu.
+  - **Reset hesla e-mailem** (vyžaduje SMTP školy – dohodnout předem).
+  - Správa **fotek** (nahrávání/ořezání) – nyní se používají lokální ilustrace a náhradní flakon.
+  - Správa **značek a kategorií** (vytváření a editace číselníků).
+  - Správa **skladů** (více skladů, převody, zámkování) – navazuje na ledger.
+  - **Audit operací** administrace (kdo/co/kdy mimo historii objednávek).
+  - **RBAC** – další role nad rámec zákazníka a správce (editace, čtenář, operátor).
 
-## [1.3.0] – dashboard/analytics + dokumentace projektu
-- **Dashboard/analytics** postavený na **SQL views** (tržby dny/týdny,
-  oblíbené značky, obrat zásob) + stránka správy.
+## [1.3.0] – administrace + základní přehled
+- Číslo 1.3.0 náleží rozšířené administraci (detail v `CHANGELOG.md`);
+  původní plán **plných analitik nad SQL views** a **ER diagramu** se
+  posouvá do dalšího vydání.
 - ~~Stránka **O projektu**~~ – splněno dříve ve 1.1.0 (popis pro návštěvníky + školní kontext).
-- **ER diagram** schématu (aktualizovaný po každé revizi).
 
 ## Průběžné technické dluhy (zařadit kdykoli)
 - Opravit downgrade chain revizí 0002/0003 (P1 audit).
 - Vyřešit drift `alembic check` (název/indexy constraintů).
 - Ověření testů v produkčním image (Python 3.12) místo lokálního 3.14.
-- P2 body z auditu FAZE 1 (`analyza-kvalita-f1.md`): handler chyb 422 bez
-  echo vstupu, nastavitelný JWT secret pro více replik, apod.
+- P2 body z auditu FAZE 1 (`analyza-kvalita-f1.md`): ověření konfigurace klíče JWT
+  napříč replikami a zpracování URL v protokolech proxy.

@@ -1,7 +1,8 @@
 import { useLayoutEffect } from "react";
-import { Link, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useAuth } from "./auth";
 import Header from "./components/Header";
+import AdminShell from "./components/AdminShell";
 import { LogoMark } from "./components/Logo";
 import CatalogPage from "./pages/CatalogPage";
 import BrandsPage from "./pages/BrandsPage";
@@ -13,9 +14,26 @@ import OrdersPage from "./pages/OrdersPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
 import AdminOrdersPage from "./pages/AdminOrdersPage";
 import AdminOrderDetailPage from "./pages/AdminOrderDetailPage";
+import AdminCustomersPage from "./pages/AdminCustomersPage";
+import AdminCustomerDetailPage from "./pages/AdminCustomerDetailPage";
+import AdminProductsPage from "./pages/AdminProductsPage";
+import AdminProductDetailPage from "./pages/AdminProductDetailPage";
+import AdminProductNewPage from "./pages/AdminProductNewPage";
+import AdminStockPage from "./pages/AdminStockPage";
 import NotFoundPage from "./pages/NotFoundPage";
+
+/**
+ * Stará adresa detailu objednávky (/admin/objednavka/:id) z fáze 2 musí
+ * fungovat i po přejmenování na /admin/objednavky/:id – odkazy z docs
+ * i záložky přežijí přes redirect.
+ */
+function StaraAdresaObjednavky() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/admin/objednavky/${id ?? ""}`} replace />;
+}
 
 export default function App() {
   const { pathname } = useLocation();
@@ -46,8 +64,19 @@ export default function App() {
           <Route path="/objednavka/:id" element={<OrderDetailPage />} />
           <Route path="/prihlaseni" element={<LoginPage />} />
           <Route path="/registrace" element={<RegisterPage />} />
-          <Route path="/admin" element={<AdminOrdersPage />} />
-          <Route path="/admin/objednavka/:id" element={<AdminOrderDetailPage />} />
+          <Route path="/admin" element={<AdminShell />}>
+            <Route index element={<Navigate to="/admin/prehled" replace />} />
+            <Route path="prehled" element={<AdminDashboardPage />} />
+            <Route path="objednavky" element={<AdminOrdersPage />} />
+            <Route path="objednavky/:id" element={<AdminOrderDetailPage />} />
+            <Route path="zakaznici" element={<AdminCustomersPage />} />
+            <Route path="zakaznici/:id" element={<AdminCustomerDetailPage />} />
+            <Route path="produkty" element={<AdminProductsPage />} />
+            <Route path="produkty/novy" element={<AdminProductNewPage />} />
+            <Route path="produkty/:id" element={<AdminProductDetailPage />} />
+            <Route path="sklad" element={<AdminStockPage />} />
+          </Route>
+          <Route path="/admin/objednavka/:id" element={<StaraAdresaObjednavky />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

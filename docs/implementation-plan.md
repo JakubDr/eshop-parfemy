@@ -22,7 +22,9 @@
 - [x] idempotency klíč proti duplicitní objednávce (vlastnictví ošetřeno – replay cizího klíče je 409)
 - [x] `POST /api/orders` v transakci + `SELECT ... FOR UPDATE` na `parfem.skladem`
 - [x] Pydantic validace formátu (e-mail, PSČ, telefon) – vstup od zákazníka
-- [ ] správa katalogu přes admin API – ve plánu (admin API zatím spravuje jen objednávky)
+- [x] správa katalogu a zákazníků přes admin API – navrženo a implementováno
+      ve 1.3.0; správa fotek, značek a kategorií
+      zatím ve plánu
 - [x] historie objednávek zákazníka + detail; přechody stavu mění admin přes
       `/api/admin/orders/{id}/status` (pravidla hájí backend)
 - [x] `/api/shipping` – checkout si ceny dopravy bere z DB (ne hardcode)

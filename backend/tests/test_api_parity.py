@@ -27,6 +27,18 @@ VOLANI = [
     ("get", "/api/admin/orders"),
     ("get", "/api/admin/orders/{objednavka_id}"),
     ("patch", "/api/admin/orders/{objednavka_id}/status"),
+    ("get", "/api/admin/prehled"),
+    ("get", "/api/admin/customers"),
+    ("get", "/api/admin/customers/{zakaznik_id}"),
+    ("patch", "/api/admin/customers/{zakaznik_id}"),
+    ("post", "/api/admin/customers/{zakaznik_id}/deactivate"),
+    ("post", "/api/admin/customers/{zakaznik_id}/activate"),
+    ("get", "/api/admin/products"),
+    ("post", "/api/admin/products"),
+    ("get", "/api/admin/products/{parfem_id}"),
+    ("patch", "/api/admin/products/{parfem_id}"),
+    ("post", "/api/admin/products/{parfem_id}/stock"),
+    ("get", "/api/admin/stock/pohyby"),
 ]
 
 

@@ -1,3 +1,4 @@
+import AdminConfirm from "../components/AdminConfirm";
 import ProductImage from "../components/ProductImage";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -9,16 +10,17 @@ import {
   POVOLENE_PRECHODY,
   STAV_OBJEDNAVKY_LABEL,
   STAV_PLATBY_LABEL,
-  type OrderDetail,
+  type AdminOrderDetail,
   type StavObjednavky,
 } from "../types";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { isAdmin, status } = useAuth();
-  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [cil, setCil] = useState<StavObjednavky | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState<StavObjednavky | null>(null);
 
@@ -73,21 +75,24 @@ export default function AdminOrderDetailPage() {
 
   return (
     <>
+      {cil && <AdminConfirm
+        title={`Objednávka #${order.objednavka_id} · ${STAV_OBJEDNAVKY_LABEL[cil]}`}
+        description={cil === "stornovana"
+          ? "Storno je nevratné. Zboží se vrátí na sklad. Případná úhrada se označí jako vrácená, peníze se automaticky neodesílají."
+          : cil === "zaplacena" ? `Potvrďte přijetí platby ${czk.format(order.celkova_cena)}.`
+          : "Po potvrzení už nebude možné objednávku stornovat."}
+        danger={cil === "stornovana"} action={cil === "stornovana" ? "Stornovat objednávku" : "Potvrdit změnu"}
+        onCancel={() => setCil(null)} onConfirm={() => { setCil(null); void zmenStav(cil); }}
+      />}
       <div className="admin__head">
-        <Link to="/admin" className="detail__back">
-          ← Zpět na přehled
+        <Link to="/admin/objednavky" className="detail__back">
+          ← Zpět na objednávky
         </Link>
         <h1 className="order__title">
           Objednávka #{order.objednavka_id}
           <span className={`pill pill--${order.stav}`}>{STAV_OBJEDNAVKY_LABEL[order.stav]}</span>
         </h1>
       </div>
-
-      {actionError ? (
-        <p className="auth__error" role="alert">
-          {actionError}
-        </p>
-      ) : null}
 
       <div className="order__grid">
         <section className="order__block">
@@ -107,7 +112,8 @@ export default function AdminOrderDetailPage() {
                     <span className="mini__thumb order-thumb">
                       <ProductImage productId={p.parfem_id} brand={p.znacka_nazev} name={p.nazev} />
                     </span>
-                    <strong>{p.znacka_nazev}</strong> {p.nazev}
+                    <Link to={`/admin/produkty/${p.parfem_id}`}><strong>{p.znacka_nazev}</strong> {p.nazev}</Link>
+                    <div className="muted">{czk.format(p.cena_za_kus)} / ks</div>
                   </td>
                   <td className="num"><span aria-hidden="true">Počet kusů</span>{p.pocet}</td>
                   <td className="num"><span aria-hidden="true">Součet</span>{czk.format(p.soucet)}</td>
@@ -122,7 +128,7 @@ export default function AdminOrderDetailPage() {
               </tr>
               <tr>
                 <td>
-                  <strong>Celkem k úhradě</strong>
+                  <strong>Celkem</strong>
                 </td>
                 <td />
                 <td className="num">
@@ -156,7 +162,27 @@ export default function AdminOrderDetailPage() {
         <aside className="order__side">
           <section className="order__block">
             <h2>Zákazník</h2>
-            <p className="order__muted">Zákazník #{order.zakaznik_id}</p>
+            {order.zakaznik ? (
+              <>
+                <p className="order__muted">
+                  <strong>
+                    <Link to={`/admin/zakaznici/${order.zakaznik.zakaznik_id}`}>
+                      {order.zakaznik.jmeno} {order.zakaznik.prijmeni}
+                    </Link>
+                  </strong>{" "}
+                  <span className={`pill ${order.zakaznik.aktivni ? "pill--zaplacena" : "pill--neaktivni"}`}>
+                    {order.zakaznik.aktivni ? "aktivní" : "neaktivní"}
+                  </span>
+                </p>
+                <p className="order__muted">{order.zakaznik.email}</p>
+                {order.zakaznik.telefon ? <p className="order__muted">Telefon: {order.zakaznik.telefon}</p> : null}
+              </>
+            ) : (
+              <p className="order__muted">Zákazník #{order.zakaznik_id} nemá dohledaný profil.</p>
+            )}
+            <p className="order__muted">
+              <strong>Doručení:</strong>
+            </p>
             <p className="order__addr">
               {order.dorucovaci_ulice}
               <br />
@@ -183,12 +209,13 @@ export default function AdminOrderDetailPage() {
 
           <section className="order__block admin__status">
             <h2>Změna stavu</h2>
+            {actionError && <p className="admin-form__error" role="alert">{actionError}</p>}
             {prechody.length === 0 ? (
               <p className="order__muted">Tato objednávka je v koncovém stavu – už ji nelze měnit.</p>
             ) : (
               <>
                 <label className="field">
-                  <span>Poznámka (volitelná)</span>
+                  <span>Poznámka pro zákazníka (volitelná)</span>
                   <textarea className="field__area" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} placeholder="důvod změny, např. peníze připsány" />
                 </label>
                 <div className="admin__actions">
@@ -197,7 +224,7 @@ export default function AdminOrderDetailPage() {
                       key={kam}
                       type="button"
                       className={`btn ${kam === "stornovana" ? "btn--danger" : "btn--gold"} btn--sm`}
-                      onClick={() => zmenStav(kam)}
+                      onClick={() => setCil(kam)}
                       disabled={pending !== null}
                     >
                       {pending === kam ? "…" : `→ ${STAV_OBJEDNAVKY_LABEL[kam]}`}

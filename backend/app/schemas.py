@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from typing import Generic, Optional, TypeVar
 
+import re
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from .models import (
@@ -284,6 +287,25 @@ class AdminOrderOut(OrderBrief):
     doprava_nazev: str
 
 
+class AdminZakaznikBrief(BaseModel):
+    """Údaje o zákazníkovi v administrátorském detailu objednávky –
+    nikdy bez hesla/hashu, které v odpovědi nikdy nejsou."""
+
+    zakaznik_id: int
+    jmeno: str
+    prijmeni: str
+    email: str
+    telefon: str | None = None
+    aktivni: bool
+
+
+class AdminOrderDetail(OrderDetail):
+    """Detail objednávky pro administrátora – zákaznický detail plus
+    identifikace zákazníka (běžný zákazník nic navíc nedostává)."""
+
+    zakaznik: AdminZakaznikBrief | None = None
+
+
 class StatusUpdateRequest(BaseModel):
     """Cílový stav objednávky – povolené přechody hlídá backend."""
 
@@ -299,3 +321,223 @@ class SkladovyPohybOut(BaseModel):
     zmena: int
     stav_po: int
     cas: str
+
+
+# ============================================================================
+# Fáze 7 – administrace: zákazníci, produkty, sklad, přehled.
+# Odpovídají rozšířením API v app/api/admin*.py – nový tvar odpovědí,
+# žádná existující pole se nemění (zpětná kompatibilita zákaznického API).
+# ============================================================================
+
+# Práh „nízká zásoba“ – sdílený pro seznam produktů i přehled.
+NIZKA_ZASOBA = 3
+
+
+class AdminZakaznikOut(BaseModel):
+    """Zákazník v administraci – žádná pole hesla ani hashu (nikdy se
+    nikam nedostávají; účet jen indikuje, zda má login)."""
+
+    zakaznik_id: int
+    jmeno: str
+    prijmeni: str
+    email: str
+    telefon: str | None = None
+    registrace: str
+    aktivni: bool
+    ma_uctet: bool
+    ucet_aktivni: bool | None = None  # None pokud účet neexistuje
+    pocet_objednavek: int
+    hodnota_nestornovanych: float
+
+
+class AdminZakaznikDetail(BaseModel):
+    zakaznik: AdminZakaznikOut
+    objednavky: list[OrderBrief]
+
+
+class AdminZakaznikEditRequest(BaseModel):
+    """Upravit lze pouze jméno, příjmení a telefon. E-mail je unikátní klíč
+    napojený na účet – mění se výhradně přes CLI operátora. Role se přes API
+    nikdy nenastavuje (vstup je zakázaný)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    jmeno: str | None = Field(None, min_length=2, max_length=50)
+    prijmeni: str | None = Field(None, min_length=2, max_length=50)
+    telefon: str | None = Field(None, max_length=20)
+
+    @field_validator("telefon")
+    @classmethod
+    def _telefon(cls, hodnota: str | None) -> str | None:
+        if not hodnota:
+            return None
+        if not re.fullmatch(r"\+?[0-9 ()-]+", hodnota) or sum(c.isdigit() for c in hodnota) < 5:
+            raise ValueError("Zkontrolujte telefonní číslo.")
+        return hodnota
+
+    @field_validator("jmeno", "prijmeni")
+    @classmethod
+    def _povinne(cls, hodnota):
+        if hodnota is None:
+            raise ValueError("Jméno a příjmení jsou povinné.")
+        return hodnota
+
+
+class AdminProductOut(BaseModel):
+    """Správovský pohled na produkt – zásoba + příznaky upozornění."""
+
+    parfem_id: int
+    nazev: str
+    koncentrace: Koncentrace
+    objem_ml: float
+    cena: float
+    skladem: int
+    znacka_id: int
+    kategorie_id: int
+    znacka_nazev: str
+    kategorie_nazev: str
+    urceni: Urceni
+    nizka_zasoba: bool
+    vyprodano: bool
+
+
+class AdminPohybOut(BaseModel):
+    """Skladový pohyb i s názvem zboží – aby administrace nemusela
+    dohledávat produkty zvlášť."""
+
+    pohyb_id: int
+    parfem_id: int
+    parfem_nazev: str
+    znacka_nazev: str
+    objednavka_id: int | None = None
+    typ: TypPohybu
+    zmena: int
+    stav_po: int
+    uzivatel_id: int | None = None
+    uzivatel_email: str | None = None
+    poznamka: str | None = None
+    cas: str
+
+
+class AdminProductDetail(BaseModel):
+    """Detail spravovaného produktu – plné údaje + posledních 10 pohybů."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    parfem_id: int
+    nazev: str
+    koncentrace: Koncentrace
+    objem_ml: float
+    cena: float
+    skladem: int
+    hodnoceni: Optional[float] = None
+    popis: Optional[str] = None
+    znacka_id: int
+    kategorie_id: int
+    znacka_nazev: str
+    kategorie_nazev: str
+    urceni: Urceni
+    nizka_zasoba: bool
+    vyprodano: bool
+    znacka: Brand
+    kategorie: Category
+    posledni_pohyby: list[AdminPohybOut]
+
+
+class AdminProductCreateRequest(BaseModel):
+    """Nový produkt – zásoba se zakládá přes skladový ledger (žádné
+    přímé psaní do sloupce zásoby bez pohybu)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    nazev: str = Field(min_length=2, max_length=120)
+    znacka_id: int = Field(ge=1)
+    kategorie_id: int = Field(ge=1)
+    koncentrace: Koncentrace
+    objem_ml: Decimal = Field(gt=0, le=2000, decimal_places=1)
+    cena: Decimal = Field(gt=0, le=999_999, decimal_places=2)
+    popis: str | None = Field(None, max_length=4000)
+    pocetni_zasoba: int = Field(0, ge=0, le=30_000)
+
+
+class AdminProductPatchRequest(BaseModel):
+    """Úprava spravovaných atributů. Zásoba se zde NIKDY nemění – ta jde
+    výhradně přes skladový endpoint (ledger)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    nazev: str | None = Field(None, min_length=2, max_length=120)
+    popis: str | None = Field(None, max_length=4000)
+    cena: Decimal | None = Field(None, gt=0, le=999_999, decimal_places=2)
+    koncentrace: Koncentrace | None = None
+    objem_ml: Decimal | None = Field(None, gt=0, le=2000, decimal_places=1)
+    znacka_id: int | None = Field(None, ge=1)
+    kategorie_id: int | None = Field(None, ge=1)
+
+    @field_validator("nazev", "cena", "objem_ml", "znacka_id", "kategorie_id", "koncentrace")
+    @classmethod
+    def _povinne(cls, hodnota):
+        if hodnota is None:
+            raise ValueError("Povinnou hodnotu nelze smazat.")
+        return hodnota
+
+
+class AdminStockAdjustRequest(BaseModel):
+    """Ruční skladová korekce – důvod je povinný (bez něj pohyb nevznikne)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    zmena: int = Field(description="Kladné = naskladnění, záporné = vyskladnění")
+    dovod: str = Field(min_length=3, max_length=255)
+
+    @field_validator("zmena")
+    @classmethod
+    def _zmena_neni_nula(cls, hodnota: int) -> int:
+        if hodnota == 0:
+            raise ValueError("Změna zásoby nesmí být nula.")
+        if abs(hodnota) > 100_000:
+            raise ValueError("Příliš velká změna.")
+        return hodnota
+
+
+class AdminStavRozdeneleni(BaseModel):
+    stav: StavObjednavky
+    pocet: int
+    hodnota: float
+
+
+class AdminTopProdukt(BaseModel):
+    parfem_id: int
+    nazev: str
+    znacka_nazev: str
+    kusy_prodej: int
+
+
+class AdminDenniBod(BaseModel):
+    trzby: float
+    den: str  # YYYY-MM-DD (UTC)
+    objednavek: int
+    hodnota: float
+
+
+class AdminDashboardOut(BaseModel):
+    """Přehled administrace – všechna čísla počítá SQL agregací, nic se
+    nesesbírá do paměti klienta."""
+
+    zakazniku_celkem: int
+    zakazniku_aktivnich: int
+    objednavek_celkem: int
+    objednavek_nova: int  # aktuálně ve stavu „nova“ (čeká na vyřízení)
+    objednavek_v_obdobi: int  # nestornované vytvořené v okně od–do
+    produktu_celkem: int
+    produktu_nizka_zasoba: int
+    produktu_vyprodanych: int
+    hodnota_nestornovanych: float  # všechna období, bez stornovaných
+    trzby_v_obdobi: float
+    trzby_zaplacene: float  # jen skutečně zaplacené platby (ne slibované)
+    posledni_objednavky: list[AdminOrderOut]
+    rozdeleni_stavu: list[AdminStavRozdeneleni]
+    top_prodej: list[AdminTopProdukt]
+    denni_rada: list[AdminDenniBod]  # nestornované objednávky po dnech
+    obdobi_od: str
+    obdobi_do: str
