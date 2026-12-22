@@ -1,8 +1,14 @@
-# PROJECT_STATUS – aktuální stav (příprava 1.3.0, 2026-12-22)
+# PROJECT_STATUS – aktuální stav (vydání 1.3.0, 2026-12-22)
 
 Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
+
+## Fáze 7C – vydání 1.3.0
+
+Aplikace a zámek npm uvádějí 1.3.0. Výchozí produkce 1.2.0 byla ověřena
+přes HTTPS. Obě repliky používají shodný klíč z prostředí. Schéma se nemění.
+[Postup nasazení](deployment.md) odděluje vydání od aktualizace obrazů.
 
 ## Fáze 7B – lokální kontrola administrace (22. 12. 2026)
 

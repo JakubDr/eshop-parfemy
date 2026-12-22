@@ -23,7 +23,7 @@
 - [x] `POST /api/orders` v transakci + `SELECT ... FOR UPDATE` na `parfem.skladem`
 - [x] Pydantic validace formátu (e-mail, PSČ, telefon) – vstup od zákazníka
 - [x] správa katalogu a zákazníků přes admin API – navrženo a implementováno
-      ve 1.3.0 (ve vývoji, zatím nevydáno); správa fotek, značek a kategorií
+      ve 1.3.0; správa fotek, značek a kategorií
       zatím ve plánu
 - [x] historie objednávek zákazníka + detail; přechody stavu mění admin přes
       `/api/admin/orders/{id}/status` (pravidla hájí backend)

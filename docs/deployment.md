@@ -1,6 +1,26 @@
 # Nasazení na Kubernetes (školský cluster) – kompletní postup
 
-> VELORA 1.1.0 běží v `hodiny` od 21. 12. 2026. Pro školní aktualizaci použijte části 5 a 6. Změny vyžadují výslovný souhlas.
+## Aktualizace 1.2.0 → 1.3.0
+
+V kontextu `student-cluster`, namespace `hodiny`, ověřte před změnou zálohu,
+PVC, identitu obrazů, shodu klíčů a revize. Po CI a vydání upravte oba tagy
+samostatným PR. Použijte pouze `kubectl set image` pro konkrétní Deployment
+po serverovém dry-runu a porovnání specifikace. Nespouštějte migraci ani celý overlay.
+
+1. Aktualizujte backend. Klient 1.2.0 po 401 odstraní relaci. Dokud běží
+   staré repliky, mohou ještě vydat token bez verze relace. Po dokončení
+   se přihlaste znovu. Během přechodu neprovádějte administrativní změny.
+2. Ověřte obě repliky, podpisový klíč, HTTPS, verzi API, katalog a odmítnutí
+   anonymního přístupu. Poté aktualizujte frontend a ověřte obě repliky a UI.
+3. Při vážné chybě vraťte změněné obrazy na ověřené digesty 1.2.0 v pořadí
+   frontend, backend. Po každé změně ověřte rollout, digesty a dostupnost.
+   Starý backend nekontroluje verzi relace, takže může znovu přijmout dosud
+   neexpirované tokeny. Při bezpečnostním incidentu posuďte toto riziko před návratem.
+
+Nginx zaznamenává URL. Pro hledání kontaktů používejte jen hlavičku
+`X-Admin-Search`. Parametr `q` může skončit v logu proxy. V protokolech
+nesmí být autorizační ani vyhledávací hlavičky či těla požadavků.
+Globální logování školního Ingressu spravuje škola.
 
 ## 0. Co si vyžádej od školy (rozhodnutí musí být známá PRED aplikací)
 

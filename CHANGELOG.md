@@ -2,7 +2,7 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
-## 1.3.0 – zatím nevydáno (vývojová větev `feature/velora-admin-v1.3.0`)
+## 1.3.0 – 22. 12. 2026
 
 ### Administrace
 - Přibylo 12 operací API (celkem 15) a sedm stránek. Dvě původní stránky objednávek jsou rozšířené.

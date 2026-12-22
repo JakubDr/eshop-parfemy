@@ -30,7 +30,7 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 - Lokální ilustrační obrázky, responzivní banner, česká typografie a úpravy rozhraní.
 - Správa obrázků, změny schématu a plná administrace zůstávají pro samostatnou fázi.
 
-## Plná administrace – částečně splněno (1.3.0 ve vývoji, zatím nevydáno)
+## Plná administrace – částečně splněno (1.3.0)
 - Hotové jsou kontakty a historie zákazníků, deaktivace a obnova, správa
   katalogu s přiřazením značky a kategorie, sklad s povinným důvodem změny,
   grafy objednávek a plateb a [CLI pro založení správce](ADMIN_ACCOUNT.md).
@@ -43,7 +43,7 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
   - **Audit operací** administrace (kdo/co/kdy mimo historii objednávek).
   - **RBAC** – další role nad rámec zákazníka a správce (editace, čtenář, operátor).
 
-## [1.3.0] – administrace + základní přehled (ve vývoji, nevydáno)
+## [1.3.0] – administrace + základní přehled
 - Číslo 1.3.0 náleží rozšířené administraci (detail v `CHANGELOG.md`);
   původní plán **plných analitik nad SQL views** a **ER diagramu** se
   posouvá do dalšího vydání.
