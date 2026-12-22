@@ -12,6 +12,8 @@ Pokrývá:
   změna ceny nesmí ovlivnit staré objednávky),
 - přehled (karty proti ručně spočteným hodnotám, denní řada, validace období).
 """
+import secrets
+
 import pytest
 from app.models import Uzivatel, UzivatelRole, Zakaznik
 from app.security import hash_heslo
@@ -19,7 +21,7 @@ from app.timeutil import utc_now_naive
 
 from tests.conftest import checkout, pridat_do_kosiku
 
-TEST_HESLO = "TestovaciHeslo123"
+TEST_HESLO = secrets.token_urlsafe(24) + "a1"
 
 # ROUTY: (metoda, cesta, tělo nebo None) – všechna vyžadují admin roli.
 ROUTY_401_403 = [
@@ -182,7 +184,7 @@ def test_upprava_neni_co_menit_a_role_neni_povolena(client, admin):
     assert r.status_code == 422
 
 
-def test_deaktivace_zakaznika_zabiije_token(client, admin, zakaznik):
+def test_deaktivace_zakaznika_zneplatni_token(client, admin, zakaznik):
     """Vydaný JWT nesmí po deaktivaci fungovat – ověření účtu probíhá
     v databázi při každém požadavku, token je jen vizitka."""
     assert client.get("/api/auth/me", headers=zakaznik["hlicky"]).status_code == 200
@@ -223,9 +225,9 @@ def test_vlastni_ucet_admin_deaktivovat_nemuze(client, admin):
     assert "vlastn" in r.json()["detail"].lower()
 
 
-def test_druhy_admin_deaktivace_zabiije_jeho_token(client, admin, session):
+def test_druhy_admin_deaktivace_zneplatni_jeho_token(client, admin, session):
     """Druhý administrátor jde vypnout, dokud existuje jiný aktivní –
-    jeho token pak okamžitě přestane platit a po aktivaci ožije."""
+    jeho token pak okamžitě přestane platit a ani po aktivaci znovu neplatí."""
     session.add_all(
         [
             Zakaznik(
