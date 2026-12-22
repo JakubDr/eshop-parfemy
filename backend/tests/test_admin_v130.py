@@ -203,7 +203,13 @@ def test_deaktivace_zakaznika_zabiije_token(client, admin, zakaznik):
     )
     assert r.status_code == 200
     assert r.json()["zakaznik"]["ucet_aktivni"] is True
-    assert client.get("/api/auth/me", headers=zakaznik["hlicky"]).status_code == 200
+    from tests.conftest import _TEST_HESLO
+
+    assert client.get("/api/auth/me", headers=zakaznik["hlicky"]).status_code == 401
+    login = client.post("/api/auth/login", json={"email": zakaznik["email"], "heslo": _TEST_HESLO})
+    assert login.status_code == 200
+    assert client.get("/api/auth/me", headers=zakaznik["hlicky"]).status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + login.json()["token"]}).status_code == 200
 
 
 def test_vlastni_ucet_admin_deaktivovat_nemuze(client, admin):
@@ -248,7 +254,7 @@ def test_druhy_admin_deaktivace_zabiije_jeho_token(client, admin, session):
 
     r = client.post("/api/admin/customers/91/activate", headers=admin["hlicky"])
     assert r.status_code == 200
-    assert client.get("/api/auth/me", headers=h2).status_code == 200
+    assert client.get("/api/auth/me", headers=h2).status_code == 401
 
 
 # =========================================================================
@@ -314,7 +320,7 @@ def test_koncovy_stav_neni_prechod(client, admin):
             "/api/admin/orders/1/status", json={"stav": stav}, headers=admin["hlicky"]
         )
         assert r.status_code == 409, (stav, r.text)
-        assert "dorucen" in r.json()["detail"]
+        assert "změnu stavu" in r.json()["detail"]
     r = client.patch(
         "/api/admin/orders/1/status", json={"stav": "neexistujici"}, headers=admin["hlicky"]
     )
@@ -344,7 +350,7 @@ def test_storno_vrati_zasob_jednou(client, admin, zakaznik):
     )
     assert r.status_code == 200
     assert r.json()["platba"]["stav"] == "odmitnuta"  # čekající platba končí
-    assert "zakaznik" not in r.json()  # odpověď je běžný tvar objednávky
+    assert r.json()["zakaznik"]["zakaznik_id"] == zakaznik["zakaznik_id"]
     detail = client.get("/api/admin/products/1", headers=admin["hlicky"]).json()
     assert detail["skladem"] == 18
     typove = [p for p in detail["posledni_pohyby"] if p["typ"] == "vraceni"]
@@ -371,13 +377,17 @@ def test_storno_zaplacene_dava_vracena(client, admin, zakaznik):
     )
     assert r.status_code == 200
     assert r.json()["platba"]["stav"] == "zaplacena"
+    assert r.json()["zakaznik"]["email"] == zakaznik["email"]
     assert r.json()["platba"]["datum_platby"] is not None
+    data = client.get("/api/admin/prehled", headers=admin["hlicky"]).json()
+    assert data["trzby_v_obdobi"] == data["denni_rada"][-1]["trzby"] == r.json()["platba"]["castka"]
 
     r = client.patch(
         f"/api/admin/orders/{oid}/status", json={"stav": "stornovana"}, headers=admin["hlicky"]
     )
     assert r.status_code == 200
     assert r.json()["platba"]["stav"] == "vracena"
+    assert client.get("/api/admin/prehled", headers=admin["hlicky"]).json()["trzby_v_obdobi"] == 0
     detail = client.get("/api/admin/products/2", headers=admin["hlicky"]).json()
     assert detail["skladem"] == 7  # 7 − 1 + 1
 
@@ -647,7 +657,7 @@ def test_prihlaska_explicitni_obdobi(client, admin):
     assert d["hodnota_nestornovanych"] == 5189.0  # karta je vždy celoživotní
     assert len(d["denni_rada"]) == 30
     bod = next(b for b in d["denni_rada"] if b["den"] == "2026-11-02")
-    assert bod == {"den": "2026-11-02", "objednavek": 1, "hodnota": 5189.0}
+    assert bod == {"trzby": 5189.0, "den": "2026-11-02", "objednavek": 1, "hodnota": 5189.0}
 
 
 def test_prihlaska_zamitne_spatne_obdobi(client, admin):
@@ -661,3 +671,33 @@ def test_prihlaska_zamitne_spatne_obdobi(client, admin):
     assert r.status_code == 200 and len(r.json()["denni_rada"]) == 92
     r = client.get("/api/admin/prehled?od=2026-01-01&do=2026-04-03", headers=admin["hlicky"])
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize("route,body", [
+    ("customers/1", {"jmeno": None}), ("customers/1", {"prijmeni": " A "}),
+    ("products/1", {"cena": None}), ("products/1", {"nazev": None}),
+    ("products/1", {"znacka_id": None}), ("products/1", {"koncentrace": None}),
+    ("products/1", {"objem_ml": 0.01}), ("products/1", {"cena": 0.001}),
+])
+def test_neplatne_upravy(client, admin, route, body):
+    assert client.patch("/api/admin/" + route, json=body, headers=admin["hlicky"]).status_code == 422
+
+
+def test_chyba_nevraci_vstup(client):
+    r = client.post("/api/auth/login", json={"email": "bez-zavinace", "heslo": "x" * 130})
+    assert r.status_code == 422
+    assert "bez-zavinace" not in r.text and "xxx" not in r.text
+    assert all("input" not in d and "loc" in d for d in r.json()["detail"])
+
+
+def test_storno_pres_limit_je_atomicke(client, admin, zakaznik):
+    pridat_do_kosiku(client, zakaznik["hlicky"], 1, 1)
+    pridat_do_kosiku(client, zakaznik["hlicky"], 2, 1)
+    oid = checkout(client, zakaznik["hlicky"]).json()["objednavka_id"]
+    h = admin["hlicky"]
+    r = client.post("/api/admin/products/2/stock", json={"zmena": 65529, "dovod": "Příjem"}, headers=h)
+    assert r.status_code == 200
+    r = client.patch(f"/api/admin/orders/{oid}/status", json={"stav": "stornovana"}, headers=h)
+    assert r.status_code == 409
+    assert client.get("/api/admin/products/1", headers=h).json()["skladem"] == 17
+    assert client.get(f"/api/admin/orders/{oid}", headers=h).json()["stav"] == "nova"

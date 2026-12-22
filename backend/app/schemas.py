@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Generic, Optional, TypeVar
 
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from .models import (
@@ -357,7 +359,7 @@ class AdminZakaznikEditRequest(BaseModel):
     napojený na účet – mění se výhradně přes CLI operátora. Role se přes API
     nikdy nenastavuje (vstup je zakázaný)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     jmeno: str | None = Field(None, min_length=2, max_length=50)
     prijmeni: str | None = Field(None, min_length=2, max_length=50)
@@ -365,10 +367,10 @@ class AdminZakaznikEditRequest(BaseModel):
 
     @field_validator("jmeno", "prijmeni")
     @classmethod
-    def _nic_only(cls, hodnota: str | None) -> str | None:
-        if hodnota is not None and not hodnota.strip():
-            raise ValueError("Hodnota nesmí být prázdná.")
-        return hodnota.strip() if hodnota is not None else None
+    def _povinne(cls, hodnota):
+        if hodnota is None:
+            raise ValueError("Jméno a příjmení jsou povinné.")
+        return hodnota
 
 
 class AdminProductOut(BaseModel):
@@ -436,51 +438,44 @@ class AdminProductCreateRequest(BaseModel):
     """Nový produkt – zásoba se zakládá přes skladový ledger (žádné
     přímé psaní do sloupce zásoby bez pohybu)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     nazev: str = Field(min_length=2, max_length=120)
     znacka_id: int = Field(ge=1)
     kategorie_id: int = Field(ge=1)
     koncentrace: Koncentrace
-    objem_ml: float = Field(gt=0, le=2000)
-    cena: float = Field(gt=0, le=999_999)
+    objem_ml: Decimal = Field(gt=0, le=2000, decimal_places=1)
+    cena: Decimal = Field(gt=0, le=999_999, decimal_places=2)
     popis: str | None = Field(None, max_length=4000)
     pocetni_zasoba: int = Field(0, ge=0, le=30_000)
-
-    @field_validator("nazev")
-    @classmethod
-    def _naza_nesmi_byt_prazdny(cls, hodnota: str) -> str:
-        if not hodnota.strip():
-            raise ValueError("Název nesmí být prázdný.")
-        return hodnota.strip()
 
 
 class AdminProductPatchRequest(BaseModel):
     """Úprava spravovaných atributů. Zásoba se zde NIKDY nemění – ta jde
     výhradně přes skladový endpoint (ledger)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     nazev: str | None = Field(None, min_length=2, max_length=120)
     popis: str | None = Field(None, max_length=4000)
-    cena: float | None = Field(None, gt=0, le=999_999)
+    cena: Decimal | None = Field(None, gt=0, le=999_999, decimal_places=2)
     koncentrace: Koncentrace | None = None
-    objem_ml: float | None = Field(None, gt=0, le=2000)
+    objem_ml: Decimal | None = Field(None, gt=0, le=2000, decimal_places=1)
     znacka_id: int | None = Field(None, ge=1)
     kategorie_id: int | None = Field(None, ge=1)
 
-    @field_validator("nazev")
+    @field_validator("nazev", "cena", "objem_ml", "znacka_id", "kategorie_id", "koncentrace")
     @classmethod
-    def _naza_nesmi_byt_prazdny(cls, hodnota: str | None) -> str | None:
-        if hodnota is not None and not hodnota.strip():
-            raise ValueError("Název nesmí být prázdný.")
-        return hodnota.strip() if hodnota is not None else None
+    def _povinne(cls, hodnota):
+        if hodnota is None:
+            raise ValueError("Povinnou hodnotu nelze smazat.")
+        return hodnota
 
 
 class AdminStockAdjustRequest(BaseModel):
     """Ruční skladová korekce – důvod je povinný (bez něj pohyb nevznikne)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     zmena: int = Field(description="Kladné = naskladnění, záporné = vyskladnění")
     dovod: str = Field(min_length=3, max_length=255)
@@ -493,13 +488,6 @@ class AdminStockAdjustRequest(BaseModel):
         if abs(hodnota) > 100_000:
             raise ValueError("Příliš velká změna.")
         return hodnota
-
-    @field_validator("dovod")
-    @classmethod
-    def _dovod_neprazdny(cls, hodnota: str) -> str:
-        if not hodnota.strip():
-            raise ValueError("Důvod změny je povinný.")
-        return hodnota.strip()
 
 
 class AdminStavRozdeneleni(BaseModel):
@@ -516,6 +504,7 @@ class AdminTopProdukt(BaseModel):
 
 
 class AdminDenniBod(BaseModel):
+    trzby: float
     den: str  # YYYY-MM-DD (UTC)
     objednavek: int
     hodnota: float
@@ -534,6 +523,7 @@ class AdminDashboardOut(BaseModel):
     produktu_nizka_zasoba: int
     produktu_vyprodanych: int
     hodnota_nestornovanych: float  # všechna období, bez stornovaných
+    trzby_v_obdobi: float
     trzby_zaplacene: float  # jen skutečně zaplacené platby (ne slibované)
     posledni_objednavky: list[AdminOrderOut]
     rozdeleni_stavu: list[AdminStavRozdeneleni]

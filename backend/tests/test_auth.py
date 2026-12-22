@@ -73,7 +73,7 @@ def test_me_s_expired_tokenem_je_401(client, monkeypatch):
     r = registrovat(client, "expired@test.example")
     uid = r.json()["user"]["uzivatel_id"]
     monkeypatch.setattr(get_settings(), "jwt_expire_minutes", -5)
-    expired = token_vytvorit(uid, "zakaznik")
+    expired = token_vytvorit(uid, "zakaznik", "")
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
 
 

@@ -46,6 +46,8 @@ VYCHOZI_DNY = 29  # výchozí okno je posledních 30 dní
 def _range(od: date | None, do: date | None) -> tuple[date, date]:
     """Normalizace období. Implicitní je posledních 30 dní (UTC)."""
     do_dat = do or utc_now_naive().date()
+    if do_dat == date.max or do_dat.year < 1000 or (od and od.year < 1000):
+        raise HTTPException(status_code=400, detail="Zvolte platné období.")
     od_dat = od or (do_dat - timedelta(days=VYCHOZI_DNY))
     if od_dat > do_dat:
         raise HTTPException(status_code=400, detail="Počáteční datum je po koncovém.")
@@ -152,19 +154,21 @@ def dashboard(
             func.sum(case((Parfem.skladem == 0, 1), else_=0)),
         ).select_from(Parfem)
     ).one()
-    trzby = db.execute(
-        select(func.coalesce(func.sum(Platba.castka), 0.0)).where(Platba.stav == StavPlatby.zaplacena)
-    ).scalar_one()
-    v_obdobi = db.execute(
-        select(func.count())
-        .select_from(Objednavka)
-        .where(
-            nestornovana,
-            Objednavka.vytvoreno >= mez_od,
-            Objednavka.vytvoreno < mez_do,
-        )
-    ).scalar_one()
-
+    # Datum přijetí platby se může lišit od data vzniku objednávky.
+    zaplaceno = (
+        select(func.date(Platba.datum_platby).label("den"), func.sum(Platba.castka))
+        .join(Objednavka, Objednavka.objednavka_id == Platba.objednavka_id)
+        .where(Platba.stav == StavPlatby.zaplacena, nestornovana)
+    )
+    trzby = db.scalar(
+        select(func.sum(Platba.castka))
+        .join(Objednavka, Objednavka.objednavka_id == Platba.objednavka_id)
+        .where(Platba.stav == StavPlatby.zaplacena, nestornovana)
+    ) or 0
+    platby = {str(den): castka for den, castka in db.execute(
+        zaplaceno.where(Platba.datum_platby >= mez_od, Platba.datum_platby < mez_do)
+        .group_by(func.date(Platba.datum_platby))
+    )}
     rozdel = [
         AdminStavRozdeneleni(
             stav=r._mapping["stav"],  # type: ignore[arg-type]
@@ -228,6 +232,7 @@ def dashboard(
         denni.append(
             AdminDenniBod(
                 den=den.isoformat(),
+                trzby=float(platby.get(den.isoformat(), 0)),
                 objednavek=int(r._mapping["p"]) if r else 0,
                 hodnota=float(r._mapping["h"]) if r else 0.0,
             )
@@ -239,12 +244,13 @@ def dashboard(
         zakazniku_aktivnich=int(zaku[1] or 0),
         objednavek_celkem=int(objed[0]),
         objednavek_nova=int(objed[1] or 0),
-        objednavek_v_obdobi=int(v_obdobi),
+        objednavek_v_obdobi=sum(b.objednavek for b in denni),
         produktu_celkem=int(prod[0]),
         produktu_nizka_zasoba=int(prod[1] or 0),
         produktu_vyprodanych=int(prod[2] or 0),
         hodnota_nestornovanych=float(objed[2]),
         trzby_zaplacene=float(trzby),
+        trzby_v_obdobi=float(sum(platby.values())),
         posledni_objednavky=_poslednich_5_objednavek(db),
         rozdeleni_stavu=rozdel,
         top_prodej=top,

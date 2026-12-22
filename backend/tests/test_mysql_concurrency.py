@@ -13,6 +13,7 @@ SQLite ignoruje.
 """
 import os
 import threading
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, func, select
@@ -52,7 +53,7 @@ pytestmark = [
     ),
 ]
 
-DOCASENA = "qa_conc_v101"
+DOCASENA = "qa_conc_" + uuid4().hex
 POCET_KUSU = 3  # kusy v objednávce – po stornu se musí vrátit PRÁVĚ jednou
 POCATECNI_SKLADEM = 10
 
@@ -66,7 +67,6 @@ def conc_session():
     url = make_url(os.environ["TEST_MYSQL_URL"])
     srv = create_engine(url.set(database=None), isolation_level="AUTOCOMMIT")
     with srv.connect() as conn:
-        conn.exec_driver_sql(f"DROP DATABASE IF EXISTS `{DOCASENA}`")
         conn.exec_driver_sql(
             f"CREATE DATABASE `{DOCASENA}` CHARACTER SET utf8mb4 "
             "COLLATE utf8mb4_0900_ai_ci"
@@ -142,7 +142,7 @@ def conc_session():
         srv.dispose()
         srv2 = create_engine(url.set(database=None), isolation_level="AUTOCOMMIT")
         with srv2.connect() as conn:
-            conn.exec_driver_sql(f"DROP DATABASE IF EXISTS `{DOCASENA}`")
+            conn.exec_driver_sql(f"DROP DATABASE `{DOCASENA}`")
         srv2.dispose()
 
 
@@ -214,3 +214,39 @@ def test_dva_soubtezni_storna_vrati_zasobu_prave_jednou(conc_session):
         assert platba.stav == StavPlatby.odmitnuta
     finally:
         overovaci.close()
+
+
+def test_storno_po_soubeznem_prijmu_a_zaplaceni(conc_session):
+    """První čtení uživatele vytvoří v MySQL starší snímek transakce."""
+    from app.api.admin_products import adjust_stock
+    from app.schemas import AdminStockAdjustRequest
+
+    Session, admin = conc_session
+    with Session() as stale, Session() as other:
+        actor = stale.get(Uzivatel, 1)
+        adjust_stock(1, AdminStockAdjustRequest(zmena=5, dovod="Dodávka"), admin, other)
+        update_status(1, StatusUpdateRequest(stav=StavObjednavky.zaplacena), admin, other)
+        update_status(1, StatusUpdateRequest(stav=StavObjednavky.stornovana), actor, stale)
+    with Session() as check:
+        assert check.get(Parfem, 1).skladem == POCATECNI_SKLADEM + 5 + POCET_KUSU
+        assert check.get(Platba, 1).stav == StavPlatby.vracena
+
+
+def test_vzajemna_deaktivace_spravcu(conc_session):
+    from app.api.admin_customers import deactivate_customer
+
+    Session, admin = conc_session
+    with Session() as first, Session() as second:
+        first.add(Zakaznik(zakaznik_id=2, jmeno="Druhý", prijmeni="Správce", email="syn2@example.invalid"))
+        first.flush()
+        first.add(Uzivatel(uzivatel_id=2, zakaznik_id=2, role=UzivatelRole.admin,
+                           email="syn2@example.invalid", heslo_hash=admin.heslo_hash, aktivni=1))
+        first.commit()
+        actor = second.get(Uzivatel, 2)
+        deactivate_customer(2, admin, first)
+        with pytest.raises(HTTPException) as exc:
+            deactivate_customer(1, actor, second)
+        assert exc.value.status_code == 403
+    with Session() as check:
+        assert check.get(Uzivatel, 1).aktivni == 1
+        assert check.get(Uzivatel, 2).aktivni == 0

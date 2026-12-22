@@ -3,8 +3,7 @@ Administrace zákazníků (fáze 7).
 
 Pravidla hlídaná na backendu:
 - přístup pouze administrátorům (`get_current_admin` na KAŽDÉ routě),
-- zákazníkovi nikdy nezobrazujeme hash/heslo – žádný takový sloupec ani
-  neopouští databázi,
+- zákazníkovi nikdy nezobrazujeme hash/heslo – odpověď obsahuje jen kontaktní údaje a stav účtu,
 - deaktivace účtu okamžitě zabíjí i dříve vydané tokeny (get_current_user
   ověřuje `uzivatel.aktivni` při každém požadavku),
 - vlastní účet ani poslední aktivní administrátor NEMOHOU být deaktivováni,
@@ -54,9 +53,9 @@ def _filters(q: str | None) -> list:
         return []
     vzor = like_pattern(q.strip())
     return [
-        func.lower(Zakaznik.jmeno).like(vzor)
-        | func.lower(Zakaznik.prijmeni).like(vzor)
-        | func.lower(Zakaznik.email).like(vzor)
+        func.lower(Zakaznik.jmeno).like(vzor, escape="\\")
+        | func.lower(Zakaznik.prijmeni).like(vzor, escape="\\")
+        | func.lower(Zakaznik.email).like(vzor, escape="\\")
     ]
 
 
@@ -145,9 +144,7 @@ def list_customers(
     nestornovaných objednávek (stornované se do hodnoty nezapočítávají)."""
     filtry = _filters(q)
     total = db.execute(
-        select(func.count(func.distinct(Zakaznik.zakaznik_id)))
-        .outerjoin(Uzivatel, Uzivatel.zakaznik_id == Zakaznik.zakaznik_id)
-        .outerjoin(Objednavka, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
+        select(func.count()).select_from(Zakaznik)
         .where(*filtry)
     ).scalar_one()
 
@@ -257,10 +254,24 @@ def update_customer(
     return _detail(db, zakaznik_id)
 
 
-def _ucet_pro_zakaznika(db: Session, zakaznik_id: int) -> Uzivatel | None:
-    return db.execute(
-        select(Uzivatel).where(Uzivatel.zakaznik_id == zakaznik_id)
-    ).scalar_one_or_none()
+def _zamkni_ucty(db: Session, zakaznik_id: int, admin: Uzivatel):
+    # Zamkneme oba účty v pořadí primárních klíčů. Správce provádějící
+    # změnu tak zůstává aktivní až do commitu i při vzájemné deaktivaci.
+    ids = select(Uzivatel.uzivatel_id).where(Uzivatel.zakaznik_id == zakaznik_id)
+    cil = db.scalar(ids)
+    ucty = db.scalars(
+        select(Uzivatel)
+        .where(Uzivatel.uzivatel_id.in_([admin.uzivatel_id, cil]))
+        .order_by(Uzivatel.uzivatel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    if not any(u.uzivatel_id == admin.uzivatel_id and u.aktivni and u.role == UzivatelRole.admin for u in ucty):
+        raise HTTPException(status_code=403, detail="Správce již nemá oprávnění.")
+    zakaznik = db.get(Zakaznik, zakaznik_id, with_for_update=True)
+    if zakaznik is None:
+        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
+    return zakaznik, next((u for u in ucty if u.zakaznik_id == zakaznik_id), None)
 
 
 @router.post("/{zakaznik_id}/deactivate", response_model=AdminZakaznikDetail)
@@ -275,28 +286,15 @@ def deactivate_customer(
     Chráněno proti: vlastnímu účtu (admin si nemůže vypnout sám sebe) a
     poslednímu aktivnímu administrátorovi (aby administrace nesmazla sama
     sebe)."""
-    zakaznik = db.get(Zakaznik, zakaznik_id)
-    if zakaznik is None:
-        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
-    ucet = _ucet_pro_zakaznika(db, zakaznik_id)
+    zakaznik, ucet = _zamkni_ucty(db, zakaznik_id, admin)
     if ucet is not None and ucet.uzivatel_id == admin.uzivatel_id:
         raise HTTPException(
             status_code=409, detail="Nemůžete deaktivovat vlastní administrátorský účet."
         )
-    if ucet is not None and ucet.role == UzivatelRole.admin and ucet.aktivni == 1:
-        aktivnich_adminu = db.execute(
-            select(func.count())
-            .select_from(Uzivatel)
-            .where(Uzivatel.role == UzivatelRole.admin, Uzivatel.aktivni == 1)
-        ).scalar_one()
-        if aktivnich_adminu <= 1:
-            raise HTTPException(
-                status_code=409,
-                detail="Nelze deaktivovat posledního aktivního administrátora.",
-            )
     zakaznik.aktivni = 0
     if ucet is not None:
         ucet.aktivni = 0
+        ucet.posledni_prihlaseni = None
     db.commit()
     return _detail(db, zakaznik_id)
 
@@ -304,14 +302,11 @@ def deactivate_customer(
 @router.post("/{zakaznik_id}/activate", response_model=AdminZakaznikDetail)
 def activate_customer(
     zakaznik_id: int,
-    _: Uzivatel = Depends(get_current_admin),
+    admin: Uzivatel = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> AdminZakaznikDetail:
     """Opětovná aktivace profilu i účtu (pokud účet existuje)."""
-    zakaznik = db.get(Zakaznik, zakaznik_id)
-    if zakaznik is None:
-        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
-    ucet = _ucet_pro_zakaznika(db, zakaznik_id)
+    zakaznik, ucet = _zamkni_ucty(db, zakaznik_id, admin)
     zakaznik.aktivni = 1
     if ucet is not None:
         ucet.aktivni = 1

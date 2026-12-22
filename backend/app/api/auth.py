@@ -48,7 +48,7 @@ def _user_out(user: Uzivatel) -> UserOut:
 
 def _vydani_tokenu(user: Uzivatel) -> TokenResponse:
     """Sjednocené vydání tokenu – login i registrace používají tutéž cestu."""
-    token = token_vytvorit(user.uzivatel_id, user.role)
+    token = token_vytvorit(user.uzivatel_id, user.role, user.heslo_hash)
     return TokenResponse(token=token, user=_user_out(user))
 
 
@@ -66,7 +66,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
         aktivni=1,
     )
     db.add(zakaznik)
-    db.flush()  # potřebujeme zakaznik_id pro účet
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Tento e-mail už je zaregistrovaný.") from None
 
     # role NENÍ součástí vstupu – běžná registrace je vždycky `zakaznik`
     ucet = Uzivatel(
@@ -74,10 +78,10 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
         email=payload.email,
         heslo_hash=hash_heslo(payload.heslo),
         role=UzivatelRole.zakaznik,
+        posledni_prihlaseni=utc_now_naive(),
         aktivni=1,
     )
     db.add(ucet)
-    db.flush()
     try:
         db.commit()
     except IntegrityError:
@@ -101,9 +105,16 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Nesprávný e-mail nebo heslo.",
         )
+    # První přihlášení po obnově vytvoří novou sůl pro vazbu JWT.
+    puvodni_hash = ucet.heslo_hash
+    db.refresh(ucet, with_for_update=True)
+    if ucet.heslo_hash != puvodni_hash:
+        raise HTTPException(status_code=401, detail="Přihlaste se prosím znovu.")
     if ucet.aktivni != 1:
         raise HTTPException(status_code=403, detail="Účet je deaktivován – kontaktujte podporu.")
 
+    if ucet.posledni_prihlaseni is None:
+        ucet.heslo_hash = hash_heslo(payload.heslo)
     ucet.posledni_prihlaseni = utc_now_naive()
     db.commit()
     return _vydani_tokenu(ucet)

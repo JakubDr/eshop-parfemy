@@ -192,7 +192,7 @@ def checkout(
     parfem_ids = [p.parfem_id for p in kosik.polozky]
     lock_stmt = select(Parfem).where(Parfem.parfem_id.in_(parfem_ids))
     if db.bind and db.bind.dialect.name == "mysql":
-        lock_stmt = lock_stmt.with_for_update()
+        lock_stmt = lock_stmt.order_by(Parfem.parfem_id).with_for_update().execution_options(populate_existing=True)
     parfemy = {p.parfem_id: p for p in db.execute(lock_stmt).scalars()}
 
     # 5 + 6) ověření zásoby + výpočet cen Z DB (nikoli ze vstupu)
@@ -221,6 +221,8 @@ def checkout(
 
     cena_dopravy = _round2(Decimal(doprava.cena))
     celkem = _round2(celkem + cena_dopravy)
+    if celkem > Decimal("99999999.99"):
+        raise HTTPException(status_code=409, detail="Hodnota objednávky je příliš vysoká. Rozdělte prosím nákup.")
 
     try:
         # 7) objednávka

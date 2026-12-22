@@ -19,6 +19,7 @@ engine = create_engine(
     pool_pre_ping=True,   # overi spojeni pred pouzitim (typicke pro dlouho bezici API)
     pool_recycle=280,     # MySQL si spojeni sám zabije po 8h – recycle driv, nez to stihne
     echo=False,
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

@@ -262,7 +262,7 @@ def product_detail(
 @router.post("/products", response_model=AdminProductDetail, status_code=201)
 def create_product(
     payload: AdminProductCreateRequest,
-    _: Uzivatel = Depends(get_current_admin),
+    admin: Uzivatel = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> AdminProductDetail:
     """Nový parfém. Zásoba se zakládá záznamem v ledgeru (typ příjem),
@@ -290,6 +290,7 @@ def create_product(
             parfem_id=parfem.parfem_id,
             objednavka_id=None,
             typ=TypPohybu.prijem,
+            uzivatel_id=admin.uzivatel_id,
             zmena=payload.pocetni_zasoba,
             stav_po=payload.pocetni_zasoba,
             poznamka="počáteční naskladnění nového produktu",

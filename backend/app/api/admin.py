@@ -36,7 +36,6 @@ from ..schemas import (
     AdminOrderDetail,
     AdminOrderOut,
     AdminZakaznikBrief,
-    OrderDetail,
     Page,
     StatusUpdateRequest,
 )
@@ -86,6 +85,8 @@ def _filtry(
     """Společné filtry pro počet i stránkovaný výpis. `q` hledá číslo
     objednávky (čistě numerický vstup) nebo jméno/příjmení/e-mail zákazníka.
     Data jsou filtrována na naivní UTC – stejné časování jako celý backend."""
+    if do == date.max:
+        raise HTTPException(status_code=400, detail="Zvolte dřívější koncové datum.")
     if od is not None and do is not None and od > do:
         raise HTTPException(status_code=400, detail="Počáteční datum je po koncovém.")
     filtry = []
@@ -98,11 +99,11 @@ def _filtry(
     if q:
         term = q.strip()
         podm = [
-            func.lower(Zakaznik.jmeno).like(like_pattern(term)),
-            func.lower(Zakaznik.prijmeni).like(like_pattern(term)),
-            func.lower(Zakaznik.email).like(like_pattern(term)),
+            func.lower(Zakaznik.jmeno).like(like_pattern(term), escape="\\"),
+            func.lower(Zakaznik.prijmeni).like(like_pattern(term), escape="\\"),
+            func.lower(Zakaznik.email).like(like_pattern(term), escape="\\"),
         ]
-        if term.isdigit():
+        if term.isdecimal() and len(term) <= 19:
             podm.insert(0, Objednavka.objednavka_id == int(term))
         filtry.append(or_(*podm))
     return filtry
@@ -215,13 +216,13 @@ def admin_order_detail(
     return AdminOrderDetail(**detail.model_dump(), zakaznik=brief)
 
 
-@router.patch("/orders/{objednavka_id}/status", response_model=OrderDetail)
+@router.patch("/orders/{objednavka_id}/status", response_model=AdminOrderDetail)
 def update_status(
     objednavka_id: int,
     payload: StatusUpdateRequest,
     admin: Uzivatel = Depends(get_current_admin),
     db: Session = Depends(get_db),
-) -> OrderDetail:
+) -> AdminOrderDetail:
     """Změna stavu objednávky + auditní záznam. Při stornu vrátí zboží na sklad.
 
     Transakčně: stav + historie + (návrat zásob + úprava platby) najedno,
@@ -244,9 +245,13 @@ def update_status(
     if kam not in POVOLENE_PRECHODY[od]:
         raise HTTPException(
             status_code=409,
-            detail=f"Stav {od.value} nelze přepnout na {kam.value} – povolené přechody nejsou.",
+            detail="Tuto změnu stavu již nelze provést. Obnovte prosím detail objednávky.",
         )
 
+    # Běžné čtení v REPEATABLE READ by mohlo vidět stav platby před
+    # souběžným zaplacením, přestože objednávka je již zamčená.
+    platba = db.scalar(select(Platba).where(Platba.objednavka_id == objednavka_id)
+                       .with_for_update().execution_options(populate_existing=True))
     now = utc_now_naive()
     try:
         # zboží zpět na sklad při stornu (pouze pokud ještě nebylo odesláno –
@@ -257,14 +262,18 @@ def update_status(
             for polozka in db.execute(
                 select(PolozkaObjednavky)
                 .where(PolozkaObjednavky.objednavka_id == objednavka.objednavka_id)
+                .order_by(PolozkaObjednavky.parfem_id)
+                .with_for_update()
             ).scalars():
-                parfem = db.get(Parfem, polozka.parfem_id)
+                parfem = db.get(Parfem, polozka.parfem_id, with_for_update=True)
                 if parfem is None:  # mezitím smazaný produkt – přeskoč a pokračuj v rollbacku níže
                     raise HTTPException(
                         status_code=409,
                         detail=f"Produkt {polozka.parfem_id} mezitím zmizel – storno nelze dokončit.",
                     )
-                parfem.skladem = parfem.skladem + polozka.pocet
+                if parfem.skladem + polozka.pocet > 65_535:
+                    raise HTTPException(status_code=409, detail=f"Po vrácení by zásoba produktu #{parfem.parfem_id} překročila 65 535 ks.")
+                parfem.skladem += polozka.pocet
                 pohyb = SkladovyPohyb(
                     parfem_id=parfem.parfem_id,
                     objednavka_id=objednavka.objednavka_id,
@@ -279,18 +288,18 @@ def update_status(
             # platba nikdy nebyla reálně provedena → po stornu končí jako
             # odmitnuta (čekající) nebo vracena (pokud už byla adminem označena
             # za zaplacenou a peníze by se vrací mimo systém)
-            if objednavka.platba is not None:
-                if objednavka.platba.stav == StavPlatby.zaplacena:
-                    objednavka.platba.stav = StavPlatby.vracena
-                elif objednavka.platba.stav == StavPlatby.cekajici:
-                    objednavka.platba.stav = StavPlatby.odmitnuta
+            if platba is not None:
+                if platba.stav == StavPlatby.zaplacena:
+                    platba.stav = StavPlatby.vracena
+                elif platba.stav == StavPlatby.cekajici:
+                    platba.stav = StavPlatby.odmitnuta
 
         # platba označená za zaplacenou JEN na explicitní pokyn administrátora
         # (při přechodu nova → zaplacena) – nikdy automaticky
-        if kam == StavObjednavky.zaplacena and objednavka.platba is not None:
-            if objednavka.platba.stav == StavPlatby.cekajici:
-                objednavka.platba.stav = StavPlatby.zaplacena
-                objednavka.platba.datum_platby = now
+        if kam == StavObjednavky.zaplacena and platba is not None:
+            if platba.stav == StavPlatby.cekajici:
+                platba.stav = StavPlatby.zaplacena
+                platba.datum_platby = now
 
         objednavka.stav = kam
         audit = HistorieObjednavky(
@@ -310,4 +319,4 @@ def update_status(
         raise
 
     db.refresh(objednavka)
-    return _detail(db, objednavka)
+    return admin_order_detail(objednavka_id, admin, db)
