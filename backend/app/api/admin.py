@@ -10,8 +10,11 @@ Povolené přechody stavů (terminal stavy dorucena/stornovana už ne):
     zaplacena  → odeslana   | stornovana
     odeslana   → dorucena
 """
+from datetime import date, datetime, time, timedelta
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -30,13 +33,16 @@ from ..models import (
     ZpusobDopravy,
 )
 from ..schemas import (
+    AdminOrderDetail,
     AdminOrderOut,
+    AdminZakaznikBrief,
     OrderDetail,
     Page,
     StatusUpdateRequest,
 )
 from ..security import get_current_admin
 from ..timeutil import utc_now_naive
+from ._search import like_pattern
 from .orders import _detail
 
 router = APIRouter(prefix="/admin", tags=["Administrace"])
@@ -50,21 +56,86 @@ POVOLENE_PRECHODY: dict[StavObjednavky, set[StavObjednavky]] = {
 }
 
 
+SortOption = Literal[
+    "id_desc",
+    "id_asc",
+    "cena_desc",
+    "cena_asc",
+    "vytvoreno_desc",
+    "vytvoreno_asc",
+]
+
+# Řazení vždy s konečnou pojistkou podle id – jinak by MySQL při shodných
+# hodnotách mohl stránkovat nestabilně.
+_SORTS: dict[str, tuple] = {
+    "id_desc": (Objednavka.objednavka_id.desc(),),
+    "id_asc": (Objednavka.objednavka_id.asc(),),
+    "cena_desc": (Objednavka.celkova_cena.desc(), Objednavka.objednavka_id.desc()),
+    "cena_asc": (Objednavka.celkova_cena.asc(), Objednavka.objednavka_id.asc()),
+    "vytvoreno_desc": (Objednavka.vytvoreno.desc(), Objednavka.objednavka_id.desc()),
+    "vytvoreno_asc": (Objednavka.vytvoreno.asc(), Objednavka.objednavka_id.asc()),
+}
+
+
+def _filtry(
+    stav: StavObjednavky | None,
+    q: str | None,
+    od: date | None,
+    do: date | None,
+) -> list:
+    """Společné filtry pro počet i stránkovaný výpis. `q` hledá číslo
+    objednávky (čistě numerický vstup) nebo jméno/příjmení/e-mail zákazníka.
+    Data jsou filtrována na naivní UTC – stejné časování jako celý backend."""
+    if od is not None and do is not None and od > do:
+        raise HTTPException(status_code=400, detail="Počáteční datum je po koncovém.")
+    filtry = []
+    if stav is not None:
+        filtry.append(Objednavka.stav == stav)
+    if od is not None:
+        filtry.append(Objednavka.vytvoreno >= datetime.combine(od, time.min))
+    if do is not None:
+        filtry.append(Objednavka.vytvoreno < datetime.combine(do + timedelta(days=1), time.min))
+    if q:
+        term = q.strip()
+        podm = [
+            func.lower(Zakaznik.jmeno).like(like_pattern(term)),
+            func.lower(Zakaznik.prijmeni).like(like_pattern(term)),
+            func.lower(Zakaznik.email).like(like_pattern(term)),
+        ]
+        if term.isdigit():
+            podm.insert(0, Objednavka.objednavka_id == int(term))
+        filtry.append(or_(*podm))
+    return filtry
+
+
 @router.get("/orders", response_model=Page[AdminOrderOut])
 def list_orders(
     stav: StavObjednavky | None = Query(None, description="Filtr podle stavu"),
+    q: str | None = Query(
+        None,
+        min_length=1,
+        max_length=120,
+        description="číslo objednávky nebo jméno / e-mail zákazníka",
+    ),
+    od: date | None = Query(None, description="Vytvořeno od (včetně dne, YYYY-MM-DD)"),
+    do_: date | None = Query(None, alias="do", description="Vytvořeno do (včetně dne, YYYY-MM-DD)"),
+    sort: SortOption = Query("id_desc", description="Způsob řazení"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     _: Uzivatel = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> Page[AdminOrderOut]:
-    """Paginovaný přehled všech objednávek + jméno zákazníka a dopravce."""
-    filters = []
-    if stav is not None:
-        filters.append(Objednavka.stav == stav)
+    """Paginovaný přehled všech objednávek + jméno zákazníka a dopravce.
+    Nově i fulltextové hledání, datumové okno a volba řazení."""
+    filtry = _filtry(stav, q, od, do_)
 
+    # počet řádků – JOINy jsou 1:1 (zakazník, doprava), takže count sedí
     total = db.execute(
-        select(func.count()).select_from(Objednavka).where(*filters)
+        select(func.count())
+        .select_from(Objednavka)
+        .join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
+        .join(ZpusobDopravy, Objednavka.doprava_id == ZpusobDopravy.doprava_id)
+        .where(*filtry)
     ).scalar_one()
 
     radky = db.execute(
@@ -82,7 +153,7 @@ def list_orders(
         .join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
         .join(ZpusobDopravy, Objednavka.doprava_id == ZpusobDopravy.doprava_id)
         .outerjoin(PolozkaObjednavky, Objednavka.objednavka_id == PolozkaObjednavky.objednavka_id)
-        .where(*filters)
+        .where(*filtry)
         .group_by(
             Objednavka.objednavka_id,
             Objednavka.vytvoreno,
@@ -93,7 +164,7 @@ def list_orders(
             Zakaznik.email,
             ZpusobDopravy.nazev,
         )
-        .order_by(Objednavka.objednavka_id.desc())
+        .order_by(*_SORTS[sort])
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
@@ -116,17 +187,32 @@ def list_orders(
     return Page[AdminOrderOut](items=items, total=total, page=page, page_size=page_size, pages=pages)
 
 
-@router.get("/orders/{objednavka_id}", response_model=OrderDetail)
+@router.get("/orders/{objednavka_id}", response_model=AdminOrderDetail)
 def admin_order_detail(
     objednavka_id: int,
     _: Uzivatel = Depends(get_current_admin),
     db: Session = Depends(get_db),
-) -> OrderDetail:
-    """Detail libovolné objednávky pro administrátora (včetně historie)."""
+) -> AdminOrderDetail:
+    """Detail libovolné objednávky pro administrátora (včetně historie
+    stavů a údajů o zákazníkovi – ty zákaznické API nikdy nevrací)."""
     objednavka = db.get(Objednavka, objednavka_id)
     if objednavka is None:
         raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
-    return _detail(db, objednavka)
+    zakaznik = db.get(Zakaznik, objednavka.zakaznik_id)
+    brief = (
+        AdminZakaznikBrief(
+            zakaznik_id=zakaznik.zakaznik_id,
+            jmeno=zakaznik.jmeno,
+            prijmeni=zakaznik.prijmeni,
+            email=zakaznik.email,
+            telefon=zakaznik.telefon,
+            aktivni=bool(zakaznik.aktivni),
+        )
+        if zakaznik is not None
+        else None
+    )
+    detail = _detail(db, objednavka)
+    return AdminOrderDetail(**detail.model_dump(), zakaznik=brief)
 
 
 @router.patch("/orders/{objednavka_id}/status", response_model=OrderDetail)

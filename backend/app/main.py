@@ -12,7 +12,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from .api import admin, auth, cart, health, meta, orders, products
+from .api import (
+    admin,
+    admin_customers,
+    admin_dashboard,
+    admin_products,
+    auth,
+    cart,
+    health,
+    meta,
+    orders,
+    products,
+)
 from .config import get_settings
 
 logging.basicConfig(
@@ -62,6 +73,9 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(cart.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(admin_dashboard.router, prefix="/api")
+app.include_router(admin_customers.router, prefix="/api")
+app.include_router(admin_products.router, prefix="/api")
 
 
 @app.exception_handler(SQLAlchemyError)
