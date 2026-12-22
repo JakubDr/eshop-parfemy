@@ -9,14 +9,14 @@ import {
   POVOLENE_PRECHODY,
   STAV_OBJEDNAVKY_LABEL,
   STAV_PLATBY_LABEL,
-  type OrderDetail,
+  type AdminOrderDetail,
   type StavObjednavky,
 } from "../types";
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { isAdmin, status } = useAuth();
-  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -74,8 +74,8 @@ export default function AdminOrderDetailPage() {
   return (
     <>
       <div className="admin__head">
-        <Link to="/admin" className="detail__back">
-          ← Zpět na přehled
+        <Link to="/admin/objednavky" className="detail__back">
+          ← Zpět na objednávky
         </Link>
         <h1 className="order__title">
           Objednávka #{order.objednavka_id}
@@ -156,7 +156,27 @@ export default function AdminOrderDetailPage() {
         <aside className="order__side">
           <section className="order__block">
             <h2>Zákazník</h2>
-            <p className="order__muted">Zákazník #{order.zakaznik_id}</p>
+            {order.zakaznik ? (
+              <>
+                <p className="order__muted">
+                  <strong>
+                    <Link to={`/admin/zakaznici/${order.zakaznik.zakaznik_id}`}>
+                      {order.zakaznik.jmeno} {order.zakaznik.prijmeni}
+                    </Link>
+                  </strong>{" "}
+                  <span className={`pill ${order.zakaznik.aktivni ? "pill--zaplacena" : "pill--neaktivni"}`}>
+                    {order.zakaznik.aktivni ? "aktivní" : "neaktivní"}
+                  </span>
+                </p>
+                <p className="order__muted">{order.zakaznik.email}</p>
+                {order.zakaznik.telefon ? <p className="order__muted">Telefon: {order.zakaznik.telefon}</p> : null}
+              </>
+            ) : (
+              <p className="order__muted">Zákazník #{order.zakaznik_id} nemá dohledaný profil.</p>
+            )}
+            <p className="order__muted">
+              <strong>Doručení:</strong>
+            </p>
             <p className="order__addr">
               {order.dorucovaci_ulice}
               <br />

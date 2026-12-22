@@ -12,10 +12,21 @@
 import { getToken } from "./tokenStore";
 import type {
   AdminOrder,
+  AdminOrderDetail,
+  AdminPohyb,
+  AdminPrehled,
+  AdminProdukt,
+  AdminProduktDetail,
+  AdminSortObjednavek,
+  AdminSortProduktu,
+  AdminSortZakazniku,
+  AdminZakaznik,
+  AdminZakaznikDetail,
   Brand,
   Cart,
   Category,
   CheckoutPayload,
+  Koncentrace,
   Filters,
   HealthResponse,
   LoginPayload,
@@ -27,7 +38,9 @@ import type {
   RegisterPayload,
   ShippingMethod,
   StavObjednavky,
+  StavZasoby,
   TokenResponse,
+  TypPohybu,
   User,
 } from "./types";
 
@@ -249,10 +262,18 @@ export function fetchMyOrder(objednavkaId: number, signal?: AbortSignal): Promis
   return requestJson<OrderDetail>(`/api/orders/${objednavkaId}`, { auth: true, signal });
 }
 
-/* === administrace (fáze 2) ============================================= */
+/* === administrace – objednávky (fáze 2, rozšíření fáze 7) ============ */
 
 export function fetchAdminOrders(
-  params: { stav?: StavObjednavky; page?: number; page_size?: number },
+  params: {
+    stav?: StavObjednavky;
+    q?: string;
+    od?: string;
+    do?: string;
+    sort?: AdminSortObjednavek;
+    page?: number;
+    page_size?: number;
+  },
   signal?: AbortSignal,
 ): Promise<Page<AdminOrder>> {
   return requestJson<Page<AdminOrder>>("/api/admin/orders", {
@@ -262,19 +283,160 @@ export function fetchAdminOrders(
   });
 }
 
-export function fetchAdminOrder(objednavkaId: number): Promise<OrderDetail> {
-  return requestJson<OrderDetail>(`/api/admin/orders/${objednavkaId}`, { auth: true });
+export function fetchAdminOrder(objednavkaId: number): Promise<AdminOrderDetail> {
+  return requestJson<AdminOrderDetail>(`/api/admin/orders/${objednavkaId}`, { auth: true });
 }
 
 export function updateOrderStatus(
   objednavkaId: number,
   stav: StavObjednavky,
   poznamka?: string | null,
-): Promise<OrderDetail> {
-  return requestJson<OrderDetail>(`/api/admin/orders/${objednavkaId}/status`, {
+): Promise<AdminOrderDetail> {
+  return requestJson<AdminOrderDetail>(`/api/admin/orders/${objednavkaId}/status`, {
     method: "PATCH",
     body: { stav, poznamka: poznamka ?? null },
     auth: true,
+  });
+}
+
+/* === administrace – přehled (fáze 7) =================================== */
+
+export function fetchAdminPrehled(
+  params: { od?: string; do?: string } = {},
+  signal?: AbortSignal,
+): Promise<AdminPrehled> {
+  return requestJson<AdminPrehled>("/api/admin/prehled", { params, auth: true, signal });
+}
+
+/* === administrace – zákazníci (fáze 7) ================================ */
+
+export function fetchAdminCustomers(
+  params: { q?: string; sort?: AdminSortZakazniku; page?: number; page_size?: number },
+  signal?: AbortSignal,
+): Promise<Page<AdminZakaznik>> {
+  return requestJson<Page<AdminZakaznik>>("/api/admin/customers", {
+    params: { ...params },
+    auth: true,
+    signal,
+  });
+}
+
+export function fetchAdminCustomer(zakaznikId: number): Promise<AdminZakaznikDetail> {
+  return requestJson<AdminZakaznikDetail>(`/api/admin/customers/${zakaznikId}`, { auth: true });
+}
+
+/** Upravit lze jen jméno, příjmení a telefon – e-mail/role se měnit nedají. */
+export function updateAdminCustomer(
+  zakaznikId: number,
+  payload: { jmeno?: string; prijmeni?: string; telefon?: string | null },
+): Promise<AdminZakaznikDetail> {
+  return requestJson<AdminZakaznikDetail>(`/api/admin/customers/${zakaznikId}`, {
+    method: "PATCH",
+    body: payload,
+    auth: true,
+  });
+}
+
+/** Deaktivace okamžitě zabíjí i dříve vydané tokeny zákazníka. */
+export function deactivateAdminCustomer(zakaznikId: number): Promise<AdminZakaznikDetail> {
+  return requestJson<AdminZakaznikDetail>(`/api/admin/customers/${zakaznikId}/deactivate`, {
+    method: "POST",
+    auth: true,
+  });
+}
+
+export function activateAdminCustomer(zakaznikId: number): Promise<AdminZakaznikDetail> {
+  return requestJson<AdminZakaznikDetail>(`/api/admin/customers/${zakaznikId}/activate`, {
+    method: "POST",
+    auth: true,
+  });
+}
+
+/* === administrace – produkty a sklad (fáze 7) ========================= */
+
+export interface AdminProduktCreatePayload {
+  nazev: string;
+  znacka_id: number;
+  kategorie_id: number;
+  koncentrace: Koncentrace;
+  objem_ml: number;
+  cena: number;
+  popis?: string | null;
+  pocetni_zasoba: number;
+}
+
+export interface AdminProduktPatchPayload {
+  nazev?: string;
+  popis?: string | null;
+  cena?: number;
+  koncentrace?: Koncentrace;
+  objem_ml?: number;
+  znacka_id?: number;
+  kategorie_id?: number;
+}
+
+export function fetchAdminProducts(
+  params: {
+    q?: string;
+    znacka_id?: number;
+    kategorie_id?: number;
+    zasoba?: StavZasoby;
+    sort?: AdminSortProduktu;
+    page?: number;
+    page_size?: number;
+  },
+  signal?: AbortSignal,
+): Promise<Page<AdminProdukt>> {
+  return requestJson<Page<AdminProdukt>>("/api/admin/products", {
+    params: { ...params },
+    auth: true,
+    signal,
+  });
+}
+
+export function fetchAdminProduct(parfemId: number): Promise<AdminProduktDetail> {
+  return requestJson<AdminProduktDetail>(`/api/admin/products/${parfemId}`, { auth: true });
+}
+
+export function createAdminProduct(payload: AdminProduktCreatePayload): Promise<AdminProduktDetail> {
+  return requestJson<AdminProduktDetail>("/api/admin/products", {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+}
+
+export function updateAdminProduct(
+  parfemId: number,
+  payload: AdminProduktPatchPayload,
+): Promise<AdminProduktDetail> {
+  return requestJson<AdminProduktDetail>(`/api/admin/products/${parfemId}`, {
+    method: "PATCH",
+    body: payload,
+    auth: true,
+  });
+}
+
+/** Ruční změna zásoby – vždy se zapíše podepsaný pohyb do ledgeru. */
+export function adjustAdminStock(
+  parfemId: number,
+  payload: { zmena: number; dovod: string },
+): Promise<AdminProduktDetail> {
+  return requestJson<AdminProduktDetail>(`/api/admin/products/${parfemId}/stock`, {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+}
+
+export function fetchAdminStockPohyby(
+  params: { parfem_id?: number; typ?: TypPohybu; page?: number; page_size?: number },
+  signal?: AbortSignal,
+): Promise<Page<AdminPohyb>> {
+  return requestJson<Page<AdminPohyb>>("/api/admin/stock/pohyby", {
+    params: { ...params },
+    auth: true,
+    signal,
   });
 }
 
@@ -313,6 +475,21 @@ export const czDateTime = new Intl.DateTimeFormat("cs-CZ", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+/** Formát čistého datumu podle cs-CZ (např. 12. 11. 2026) – pole `den` z denní řady. */
+export const czDateOnly = new Intl.DateTimeFormat("cs-CZ", {
+  day: "numeric",
+  month: "numeric",
+  year: "numeric",
+});
+
+/**
+ * Datum bez času (YYYY-MM-DD) z přehledu – parsování přes `T00:00:00Z`,
+ * aby JS neposunul datum podle lokální časové zóny.
+ */
+export function formatUtcDate(isoDate: string): string {
+  return czDateOnly.format(new Date(`${isoDate}T00:00:00Z`));
+}
 
 /**
  * Naivní UTC cas z backendu (ISO bez offsetu, např. `2026-11-12T14:30:00`).

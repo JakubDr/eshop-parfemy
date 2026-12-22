@@ -1,17 +1,36 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { czk, fetchAdminOrders, formatUtcNaive } from "../api";
 import { useAuth } from "../auth";
 import { cetnost } from "../cz";
 import { ErrorBox, LoadingBox } from "../components/Status";
-import { STAV_OBJEDNAVKY_LABEL, type AdminOrder, type StavObjednavky } from "../types";
+import {
+  ADMIN_SORT_OBJEDNAVEK_LABEL,
+  STAV_OBJEDNAVKY_LABEL,
+  type AdminOrder,
+  type AdminSortObjednavek,
+  type StavObjednavky,
+} from "../types";
 
 const STAVY = Object.keys(STAV_OBJEDNAVKY_LABEL) as StavObjednavky[];
+const SORTY = Object.keys(ADMIN_SORT_OBJEDNAVEK_LABEL) as AdminSortObjednavek[];
 const PAGE_SIZE = 20;
+
+/** Aplikované filtry – mění se teprve po odeslání formuláře. */
+interface Filtry {
+  stav: StavObjednavky | "";
+  q: string;
+  od: string;
+  do: string;
+  sort: AdminSortObjednavek;
+}
+
+const VYCHOZI_FILTRY: Filtry = { stav: "", q: "", od: "", do: "", sort: "id_desc" };
 
 export default function AdminOrdersPage() {
   const { isAdmin, status } = useAuth();
-  const [stav, setStav] = useState<StavObjednavky | "">("");
+  const [filtry, setFiltry] = useState<Filtry>(VYCHOZI_FILTRY);
+  const [draft, setDraft] = useState<Filtry>(VYCHOZI_FILTRY);
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
 
@@ -22,7 +41,11 @@ export default function AdminOrdersPage() {
     setError(null);
     try {
       const res = await fetchAdminOrders({
-        stav: stav === "" ? undefined : stav,
+        stav: filtry.stav === "" ? undefined : filtry.stav,
+        q: filtry.q.trim() || undefined,
+        od: filtry.od || undefined,
+        do: filtry.do || undefined,
+        sort: filtry.sort,
         page,
         page_size: PAGE_SIZE,
       });
@@ -30,7 +53,7 @@ export default function AdminOrdersPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Načtení objednávek se nepovedlo.");
     }
-  }, [stav, page]);
+  }, [filtry, page]);
 
   useEffect(() => {
     if (status === "authed" && isAdmin) nacteni().catch(() => undefined);
@@ -39,7 +62,7 @@ export default function AdminOrdersPage() {
   if (!isAdmin) {
     return (
       <div className="gate">
-        <h1>Administrace</h1>
+        <h1>Administrace objednávek</h1>
         <p>Tato stránka je vyhrazená administrátorům. Přihlaste se účtem s rolí administrátor.</p>
         <Link to="/prihlaseni" className="btn btn--gold">
           Přihlásit se
@@ -49,26 +72,46 @@ export default function AdminOrdersPage() {
   }
 
   const zmenStav = (next: StavObjednavky | "") => {
-    setStav(next);
+    const pristi = { ...filtry, stav: next };
+    setFiltry(pristi);
+    setDraft(pristi);
     setPage(1);
   };
+
+  const odeslat = (e: FormEvent) => {
+    e.preventDefault();
+    setFiltry(draft);
+    setPage(1);
+  };
+
+  const vynuceni = (e: FormEvent) => {
+    e.preventDefault();
+    setFiltry(VYCHOZI_FILTRY);
+    setDraft(VYCHOZI_FILTRY);
+    setPage(1);
+  };
+
+  const jeCisteny =
+    filtry.q !== "" || filtry.od !== "" || filtry.do !== "" || filtry.sort !== "id_desc" || filtry.stav !== "";
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Administrace objednávek</h1>
+          <h1>Objednávky</h1>
           <p>
-            {data ? `${cetnost(data.total, "objednávka", "objednávky", "objednávek")} celkem` : "…"} · strana {page} / {data?.pages ?? 1}
+            {data
+              ? `${cetnost(data.total, "objednávka", "objednávky", "objednávek")} celkem${jeCisteny ? " po filtrování" : ""} · strana ${page} / ${data.pages}`
+              : "…"}
           </p>
         </div>
       </div>
 
-      <div className="admin-bar">
+      <form className="admin-bar" onSubmit={odeslat} aria-label="Filtr objednávek">
         <div className="admin-filter" role="radiogroup" aria-label="Filtr podle stavu">
           <button
             type="button"
-            className={`chip ${stav === "" ? "is-active" : ""}`}
+            className={`chip ${filtry.stav === "" ? "is-active" : ""}`}
             onClick={() => zmenStav("")}
           >
             vše
@@ -77,17 +120,60 @@ export default function AdminOrdersPage() {
             <button
               key={s}
               type="button"
-              className={`chip ${stav === s ? "is-active" : ""}`}
+              className={`chip ${filtry.stav === s ? "is-active" : ""}`}
               onClick={() => zmenStav(s)}
             >
               {STAV_OBJEDNAVKY_LABEL[s]}
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReload((r) => r + 1)}>
-          Obnovit
-        </button>
-      </div>
+        <div className="admin-filter">
+          <label className="field">
+            <span>Hledat (číslo, jméno nebo e-mail)</span>
+            <input
+              type="search"
+              value={draft.q}
+              maxLength={120}
+              placeholder="např. 12 nebo Nováková"
+              onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Vytvořeno od</span>
+            <input
+              type="date"
+              value={draft.od}
+              max={draft.do || undefined}
+              onChange={(e) => setDraft({ ...draft, od: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Vytvořeno do</span>
+            <input
+              type="date"
+              value={draft.do}
+              min={draft.od || undefined}
+              onChange={(e) => setDraft({ ...draft, do: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Řadit</span>
+            <select value={draft.sort} onChange={(e) => setDraft({ ...draft, sort: e.target.value as AdminSortObjednavek })}>
+              {SORTY.map((s) => (
+                <option key={s} value={s}>
+                  {ADMIN_SORT_OBJEDNAVEK_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="btn btn--gold btn--sm">
+            Filtrat
+          </button>
+          <button type="reset" className="btn btn--ghost btn--sm" onClick={vynuceni}>
+            Vymazat filtry
+          </button>
+        </div>
+      </form>
 
       {error ? <ErrorBox error={error} onRetry={() => setReload((r) => r + 1)} /> : null}
       {!data && !error ? <LoadingBox text="Načítám objednávky…" /> : null}
@@ -96,7 +182,7 @@ export default function AdminOrdersPage() {
         data.items.length === 0 ? (
           <div className="gate">
             <h2>Žádné objednávky neodpovídají filtru</h2>
-            <p>Zvolte jiný stav nebo zrušte filtr tlačítkem „vše“.</p>
+            <p>Změňte stav, hledaný výraz nebo období – nebo zrušte filtr tlačítkem „vše“.</p>
           </div>
         ) : (
           <table className="admin-table">
@@ -131,7 +217,7 @@ export default function AdminOrdersPage() {
                     <span className={`pill pill--${o.stav}`}>{STAV_OBJEDNAVKY_LABEL[o.stav]}</span>
                   </td>
                   <td>
-                    <Link to={`/admin/objednavka/${o.objednavka_id}`} className="btn btn--ghost btn--sm">
+                    <Link to={`/admin/objednavky/${o.objednavka_id}`} className="btn btn--ghost btn--sm">
                       Detail
                     </Link>
                   </td>
