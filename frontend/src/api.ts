@@ -65,6 +65,7 @@ interface RequestOptions {
   body?: unknown;
   params?: Params;
   auth?: boolean;
+  adminSearch?: string;
   signal?: AbortSignal;
 }
 
@@ -122,6 +123,8 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
+  // Jména a e-maily nepatří do URL v přístupovém logu proxy.
+  if (options.adminSearch) headers["X-Admin-Search"] = encodeURIComponent(options.adminSearch);
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) {
     const token = getToken();
@@ -276,8 +279,10 @@ export function fetchAdminOrders(
   },
   signal?: AbortSignal,
 ): Promise<Page<AdminOrder>> {
+  const { q, ...filters } = params;
   return requestJson<Page<AdminOrder>>("/api/admin/orders", {
-    params: { ...params },
+    params: filters,
+    adminSearch: q,
     auth: true,
     signal,
   });
@@ -314,8 +319,10 @@ export function fetchAdminCustomers(
   params: { q?: string; sort?: AdminSortZakazniku; page?: number; page_size?: number },
   signal?: AbortSignal,
 ): Promise<Page<AdminZakaznik>> {
+  const { q, ...filters } = params;
   return requestJson<Page<AdminZakaznik>>("/api/admin/customers", {
-    params: { ...params },
+    params: filters,
+    adminSearch: q,
     auth: true,
     signal,
   });

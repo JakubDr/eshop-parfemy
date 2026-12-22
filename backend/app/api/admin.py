@@ -41,7 +41,7 @@ from ..schemas import (
 )
 from ..security import get_current_admin
 from ..timeutil import utc_now_naive
-from ._search import like_pattern
+from ._search import customer_search, like_pattern
 from .orders import _detail
 
 router = APIRouter(prefix="/admin", tags=["Administrace"])
@@ -112,12 +112,7 @@ def _filtry(
 @router.get("/orders", response_model=Page[AdminOrderOut])
 def list_orders(
     stav: StavObjednavky | None = Query(None, description="Filtr podle stavu"),
-    q: str | None = Query(
-        None,
-        min_length=1,
-        max_length=120,
-        description="číslo objednávky nebo jméno / e-mail zákazníka",
-    ),
+    q: str | None = Depends(customer_search),
     od: date | None = Query(None, description="Vytvořeno od (včetně dne, YYYY-MM-DD)"),
     do_: date | None = Query(None, alias="do", description="Vytvořeno do (včetně dne, YYYY-MM-DD)"),
     sort: SortOption = Query("id_desc", description="Způsob řazení"),

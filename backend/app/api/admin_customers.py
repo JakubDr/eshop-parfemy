@@ -27,7 +27,7 @@ from ..schemas import (
     Page,
 )
 from ..security import get_current_admin
-from ._search import like_pattern
+from ._search import customer_search, like_pattern
 
 router = APIRouter(prefix="/admin/customers", tags=["Administrace – zákazníci"])
 
@@ -133,7 +133,7 @@ def _spolecny_zaklad(filtry: list):
 
 @router.get("", response_model=Page[AdminZakaznikOut])
 def list_customers(
-    q: str | None = Query(None, min_length=1, max_length=120, description="jméno, příjmení nebo e-mail"),
+    q: str | None = Depends(customer_search),
     sort: SortOption = Query("registrace_desc", description="Způsob řazení"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),

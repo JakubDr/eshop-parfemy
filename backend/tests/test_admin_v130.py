@@ -704,3 +704,17 @@ def test_storno_pres_limit_je_atomicke(client, admin, zakaznik):
     assert r.status_code == 409
     assert client.get("/api/admin/products/1", headers=h).json()["skladem"] == 17
     assert client.get(f"/api/admin/orders/{oid}", headers=h).json()["stav"] == "nova"
+
+
+@pytest.mark.parametrize("route", ["customers", "orders"])
+def test_hledani_bez_osobnich_udaju_v_url(client, admin, route):
+    from urllib.parse import quote
+
+    url = "/api/admin/" + route
+    h = {**admin["hlicky"], "X-Admin-Search": quote("Novák")}
+    r = client.get(url, headers=h)
+    assert r.status_code == 200 and r.json()["total"] == 1
+    assert "no-store" in r.headers["cache-control"]
+    assert client.get(url + "?q=Jan", headers=h).status_code == 422
+    h["X-Admin-Search"] = "a" * 121
+    assert client.get(url, headers=h).status_code == 422

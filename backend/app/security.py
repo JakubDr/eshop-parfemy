@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -98,8 +98,9 @@ def get_current_user(
     return user
 
 
-def get_current_admin(user: Uzivatel = Depends(get_current_user)) -> Uzivatel:
+def get_current_admin(response: Response, user: Uzivatel = Depends(get_current_user)) -> Uzivatel:
     """Druhá pojistka: role musí být `admin` – rozhodnuto výhradně na backendu."""
+    response.headers["Cache-Control"] = "private, no-store"
     if user.role != UzivatelRole.admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
