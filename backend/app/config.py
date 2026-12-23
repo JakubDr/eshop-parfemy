@@ -11,10 +11,11 @@ Proměnné (Compose prefixuje stejne nazvy):
 """
 import logging
 import secrets
+from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
-from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("eshop.config")
@@ -22,7 +23,7 @@ logger = logging.getLogger("eshop.config")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
 
     demo_payments: bool = False
@@ -30,15 +31,20 @@ class Settings(BaseSettings):
     public_url: str = ""
     mail_from: str = "velora@example.invalid"
     smtp_host: str = ""
-    smtp_port: int = 465
-    smtp_user: str = ""
-    smtp_password: str = ""
+    smtp_port: int = Field(default=465, ge=1, le=65535)
+    smtp_user: str = Field(default="", repr=False)
+    smtp_password: str = Field(default="", repr=False)
 
     def over_postu(self):
         if self.mail_mode == "disabled":
             return
-        url = urlsplit(self.public_url)
+        try:
+            url = urlsplit(self.public_url)
+            port = url.port
+        except ValueError:
+            raise RuntimeError("Neplatná adresa PUBLIC_URL.") from None
         if (not url.hostname or url.username is not None or url.password is not None
+                or port == 0 or url.netloc.endswith(":")
                 or url.path or url.query or url.fragment or "\\" in self.public_url
                 or any(c.isspace() for c in self.public_url)
                 or self.public_url != f"{url.scheme}://{url.netloc}"
@@ -50,18 +56,19 @@ class Settings(BaseSettings):
                 raise RuntimeError("SMTP vyžaduje HTTPS, server, odesílatele a přihlášení.")
         elif url.hostname not in ("127.0.0.1", "localhost", "::1"):
             raise RuntimeError("Lokální zachycení vyžaduje místní PUBLIC_URL.")
+
     db_host: str = "db"            # v Docker síti má MySQL service jméno `db`
     db_port: int = 3306            # Interní port kontejneru (ne hostitelský 3307!)
     db_name: str = "eshop_parfemy"
     db_user: str = "eshop_app"
-    db_password: str = ""          # Jen z .env / Secretu, nikdy ne do kódu
+    db_password: str = Field(default="", repr=False)
     cors_origins: str = "http://localhost:5173"
 
     # --- autentizace (JWT) -------------------------------------------------
     # Tajný klíč pro podepisování tokenů – POUZE z prostředí (Secret v K8s).
     # Kdyz není nastaven, vygeneruje se dočasný klíč (tokeny pak přežijí jen
     # běh procesu – to je záměrně bezpečnější default než sdílené heslo v kódu).
-    jwt_secret_key: str = ""
+    jwt_secret_key: str = Field(default="", repr=False)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 720  # 12 hodin – rozumná délka pro session bez „věčného“ tokenu
 

@@ -108,6 +108,8 @@ def zadost(data: Zadost, request: Request, db: Session = Depends(get_db)):
 def obnovit(data: Reset, request: Request, db: Session = Depends(get_db)):
     omez(db, "reset-ip", klient(request), 20)
     chyba = HTTPException(400, "Odkaz již není platný. Požádejte o nový.")
+    if get_settings().mail_mode == "disabled":
+        raise chyba
     hledany = otisk(data.kod)
     uid = db.scalar(select(EmailUdalost.uzivatel_id).where(EmailUdalost.otisk == hledany))
     if not uid:

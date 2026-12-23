@@ -4,7 +4,10 @@ import re
 import secrets
 import subprocess
 import sys
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 import pymysql
 from alembic import command
@@ -29,6 +32,15 @@ def snapshot(conn, tabulky=None):
     return data
 
 
+def priprav_legacy(tmp):
+    # Oba backendy poběží vedle sebe jako různé Python balíčky, bez změny větve.
+    data = subprocess.check_output(["git", "archive", "--format=zip", "--prefix=legacy/",
+                                    "c58d1c4:backend/app"], cwd=ROOT)
+    with ZipFile(BytesIO(data)) as archiv:
+        archiv.extractall(tmp)
+    sys.path.insert(0, tmp)
+
+
 def main():
     db = subprocess.check_output(
         [sys.executable, str(ROOT / "qa/scripts/load-audit-db.py")], text=True
@@ -36,8 +48,15 @@ def main():
     if not re.fullmatch(r"qa_v140_audit_[0-9a-f]{16}", db):
         raise SystemExit("Neplatný lokální cíl")
     os.environ.update(DB_HOST="127.0.0.1", DB_PORT="13306", DB_NAME=db,
-                      DB_USER="root", DB_PASSWORD="", MAIL_MODE="disabled")
-    from app.security import hash_heslo, overeni_hesla
+                      DB_USER="root", DB_PASSWORD="", MAIL_MODE="disabled",
+                      JWT_SECRET_KEY=secrets.token_urlsafe(48))
+    from fastapi.security import HTTPAuthorizationCredentials
+    from legacy.api import auth as stare_auth, orders as stare_obj
+    from legacy.db import SessionLocal as StaraSession
+    from legacy.schemas import LoginRequest
+    from app.api import orders
+    from app.db import SessionLocal
+    from app.security import get_current_user, hash_heslo, overeni_hesla
 
     cfg = Config("alembic.ini")
     command.stamp(cfg, "0001_baseline")
@@ -49,6 +68,9 @@ def main():
             c.execute("INSERT INTO uzivatel(zakaznik_id,email,heslo_hash,role,aktivni,posledni_prihlaseni) "
                       "SELECT zakaznik_id,'audit@example.com',%s,'zakaznik',1,UTC_TIMESTAMP() "
                       "FROM zakaznik ORDER BY zakaznik_id LIMIT 1", (hash_heslo(hodnota),))
+        login = LoginRequest(email="audit@example.com", heslo=hodnota)
+        with StaraSession() as s:
+            puvodni_relace = stare_auth.login(login, s)
         puvodni = snapshot(conn)
         assert len(puvodni) == 14 and len(puvodni["uzivatel"]) == 1
         for rev in ("0004_checkout", "0005_security"):
@@ -67,8 +89,20 @@ def main():
             print(rev, "zachovano", sum(map(len, puvodni.values())), "radku,", len(puvodni), "tabulek")
             puvodni = po
         assert {"email_udalost", "limit_pozadavku", "kosik_hosta"} <= puvodni.keys()
+        oid = puvodni["objednavka"][0][0]
+        with SessionLocal() as s, StaraSession() as stara:
+            hlavicka = HTTPAuthorizationCredentials(scheme="Bearer", credentials=puvodni_relace.token)
+            assert get_current_user(hlavicka, s).email == login.email
+            nova = orders._detail(s, s.get(orders.Objednavka, oid))
+            stara_obj = stare_obj._detail(stara, stara.get(stare_obj.Objednavka, oid))
+            assert nova.celkova_cena == stara_obj.celkova_cena
+            assert nova.polozky and len(nova.polozky) == len(stara_obj.polozky)
+            assert stare_auth.login(login, stara).user.email == login.email
+            print("1.3.0 a 8E: prihlaseni, puvodni relace a objednavka OK")
     print(db)
 
 
 if __name__ == "__main__":
-    main()
+    with TemporaryDirectory() as tmp:
+        priprav_legacy(tmp)
+        main()

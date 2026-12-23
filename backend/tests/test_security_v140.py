@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.mail import zpracuj
 from app.models import EmailUdalost, Parfem, Uzivatel, UzivatelRole
-from app.outbox import OBNOVA, zarad
+from app.outbox import OBNOVA, otisk, zarad
 from app.timeutil import utc_now_naive
 from conftest import _TEST_HESLO, checkout, pridat_do_kosiku
 
@@ -170,3 +170,39 @@ def test_rollback(session, posta):
     session.flush()
     session.rollback()
     assert not zpracuj(session, posta)
+
+
+def test_zmena_rusi_i_cekajici_odkazy(client, session, zakaznik, posta, caplog):
+    data = dict(email=zakaznik["email"])
+    client.post(ZADOST, json=data)
+    vyber(session, posta)
+    kod = odkaz(posta)
+    row = session.scalar(select(EmailUdalost))
+    assert row.otisk == otisk(kod)
+    client.post(ZADOST, json=data)
+    zmena = dict(nove(), soucasne=_TEST_HESLO)
+    assert client.post(ZMENA, headers=zakaznik["hlicky"], json=zmena).status_code == 204
+    assert client.post(RESET, json=dict(nove(), kod=kod)).status_code == 400
+    vyber(session, posta)
+    assert len(posta) == 2 and "Změna" in posta[-1]["Subject"]
+    assert all(r.otisk is None for r in session.scalars(select(EmailUdalost)))
+    assert not any(v in caplog.text for v in (kod, otisk(kod), *zmena.values()))
+
+
+def test_izolace_rezimu(session, posta, monkeypatch):
+    s = get_settings()
+    zarad(session, "potvrzeni-registrace", ucet=1)
+    session.commit()
+    monkeypatch.setattr(s, "mail_mode", "local")
+    assert not zpracuj(session, posta)
+    with pytest.raises(RuntimeError):
+        zpracuj(session)
+    for url in ("http://example.com", "http://localhost:90000", "http://localhost/cesta",
+                "http://localhost@127.0.0.1", "http://localhost#odkaz"):
+        monkeypatch.setattr(s, "public_url", url)
+        with pytest.raises(RuntimeError):
+            s.over_postu()
+    monkeypatch.setattr(s, "mail_mode", "smtp")
+    monkeypatch.setattr(s, "public_url", "http://localhost")
+    with pytest.raises(RuntimeError):
+        s.over_postu()
