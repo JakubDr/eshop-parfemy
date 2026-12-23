@@ -13,7 +13,7 @@ import logging
 import secrets
 from functools import lru_cache
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +26,7 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
 
+    secure_cookies: bool = False
     demo_payments: bool = False
     mail_mode: Literal["disabled", "local", "test", "smtp"] = "disabled"
     public_url: str = ""
@@ -77,7 +78,7 @@ class Settings(BaseSettings):
         """DSN pro SQLAlchemy + PyMySQL. `charset=utf8mb4` je nutné kvůli
         diakritice (schema je utf8mb4_0900_ai_ci)."""
         return (
-            f"mysql+pymysql://{self.db_user}:{self.db_password}"
+            f"mysql+pymysql://{quote(self.db_user, safe='')}:{quote(self.db_password, safe='')}"
             f"@{self.db_host}:{self.db_port}/{self.db_name}?charset=utf8mb4"
         )
 
@@ -91,6 +92,8 @@ def get_settings() -> Settings:
     """Nastavení se nacita jen jednou (lru_cache)."""
     s = Settings()
     s.over_postu()
+    if s.secure_cookies and not s.jwt_secret_key.strip():
+        raise RuntimeError("Pro HTTPS nastavte sdílený JWT_SECRET_KEY.")
     if not s.jwt_secret_key:
         s.jwt_secret_key = secrets.token_urlsafe(48)
         # Bez hodnoty klíče – do logů nikdy nepiseme tajné údaje.

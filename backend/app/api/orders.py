@@ -226,6 +226,14 @@ def host_checkout(payload: OrderCreateRequest, request: Request, response: Respo
         raise HTTPException(409, "Platnost košíku vypršela.")
     stmt = select(Objednavka).where(Objednavka.idempotency_klic == payload.idempotency_klic)
     puvodni = db.scalar(stmt)
+    if not puvodni:
+        # Limit potvrdí vlastní transakci. Před checkoutem znovu zamknout
+        # aktuální košík a ověřit, zda mezitím nedoběhl stejný nákup.
+        guest.limit(db, request, "nakup", 5)
+        kosik = guest.najdi(request, db)
+        if not kosik:
+            raise HTTPException(409, "Platnost košíku vypršela.")
+        puvodni = db.scalar(stmt)
     if puvodni:
         doklad = guest.potvrdit(request, response, puvodni.objednavka_id, payload.idempotency_klic)
         over_hosta(puvodni, request, doklad)
@@ -237,7 +245,6 @@ def host_checkout(payload: OrderCreateRequest, request: Request, response: Respo
         raise HTTPException(422, "Vyplňte kontaktní údaje hosta.")
     if sum(kosik.obsah.values()) > 10:
         raise HTTPException(409, "Bez registrace můžete koupit nejvýše 10 kusů najednou.")
-    guest.limit(db, request, "nakup", 5)
     polozky = [PolozkaKosiku(parfem_id=int(k), pocet=v) for k, v in kosik.obsah.items()]
     return vytvor(db, payload, response, polozky, kosik, None, stmt, request)
 

@@ -26,6 +26,7 @@ def test_health_db_down_returns_503(client):
     app_overrides = client.app.dependency_overrides
     app_overrides[get_db] = lambda: BrokenSession()
     try:
+        assert client.get("/api/live").status_code == 200
         r = client.get("/api/health")
         assert r.status_code == 503
         assert "databáze" in r.json()["detail"].lower()

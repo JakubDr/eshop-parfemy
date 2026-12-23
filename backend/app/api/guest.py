@@ -10,8 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import get_db
-from ..limits import klient, povoleno
+from ..limits import klient, omez
 from ..models import Kategorie, KosikHosta, Parfem, PolozkaKosiku, Uzivatel, Znacka
 from ..schemas import CartItemAddRequest, CartItemPatchRequest, CartOut
 from ..security import get_current_user
@@ -32,10 +33,8 @@ _pokusy = defaultdict(deque)
 
 
 def limit(db: Session, request: Request, akce: str, maximum: int):
-    # Sdílený limit na úspěšné zápisy. Původní místní limit zahrnuje
-    # i pokusy ukončené rollbackem, který nesmí uvolnit zámek košíku předčasně.
-    if not povoleno(db, akce, klient(request), maximum):
-        raise HTTPException(429, "Příliš mnoho pokusů. Zkuste to za 15 minut.")
+    # Před zápisy. Čítač musí přežít rollback i na druhé replice.
+    omez(db, akce, klient(request), maximum)
     now = monotonic()
     with _zamek:
         key = (request.client.host if request.client else "", akce)
@@ -60,7 +59,8 @@ def potvrdit(request: Request, response: Response, oid: int, klic: str):
     token = otisk(klic + ":" + request.cookies[_COOKIE])
     response.set_cookie("velora_doklad", token, max_age=3600,
                         path=f"/api/guest/orders/{oid}", httponly=True,
-                        secure=request.url.scheme == "https", samesite="strict")
+                        secure=get_settings().secure_cookies or request.url.scheme == "https",
+                        samesite="strict")
     return otisk(token)
 
 
@@ -70,7 +70,7 @@ def najdi(request: Request, db: Session, lock=True):
         return None
     stmt = select(KosikHosta).where(KosikHosta.otisk == otisk(token),
                                    KosikHosta.platnost > utc_now_naive())
-    return db.scalar(stmt.with_for_update() if lock else stmt)
+    return db.scalar(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt)
 
 
 def obsah(db: Session, kosik: KosikHosta | None):
@@ -115,8 +115,10 @@ def add(request: Request, response: Response, payload: CartItemAddRequest, db: S
         token = secrets.token_urlsafe(32)
         kosik = KosikHosta(otisk=otisk(token), obsah={}, platnost=utc_now_naive() + timedelta(days=7))
         db.add(kosik)
-        response.set_cookie(_COOKIE, token, max_age=604800, path="/api/guest",
-                            httponly=True, secure=request.url.scheme == "https", samesite="strict")
+        response.set_cookie(
+            _COOKIE, token, max_age=604800, path="/api/guest", httponly=True,
+            secure=get_settings().secure_cookies or request.url.scheme == "https", samesite="strict",
+        )
     return uloz(db, kosik, payload.parfem_id, kosik.obsah.get(str(payload.parfem_id), 0) + payload.pocet)
 
 

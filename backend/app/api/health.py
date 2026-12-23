@@ -15,6 +15,12 @@ logger = logging.getLogger("eshop.health")
 router = APIRouter(tags=["Provoz"])
 
 
+@router.get("/live")
+def live() -> dict[str, str]:
+    """Výpadek DB má vyřadit repliku z provozu bez restartu procesu."""
+    return {"status": "ok"}
+
+
 @router.get("/health", response_model=HealthResponse)
 def health(db: Session = Depends(get_db)) -> HealthResponse:
     """Vrati 200 jen kdyz API *a* databaze odpovidaji; jinak 503."""
@@ -24,7 +30,7 @@ def health(db: Session = Depends(get_db)) -> HealthResponse:
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
     except SQLAlchemyError as exc:
         # Logujeme jen technickou chybu – bez citlivych detailu do odpovědi.
-        logger.warning("Kontrola databaze selhala: %s", exc)
+        logger.warning("Kontrola databáze selhala (%s)", type(exc).__name__)
         raise HTTPException(
             status_code=503, detail="Databáze není dostupná – zkuste to později."
         ) from exc

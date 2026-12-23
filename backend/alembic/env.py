@@ -1,11 +1,11 @@
 """Alembic prostredi – jak se generuji a aplikuji migrace.
 
 Dulezite: puvodni schema vznika SQL dumpem (db/initdb). Po jeho importu se
-stav oznaci pomoci `alembic stamp head` a od ted uz vsechny zmeny jdou jen
+stav po kontrole oznaci pomoci `alembic stamp 0001_baseline` a od ted uz vsechny zmeny jdou jen
 touto cestou (autogenerate + upgrade).
 
 Provoz (uvnit backend kontejneru):
-  alembic stamp head        # oznaci soucasny stav dumpu jako "vse aplikovano"
+  alembic stamp 0001_baseline  # pouze cerstvy overeny dump
   alembic revision --autogenerate -m "popis"
   alembic upgrade head
 """
@@ -50,7 +50,7 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     # URL se NECLADA v alembic.ini (kvuli heslum) – sestavime ji az ted z env.
-    config.set_main_option("sqlalchemy.url", _url())
+    config.set_main_option("sqlalchemy.url", _url().replace("%", "%%"))
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

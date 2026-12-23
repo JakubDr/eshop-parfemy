@@ -207,3 +207,12 @@ def test_izolace_rezimu(session, posta, monkeypatch):
     monkeypatch.setattr(s, "public_url", "http://localhost")
     with pytest.raises(RuntimeError):
         s.over_postu()
+
+
+def test_cookie_za_tls_proxy(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "secure_cookies", True)
+    r = client.post("/api/guest/cart/items", headers={"X-Velora": "1"},
+                    json={"parfem_id": 1, "pocet": 1})
+    assert r.status_code == 200
+    flags = r.headers["set-cookie"].lower().split("; ")[1:]
+    assert {"secure", "httponly", "samesite=strict", "path=/api/guest"} <= set(flags)
