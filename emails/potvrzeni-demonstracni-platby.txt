@@ -9,9 +9,7 @@ platba metodou {{ metoda_popis }}.
   Simulovaná částka: {{ castka }}
   Stav: simulace proběhla úspěšně
 
-Toto je pouze školní simulace z platebního prototypu. Žádná banka nic
-nevybírá, žádná karta nebyla zadána a objednávka zůstává ve svém
-skutečném stavu.
+Simulace označila objednávku jako zaplacenou. Žádné peníze se nepřevedly.
 
 Objednávku si prohlédnete na adrese:
 {{ odkaz_detail }}
@@ -19,4 +17,4 @@ Objednávku si prohlédnete na adrese:
 Ve školním demu nelze provést skutečnou platbu.
 
  VELORA · školní demonstrační projekt
-Tento e-mail je pouze ukázka.
+VELORA je školní ukázka e-shopu.

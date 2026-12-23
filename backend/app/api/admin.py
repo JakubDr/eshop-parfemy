@@ -18,6 +18,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..outbox import zarad
 from ..models import (
     HistorieObjednavky,
     Objednavka,
@@ -318,6 +319,10 @@ def zmen_stav(db: Session, objednavka_id: int, payload: StatusUpdateRequest,
             poznamka=payload.poznamka,
         )
         db.add(audit)
+        if kam == StavObjednavky.odeslana:
+            zarad(db, "odeslani-objednavky", objednavka=objednavka_id)
+        elif kam == StavObjednavky.stornovana:
+            zarad(db, "storno-objednavky", objednavka=objednavka_id)
         db.commit()
     except HTTPException:
         db.rollback()

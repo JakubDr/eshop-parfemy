@@ -11,6 +11,7 @@ from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..limits import klient, povoleno
 from ..models import Kategorie, KosikHosta, Parfem, PolozkaKosiku, Uzivatel, Znacka
 from ..schemas import CartItemAddRequest, CartItemPatchRequest, CartOut
 from ..security import get_current_user
@@ -30,8 +31,11 @@ _zamek = Lock()
 _pokusy = defaultdict(deque)
 
 
-def limit(request: Request, akce: str, maximum: int):
-    # Pro jeden lokální proces. Nevěříme klientským hlavičkám s IP.
+def limit(db: Session, request: Request, akce: str, maximum: int):
+    # Sdílený limit na úspěšné zápisy. Původní místní limit zahrnuje
+    # i pokusy ukončené rollbackem, který nesmí uvolnit zámek košíku předčasně.
+    if not povoleno(db, akce, klient(request), maximum):
+        raise HTTPException(429, "Příliš mnoho pokusů. Zkuste to za 15 minut.")
     now = monotonic()
     with _zamek:
         key = (request.client.host if request.client else "", akce)
@@ -107,7 +111,7 @@ def uloz(db, kosik, pid, pocet):
 def add(request: Request, response: Response, payload: CartItemAddRequest, db: Session = Depends(get_db)):
     kosik = najdi(request, db)
     if not kosik:
-        limit(request, "kosik", 60)
+        limit(db, request, "kosik", 60)
         token = secrets.token_urlsafe(32)
         kosik = KosikHosta(otisk=otisk(token), obsah={}, platnost=utc_now_naive() + timedelta(days=7))
         db.add(kosik)

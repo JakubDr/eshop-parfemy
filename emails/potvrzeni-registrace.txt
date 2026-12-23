@@ -13,4 +13,4 @@ Můj účet:          {{ odkaz_ucet }}
 Heslo Vám nikdy neposíláme e-mailem.
 
  VELORA · školní demonstrační projekt
-Tento e-mail je pouze ukázka.
+VELORA je školní ukázka e-shopu.

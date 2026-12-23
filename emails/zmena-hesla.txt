@@ -1,0 +1,12 @@
+PREDMET: Změna hesla k účtu VELORA
+PREVIEW: Bezpečnostní upozornění k Vašemu účtu.
+
+Dobrý den,
+
+dne {{ datum_zmeny }} bylo změněno heslo k Vašemu účtu.
+Všechna dosavadní přihlášení jsme ukončili.
+
+Pokud jste změnu neprovedli, zabezpečte svou e-mailovou schránku
+a ihned kontaktujte správce školy. Heslo nikomu nesdělujte.
+
+VELORA · školní demonstrační projekt

@@ -4,11 +4,12 @@ PREVIEW: Pokud jste o obnovu nežádali, můžete zprávu ignorovat.
 Dobrý den,
 
 někdo {{ datum_zadosti }} požádal o obnovení hesla k účtu {{ email }}.
-V této ukázce nelze heslo změnit.
+Odkaz platí 30 minut od podání žádosti a lze jej použít pouze jednou.
+Nastavit nové heslo: {{ odkaz_obnova }}
 
 Pokud jste o obnovu nežádali, můžete zprávu ignorovat. Vaše heslo se nezmění.
 
 Heslo nikomu nesdělujte ani je neposílejte e-mailem.
 
  VELORA · školní demonstrační projekt
-Tento e-mail je pouze ukázka.
+VELORA je školní ukázka e-shopu.

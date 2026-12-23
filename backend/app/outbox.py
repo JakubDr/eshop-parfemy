@@ -22,7 +22,7 @@ def zarad(db: Session, druh: str, *, ucet=None, objednavka=None, spravce=None):
     rezim = get_settings().mail_mode
     if rezim == "disabled":
         return
-    now = utc_now_naive()
+    now = utc_now_naive().replace(microsecond=0)
     db.add(EmailUdalost(id=uuid4().hex, druh=druh, rezim=rezim, vytvoreno=now,
                         dalsi_pokus=now, uzivatel_id=ucet, objednavka_id=objednavka,
                         spravce_id=spravce))

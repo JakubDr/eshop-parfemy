@@ -17,7 +17,7 @@ Objednávku si prohlédnete na adrese:
 Nakoupit znovu můžete tady:
 {{ odkaz_katalog }}
 
-Stav objednávky najdete ve svém účtu.
+Hosté mají k detailu přístup hodinu od nákupu ve stejném prohlížeči.
 
  VELORA · školní demonstrační projekt
-Tento e-mail je pouze ukázka.
+VELORA je školní ukázka e-shopu.

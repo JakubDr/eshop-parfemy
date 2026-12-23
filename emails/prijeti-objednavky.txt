@@ -31,7 +31,7 @@ Objednávku si prohlédnete na adrese:
 {{ odkaz_detail }}
 
 Školní demo nevykonává skutečné platby ani neposílá zásilky kurýrem.
-Aktuální stav objednávky vždy najdete ve svém účtu, nikoli v tomto textu.
+Hosté mají k detailu přístup hodinu od nákupu ve stejném prohlížeči.
 
  VELORA · školní demonstrační projekt
-Tento e-mail je pouze ukázka.
+VELORA je školní ukázka e-shopu.

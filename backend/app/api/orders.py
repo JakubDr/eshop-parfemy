@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
+from ..outbox import zarad
 from ..delivery import pobocky
 from ..models import (
     HistorieObjednavky,
@@ -236,7 +237,7 @@ def host_checkout(payload: OrderCreateRequest, request: Request, response: Respo
         raise HTTPException(422, "Vyplňte kontaktní údaje hosta.")
     if sum(kosik.obsah.values()) > 10:
         raise HTTPException(409, "Bez registrace můžete koupit nejvýše 10 kusů najednou.")
-    guest.limit(request, "nakup", 5)
+    guest.limit(db, request, "nakup", 5)
     polozky = [PolozkaKosiku(parfem_id=int(k), pocet=v) for k, v in kosik.obsah.items()]
     return vytvor(db, payload, response, polozky, kosik, None, stmt, request)
 
@@ -396,6 +397,7 @@ def vytvor(db, payload, response, polozky, kosik, user, vlastni_objednavka, requ
             kosik.obsah = {}
 
         # 14) potvrzení transakce
+        zarad(db, "prijeti-objednavky", objednavka=objednavka.objednavka_id)
         db.commit()
     except HTTPException:
         db.rollback()
@@ -516,6 +518,7 @@ def proved(db, oid, payload, user=None, request=None):
         p.datum_platby = utc_now_naive()
         p.transakce = f"DEMO-{oid}-{posledni}"
         o.stav = StavObjednavky.zaplacena
+        zarad(db, "potvrzeni-demonstracni-platby", objednavka=oid)
         zprava = "úspěšná"
     else:
         p.stav = StavPlatby.odmitnuta

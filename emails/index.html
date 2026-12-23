@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VELORA – lokální náhled e-mailových šablon (fáze 8A)</title>
+<title>VELORA – lokální náhled e-mailových šablon (fáze 8E)</title>
 <style>
   :root {
     --bg: #0d0d0f; --bg-2: #17171a; --line: #2b2b31; --text: #f5f1ea;
@@ -44,7 +44,7 @@
 <div class="wrap">
   <div class="hlava">
     <h1>E-maily VELORA – lokální náhled</h1>
-    <p>Šest českých šablon (fáze 8A) s dosazenými <strong>syntetickými</strong> údaji.
+    <p>Sedm českých šablon (fáze 8E) s dosazenými <strong>syntetickými</strong> údaji.
       Žádné odesílání, žádný SMTP, žádný skutečný token. Hodnoty se escapují –
       jako by je renderer vkládal do HTML.</p>
   </div>
@@ -71,6 +71,7 @@ const SOUBORY = [
   { id: "odeslani-objednavky", nazev: "Odeslání objednávky" },
   { id: "storno-objednavky", nazev: "Storno objednávky" },
   { id: "potvrzeni-registrace", nazev: "Potvrzení registrace" },
+  { id: "zmena-hesla", nazev: "Změna hesla" },
   { id: "obnova-hesla", nazev: "Obnova hesla" },
 ];
 const DATA = {
@@ -84,6 +85,8 @@ const DATA = {
   datum_platby: "23. 12. 2026 v 10:12",
   datum_odeslani: "23. 12. 2026",
   datum_storna: "23. 12. 2026 v 11:05",
+  datum_zmeny: "23. 12. 2026 v 09:40",
+  odkaz_obnova: "http://localhost:5173/",
   datum_zadosti: "23. 12. 2026 v 09:40",
   castka: "4 115 Kč",
   cena_zbozi: "4 046 Kč",
