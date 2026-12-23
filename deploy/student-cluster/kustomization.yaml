@@ -5,7 +5,8 @@
 #   cert-manager ClusterIssuer `letsencrypt-prod` (pouziva ho i skolni app `xxx`),
 #   default StorageClass csi-rbd-sc (Ceph RBD).
 # Nasazeno + overeno 2026-12-20 (E2E 15/15 PASS pres verejnou HTTPS URL).
-# Pouziti:  $env:KUBECONFIG=<school kubeconfig>  +  kubectl apply -k deploy/student-cluster
+# Render přes kubectl kustomize. Přechod 1.4.0 vyžaduje řízenou odstávku
+# a samostatnou migraci. Nepoužívat hromadný apply ani prune.
 # =============================================================================
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -27,7 +28,8 @@ resources:
   - base/frontend-service.yaml
   - base/db-statefulset.yaml
   - base/db-service.yaml
-  - base/migrate-job.yaml
+  # Historický Job migrate zůstává v clusteru bez změny a mimo aktualizace.
+  - expire-orders.yaml
   - base/ingress.yaml
   # Zálohy: mysqldump pres TCP do vlastního PVC (DB PVC se n mountuje),
   # RWO – viz patch niže (nodeAffinity + fsGroup).
@@ -40,17 +42,17 @@ resources:
 
 images:
   # GHCR vyzaduje MALA pismena v referenci (Velka `JakubDr` by byla InvalidImageName)
-  # v1.0.1 (2026-12-20): release PR #2 – stabilizacni a cz UX opravy;
-  # nasazeno rolling updatem POUZE obou Deploymentu (migracni Job se nespousti,
-  # schema bez zmen – revize 0003 zustava head). Rollback = predchozi revize.
   - name: eshop-backend
     newName: ghcr.io/jakubdr/eshop-parfemy-backend
-    newTag: "1.3.0"
+    newTag: "1.4.0"
+    digest: sha256:cf7bd38bba452fada2c063de1c4b457d8d1ef62bbf5d51948bfa63b91cdecee2
   - name: eshop-frontend
     newName: ghcr.io/jakubdr/eshop-parfemy-frontend
-    newTag: "1.3.0"
+    newTag: "1.4.0"
+    digest: sha256:866be2a52a60b241d631d7f967d8246cb4cc9b5b07e9d824bac43bce54df4535
 
 patches:
+  - path: backend-1.4.0.patch.yaml
   - path: ingress-patch.yaml
     target:
       kind: Ingress
