@@ -4,6 +4,15 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 
 ## 1.4.0 – připravuje se, dosud nevydáno
 
+- Při vypnuté poště vysvětlí web i administrace nedostupnost obnovy před
+  zadáním údajů. V nákupu jsou čitelnější další kroky i kontakty.
+- HTTPS cookies lze vynutit i za proxy. Sdílený limit hosta přežije rollback.
+  Živost API a připravenost databáze mají samostatné sondy.
+- Ochrana dobírky při expiraci, pozastavená předloha CronJobu, údržba
+  dočasných údajů a zkouška obnovy na MySQL. Doplněny existující indexy do ORM.
+- Produkční sestavení počítá se sedmi páry šablon, HTML bez ukládání a dlouhou
+  cache verzovaných souborů. [Postup pro 1.4.0](docs/RELEASE-V1.4.0.md).
+
 - Změna hesla zákazníka i správce ukončí předchozí relace. Jednorázová
   obnova zákazníka platí 30 minut. Při obnově přes administraci musí správce
   potvrdit žádost a ověřit své heslo.

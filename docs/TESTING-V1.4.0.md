@@ -1,9 +1,71 @@
-# TESTING-V1.4.0 – opakovatelné ověření zákaznické fronty (fáze 8C)
+# VELORA 1.4.0 – místní ověření 8F
 
-Aktuální [ověření 8E a spuštění 76 testů](SECURITY-V1.4.0.md#ověření) vyžaduje
-nové izolované schéma se dvěma dalšími službami, zapnutou simulaci
-a režim `MAIL_MODE=test` s místní adresou `PUBLIC_URL`.
-Níže je historická sada 8C.
+23. 12. 2026, Windows, Python 3.14.7, Node 24.22.1, MySQL 8.4.2 pouze
+na 127.0.0.1:13306. Všechny účty a nákupy byly syntetické. Pro opakování
+použijte vlastní izolovanou QA instanci a nová schémata.
+
+| Kontrola | Výsledek |
+| --- | --- |
+| pytest bez TEST_MYSQL_URL | 243 prošlo, 28 integračních vynecháno |
+| pytest -m integration na čerstvém dumpu | 28 prošlo, včetně závodu dvou expirací a simulace, zaplacené objednávky a dobírky |
+| Alembic | heads i current 0005_security, check bez návrhu změn, offline DDL od 0003 prošlo |
+| Build a QA | npm.cmd run build, 87 modulů, QA tsc --noEmit, syntaxe Python skriptů, obrázky 2/2 |
+| Playwright nad sestaveným dist | 76/76 v režimu test, po změně generování QA hesel dalších 65/65 s disabled |
+| Playwright MCP | 1440 × 900 a 390 × 844, 27 PNG v `artifacts/release-candidate-v1.4.0/` mimo Git |
+
+Sada disabled zahrnula účet, nákup, hosta, negativní formuláře a mobil.
+Test obnovy s formulářem vyžaduje režim test. V režimu disabled ověřena
+ručně přes MCP nedostupnost formuláře zákazníka i správce a v DB nulová
+fronta. Pro vizuální kontrolu správy byla role přidělena pouze novému
+syntetickému účtu přímo v dočasné QA kopii. Založení správce v provozu
+má vlastní [postup](ADMIN_ACCOUNT.md).
+
+Na snímaných stránkách nebylo vodorovné přetečení ani chyby konzole.
+Nákup hosta s vyzvednutím v Z-BOXu prošel až k úspěšné simulaci.
+Na dvou lokálních API (8029 a 8030) s týmž klíčem a DB prošlo ověření
+relace na druhém procesu. Změna hesla vrátila 204 a oba procesy následně
+vrátily pro původní relaci očekávanou 401. Školní proxy se netestovala.
+Pytest vydal upozornění Starlette na zastarávající integraci TestClient s httpx.
+
+### Opakování kontrol 8F
+
+1. V backendu spustit `python -m pytest -q -p no:cacheprovider` bez TEST_MYSQL_URL.
+   Pro integraci použít z kořene `qa/scripts/load-audit-db.py` podle kroku 4
+   níže, URL bez parametrů s novým názvem QA schématu. Poté z backendu
+   `python -m pytest -m integration -q`. Uklidit pouze vlastní dočasný cíl.
+2. S klienty mysql a mysqldump 8.4 v PATH z kořene spustit
+   `backend\.venv\Scripts\python.exe qa\scripts\verify-security-db.py`.
+   Vyžaduje Git objekt c58d1c4, místní izolovanou instanci podle 8D a běžný
+   Python se zapnutými kontrolami assert. SQL záloha zůstává v paměti.
+   Obnovovací schémata se uklidí, zdrojový náhodný auditní cíl po kontrole
+   odstranit přes `load-audit-db.py --drop` s přesným názvem tohoto běhu.
+3. V adresáři frontend spustit `npm.cmd run build` a `node --test tests/product-images.test.mjs`.
+   V qa spustit `.\node_modules\.bin\tsc.cmd --noEmit`.
+   Podle [8D](CHECKOUT-V1.4.0.md#lokální-ověření-23-12-2026) založit vždy
+   nové schéma. DB, API a web směrovat výhradně na loopback. Na lokálním HTTP
+   použít SECURE_COOKIES=false, DEMO_PAYMENTS=true a dočasný sdílený klíč.
+   Pro celou sadu MAIL_MODE=test a PUBLIC_URL shodné s QA_WEB_URL.
+   API na 8029, VITE_API_PROXY na jeho adresu a `npm.cmd run preview -- --host 127.0.0.1 --port 5199`.
+   V qa spustit `.\node_modules\.bin\playwright.cmd test --reporter=line`.
+   Pro disabled použít novou DB a soubory account, purchase, guest,
+   negative-forms a mobile s příponou .spec.ts. Po ověření zastavit vlastní
+   procesy a uklidit přidělená jednorázová schémata.
+
+### Praktická obnova a kompatibilita
+
+| Revize | Dump | Aplikační tabulky | Řádky | FK | Indexy včetně tabulky revize |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0003_stock_history | 29 201 B | 14 | 103 | 17 | 40 |
+| 0005_security | 31 908 B | 17 | 103 | 17 | 49 |
+
+Obě kopie byly obnoveny do jiného čistého schématu. Ověřena shoda řádků,
+revize, indexů a vazeb, žádné sirotky a 12 odpovídajících částek plateb.
+Oba upgrady zachovaly původní data. Stará aplikace přihlásila účet a načetla
+původní objednávku i na 0005. Nová přijala původní relaci. Nejde o ověření
+smíšeného provozu. CLI expirace a údržby na původním vzorku v obou režimech
+hlásily nulu. Změny dat ověřily samostatné testy. Dočasná schémata 8F uklizena.
+
+## Archiv 8C
 
 Datum ověření: 23. 12. 2026. Větev `feature/velora-customer-v1.4.0`
 (HEAD `a702fd3`), kód hlásí 1.3.0 – vydání neproběhlo (tag ani nasazení

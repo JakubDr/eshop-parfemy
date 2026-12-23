@@ -9,10 +9,19 @@ Vývojový projekt vycházející ze školního databázového návrhu
 >
 > [Vydání](https://github.com/JakubDr/eshop-parfemy/releases) · [Stav ověření](docs/PROJECT_STATUS.md)
 
-## VELORA 1.3.0
+## VELORA 1.4.0 – připravuje se
 
+Veřejnou verzí podle posledního provozního záznamu zůstává 1.3.0.
+Tato větev doplňuje zákaznické účty, změnu hesla, košík hosta se sloučením,
+nákup bez registrace, fiktivní výdejní místa a volitelnou simulaci platby.
 Administrace zahrnuje přehled, objednávky, zákazníky, produkty a sklad.
-Po aktualizaci se přihlaste znovu. [Založení správce](docs/ADMIN_ACCOUNT.md).
+[Založení správce](docs/ADMIN_ACCOUNT.md) je samostatná provozní operace.
+
+Pro demo používejte jen smyšlené údaje. `MAIL_MODE=disabled` vypíná poštu
+i obnovu hesla včetně žádosti správce. Znáte-li současné heslo, změňte ho
+v účtu. `DEMO_PAYMENTS=true` umožní u nových objednávek kartou vyzkoušet
+simulaci bez zadávání údajů karty. Výchozí hodnota je `false`.
+[Plán aktualizace, expirace a návratu](docs/RELEASE-V1.4.0.md).
 
 ### Vizuální úpravy 1.2.0
 
@@ -20,22 +29,14 @@ Vizuální aktualizace používá [lokální obrázky a fonty](docs/PRODUCT_IMAG
 a zachovává kompatibilitu s API 1.1.0. Produktové vizualizace jsou ilustrační
 a byly vytvořeny pomocí AI. Stav kontrol je v [PROJECT_STATUS](docs/PROJECT_STATUS.md).
 
-## Známá omezení (přiznaná, ne skrytá)
+## Provozní omezení
 
-- **Alembic:** downgrade chain revizí `0002`/`0003` nejde sestavit pozpátku
-  (upgrade cesty jsou ověřeny živě); `alembic check` hlásí drobný drift
-  názvů/indexů – viz `docs/PROJECT_STATUS.md`.
-- Nový frontend vyžaduje API 1.3.0. Při aktualizaci přejděte nejprve na nový backend.
-- **Validace 422:** u neznámých validačních chyb může pydantic echoed
-  `input` v `detail` odpovědi (interní konvence FastAPI); frontend
-  syrový detail nikdy nezobrazuje uživateli, jen mapuje chyby po polích.
-- **Designová rozhodnutí:** přihlášení záměrně neprozrazuje, zda e-mail
-  existuje (ochrana proti vyčerpávání účtů); registrace naopak hlásí
-  duplicitní e-mail kódem 409 (běžná e-shopová praxe). Token je v
-  `sessionStorage` (XSS expozice) – vědomé rozhodnutí školního dema.
-- **Chybí:** reset hesla e-mailem (SMTP školy), správa fotografií,
-  platební brána – vše je fiktivní demo. Podrobnosti: `analyza-kvalita-f1.md`,
-  `docs/ROADMAP.md`.
+- Přechod vyžaduje odstávku a upgrade 0003 → 0004 → 0005. Verze se nesmějí
+  provozovat současně. Downgrade může vést ke ztrátě dat a je blokovaný.
+- Přihlášení používá JWT v `sessionStorage`. Při XSS je ohrožený.
+  Registrace hlásí obsazenou adresu, vlastnictví e-mailu se neověřuje.
+- Doklad hosta je dostupný jen v původním prohlížeči nejvýše hodinu.
+  Automatické uvolnění zásob vyžaduje samostatnou aktivaci plánovače.
 
 ## Použité technologie
 
@@ -82,7 +83,7 @@ Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
 - historie objednávek zákazníka, admin API pro objednávky, katalog, sklad a zákazníky,
   CLI `python -m app.cli_create_admin` pro prvního admina
 - skladový ledger `skladovy_pohyb` + audit přechodů stavu objednávky
-- Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history`
+- Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history → 0004_checkout → 0005_security`
 
 **Verze 1.0.1 – opravná vlna (mergnuto přes PR #2/#3, nasazeno)**
 - P0: klikatelná tlačítka na kartách (overlay fix), funkční odkaz na API docs
@@ -127,7 +128,7 @@ Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
 
 ```powershell
 cd <kořen repozitáře>/eshop-app
-copy .env.example .env          # + doplň vygenerovaná hesla (viz README níže)
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }  # doplňte místní údaje
 docker compose up -d --build
 docker compose ps               # všechny služby healthy/running
 ```
@@ -135,59 +136,32 @@ docker compose ps               # všechny služby healthy/running
 - MySQL z hostitele: `localhost:3307` (účet `eshop_app`)
 - Zastavení bez smazání dat: `docker compose stop` (nikdy `down -v`!)
 
-Heslo vygeneruješ i bez openssl (PowerShell):
-```powershell
--join ((65..90)+(97..122)+(48..57)+'!#$%&*+-=?@^_' | Get-Random -Count 32 | ForEach-Object {[char]$_})
-```
+Použijte vlastní hodnoty ze správce hesel. Po prvním importu samotného
+školního dumpu postupujte podle [migrací](docs/migrations.md). Samotný start
+Compose nezajistí potřebnou revizi 0005. Existující DB znovu nestampujte.
 
 ## 2) Testy
 
-```powershell
-cd backend
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
-# → 118 passed, 13 skipped (12 + 1 vyžadují MySQL – marker `integration`,
-#   env TEST_MYSQL_URL; pokrytí unit testy 92 %)
-.\.venv\Scripts\python.exe -m pytest -m integration   # nad MySQL 8.4
-# → 13 passed: audit schématu + nový regresní test souběžného storna
-```
-```powershell
-cd frontend
-cmd /c npm install          # jen jednou (v PowerShell použij cmd /c)
-cmd /c npm run typecheck
-cmd /c npm run build
-```
-Stejné kroky běží automaticky v CI + navíc 13 integračních testů nad MySQL 8.4
-s reálnou aplikací migrací (`.github/workflows/ci.yml`) – CI je zelený
-(poslední běh `main` SUCCESS, 2026-12-20). UI scénáře (registrace chyby →
-úspěch, nákupní koloběh, admin storno, mobil 390×844) jsou ověřeny Playwright
-prohlížečem – viz `docs/PROJECT_STATUS.md`.
+V `backend/` spusťte `python -m pytest -q`. Testy s příznakem `integration`
+vyžadují izolovanou QA instanci a čerstvý dump. Ve `frontend/` spusťte
+`npm.cmd run build` a `node --test tests/product-images.test.mjs`.
+[Postup a výsledky včetně Playwrightu](docs/TESTING-V1.4.0.md).
 
 ## 3) Produkční obrazy
 
-```powershell
-docker build -f backend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-backend:1.3.0 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<owner>/<repo>-frontend:1.3.0 frontend
-```
-Publikaci na GHCR řeší workflow `release.yml` (tag `v*`) – viz `docs/github.md`.
-
-## 4) Kubernetes – NASAZENO (verze 1.0.0, 2026-12-20)
-
-Balíček je aplikován na školním k3s clusteru `https://eshop.kube.sspu-opava.cz/`
-(node `sspu-worker-5`) a ověřen. Příkazový postup níže slouží pro opětovné
-nasazení nebo aktualizaci:
+Z kořene repozitáře po instalaci Dockeru. Výběr vstupů backendu omezuje
+`backend/Dockerfile.prod.dockerignore`. Kontext obsahuje i šablony mimo backend.
 
 ```powershell
-.\k8s\create-resources.ps1     # namespace + ConfigMap s dumpem + Secret (interaktivně)
-# pak UPRAVIT: k8s/kustomization.yaml (obrazy+tag) a k8s/ingress.yaml (host)
-kubectl diff -k k8s            # preview změn – doporučené
-kubectl apply -k k8s
-kubectl -n eshop wait pod/db-0 --for=condition=ready --timeout=10m
-kubectl -n eshop wait job/migrate --for=condition=complete --timeout=10m
+docker build -f backend/Dockerfile.prod -t velora-backend:1.4.0 .
+docker build -f frontend/Dockerfile.prod -t velora-frontend:1.4.0 frontend
 ```
-Kompletní postup, zálohy, obnova, varianta externí DB: **`docs/deployment.md`**.
-Před každým **dalším** nasazením projdi **`docs/release-checklist.md`**.
+
+## 4) Kubernetes
+
+Školní overlay zůstává na 1.3.0. [Plán přechodu](docs/RELEASE-V1.4.0.md)
+vyžaduje schválení, zálohu, zkoušku obnovy a zastavení všech zápisů.
+[Checklist](docs/release-checklist.md) rozlišuje místní a provozní kontroly.
 
 ## Bezpečnostní pravidla (držme je)
 
@@ -195,7 +169,7 @@ Před každým **dalším** nasazením projdi **`docs/release-checklist.md`**.
   v kódu ani v Gitu; `.env` je gitignored, `k8s/secret.example.yaml` má jen placeholdery.
 - Hesla uživatelů: Argon2id. JWT nikdy v cookie ani localStorage.
 - Role rozhoduje backend (`get_current_admin`); registrace vždy `zakaznik`;
-  admin vzniká výměnou CLI přístupem.
+  správce se zakládá přes interaktivní CLI.
 - Dotazy výhradně SQLAlchemy (parametrizovaně), validace Pydanticem.
 - Zdravotní sonda prozradí jen to, že žije API + DB (`SELECT 1`), ne obsah.
 - K8s: non-root kontejnery, `readOnlyRootFilesystem`, `drop ALL`,
@@ -208,7 +182,7 @@ eshop-app/
   .github/workflows/     # ci.yml, release.yml
   backend/
     app/                 # FastAPI: config, db, modely, schémata, routy
-    alembic/             # migrace 0001–0003 (lineární řetězec na head)
+    alembic/             # migrace 0001–0005 (lineární řetězec na head)
     tests/               # pytest (logika + marker integration)
     Dockerfile           # DEV obraz (pro compose) – neměnit
     Dockerfile.prod      # PRODUKČNÍ obraz (K8s/GHCR)
@@ -237,7 +211,7 @@ eshop-app/
 | `docs/PRODUCT_IMAGES.md` | seznam očekávaných názvů fotek produktů (20 z dumpu) |
 | `docs/PROJECT_CONTEXT.md` | školní zadání + nadstavba + klíčová rozhodnutí |
 | `docs/PROJECT_STATUS.md` | aktuální stav s VERIFIED/NOT VERIFIED a důkazy |
-| `docs/ROADMAP.md` | plán rozvoje po 1.3.0 |
+| `docs/ROADMAP.md` | rozsah 1.4.0 a další rozvoj |
 | `docs/HANDOVER.md` | předání projektu bez předchozí konverzace + pasti |
 | `analyza-kvalita-f1.md` | audit kvality FAZE 1 (P0–P2 nálezy) |
 | `docs/architecture.md` | vrstvy (dev + prod), datový model, API povrch, zabezpečení |
@@ -250,42 +224,10 @@ eshop-app/
 | `docs/audit-summary.md` | shrnutí auditu školních podkladů |
 | `docs/original/` | archiv školních podkladů – **NESAHAT** (read-only) |
 
-## Co je ověřeno (průběžně aktualizováno, 2026-12-21)
+## Ověření a historie
 
-**Produkce v1.0.0 (nasazeno, běží):**
-1. CI na GitHubu – zelený (poslední běh `main` SUCCESS), včetně 12
-   integračních testů nad MySQL 8.4 s reálnou aplikací migrací.
-2. Build + push image na GHCR přes workflow „Publish Images (GHCR)“ na tagu
-   `v1.0.0` (běh SUCCESS): `ghcr.io/jakubdr/eshop-parfemy-backend:1.0.0`,
-   `ghcr.io/jakubdr/eshop-parfemy-frontend:1.0.0`.
-3. GitHub Release „v1.0.0 – e-shop s parfemy (nasazeno + overeno)“ publikován.
-4. Nasazení na školní k3s cluster `https://eshop.kube.sspu-opava.cz/`
-   (node `sspu-worker-5`) + ověření chodu aplikace.
-5. Denní zálohy DB běží přes CronJob uvnitř clusteru (PVC, retention 7 kopií).
-6. Živá migrace Alembicem proběhla migračním Jobem (idempotentní
-   `k8s_migrate.sh`: ověření dumpu → `stamp 0001_baseline` → `upgrade head`).
-   Nikdy nepoužívej ruční `alembic stamp head` – přeskočil by migrace.
-
-**Verze 1.0.1 (mergnuto #2/#3, nasazeno na cluster):**
-7. unit 118/118 + integrace 13/13 na MySQL 8.4.2 (včetně regresního testu
-   souběžného storna), frontend build bez chyb;
-8. Playwright E2E: registrace per-field chyby → úspěch, show/hide hesla,
-   nákupní koloběh + storno jako admin, mobil 390×844, console errors 0
-   (důkazy v `docs/PROJECT_STATUS.md`).
-9. Nasazení na cluster + ověření produkce proběhlo po schváleném merge.
-
-**Verze 1.1.0 (PR #6 a #7)**
-10. CI ověřilo sestavení, SQLite a MySQL. Backend kontroluje dobírku a počítá součty s dopravou.
-11. Playwright + mock API: 5 rozlišení bez přetečení, hero + chipy + stránkování,
-    překryv tlačítka „Do košíku“ drží, kontrast 11–19:1, `:focus-visible`,
-    skip-link, `prefers-reduced-motion`, touch-cíle 44 px, nákupní koloběh,
-    administrace, 404 – 0 chyb konzole; 30 screenshotů v `artifacts/`
-    (nekommitují se);
-12. foto-pipeline prověřen dočasným souborem (`import.meta.glob` → `<img>`,
-    záloha SVG u zbývajících produktů); skutečné fotky dosud žádné.
-
-Zbývá doplnit fotografie a
-obsahová rozšíření – viz `docs/ROADMAP.md`.
+Aktuální výsledky i záznamy předchozích vydání uvádí
+[PROJECT_STATUS](docs/PROJECT_STATUS.md). V této fázi nebyla kontaktována produkce.
 
 ## Využití AI (transparentně)
 

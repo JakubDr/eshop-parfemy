@@ -1,7 +1,10 @@
 # VELORA – založení prvního správce
 
-Postup je určen pro pozdější schválenou operaci správce prostředí. Ve fázi 7B
-proběhla simulace v SQLite. Produkční účet ani stav produkčních účtů se neověřovaly.
+Postup je určen pro pozdější schválenou operaci správce prostředí. Podle záznamu 1.3.0
+z 22. 12. nebyl při kontrole aktivní správce a žádný se nezakládal.
+V 8F se produkce nekontrolovala. Před založením ověřte pouze existenci
+aktivního správce, kontext, schéma a [identitu obrazu](deployment.md).
+Zajistěte, že žádný další správce účet současně nezakládá.
 
 1. Předem ověřte, že účet dosud není zřízen, kdo bude jeho vlastníkem a že máte
    schválený přístup ke správnému prostředí. Modul může přidat i dalšího správce,

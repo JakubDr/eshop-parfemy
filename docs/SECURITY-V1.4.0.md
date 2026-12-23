@@ -1,12 +1,14 @@
 # VELORA 1.4.0 – předání 8E pro 8F
 
 23. 12. 2026 · lokální větev `feature/velora-customer-v1.4.0` po `8d693dd`.
-Implementace a lokální ověření jsou dokončené k `c37fa32`. Veřejná verze
-i čísla balíčků zůstávají 1.3.0. Skutečné doručování je vypnuté.
+Historická zkouška 8E odpovídá `c37fa32`. Aktuální
+[kandidát 8F](RELEASE-V1.4.0.md) má verzi 1.4.0, veřejná zůstává 1.3.0.
+GET `/api/auth/recovery` vrací pouze dostupnost obnovy. Při disabled
+správce ani zákazník nevyplňují formulář. Skutečné doručování je vypnuté.
 
 ## Hesla a přístup
 
-Všechny operace používají POST pod `/api`. Citlivé údaje patří pouze do těla JSON.
+Následující operace používají POST pod `/api`. Citlivé údaje patří pouze do těla JSON.
 Zůstává Argon2id a pravidlo 10 až 128 znaků včetně písmene a číslice.
 
 | Cesta | Chování |
@@ -105,18 +107,15 @@ Schéma ponechá pro kontroly. Na verzované DB nepoužívejte nový stamp.
 - Playwright MCP, vizuální kontrola 1440 × 900 a 390 × 844. Osm snímků v
   `artifacts/security-v1.4.0/` mimo Git. Přetečení 0 px, konzole při kontrole bez chyb.
 
-## Předání pro 8F
+## Provoz po 8F
 
-Pro vydání dema s vypnutou poštou potvrdit rozsah a popsat nedostupnost
-obnovy bez doručování. Před vydáním sjednotit čísla verze na 1.4.0, ověřit
-finální sestavení a vyžádat schválení vydání. Provozní body pro zapnutí
-pošty a budoucí nasazení jsou uvedené níže.
+Provozní body pro budoucí rozhodování o zapnutí pošty.
 
 1. Zachovat disabled do schválení SMTP, adresátů, ochrany proti zneužití adres
    a testu doručitelnosti. Registrace ani nákup neověřují vlastnictví e-mailu.
    Schválit také provozní postup při ztrátě přístupu správce.
 2. Pro budoucí SMTP dodat pracovníkovi soubory HTML a TXT v adresáři `emails`
-   vedle `backend` (u současného obrazu v `/emails`). Dnešní obraz je neobsahuje.
+   vedle `backend` (u současného obrazu v `/emails`). Dockerfile 8F je kopíruje, obraz čeká na ověření.
    Po schválení naplánovat z backendu `python -m app.mail` například každou minutu,
    nejvýše 100 pokusů za běh. Monitorovat stáří fronty a vyčerpané pokusy.
    Pracovník ani plánovač nebyly nasazeny.
@@ -125,8 +124,7 @@ pošty a budoucí nasazení jsou uvedené níže.
    20 veřejných žádostí na IP a 3 na adresu, 20 dokončení na IP,
    5 pokusů na správce a 2 žádosti správce na cílový zákaznický účet.
    U hosta je sdílený limit 60 založených košíků a 5 nákupů na IP.
-   Neúspěšné zápisy hosta po rollbacku počítá pouze místní limit 8D.
+   V 8F čítač po dosažení kontroly přežije i rollback objednávky.
 4. Stanovit retenci a čištění prošlých čítačů, žádostí, auditu, fronty a kontaktů
-   hostů. Automatické čištění není implementované. Na reálných dvou replikách
-   ani přes skutečnou poštu se netestovalo. Vydání, změna verze a nasazení
-   potřebují samostatné schválení.
+   hostů. [Údržba 8F](RELEASE-V1.4.0.md) nemá aktivní plánovač. Dvě lokální
+   API ověřily zneplatnění přihlášení. Skutečná pošta a cluster zůstávají neověřené.

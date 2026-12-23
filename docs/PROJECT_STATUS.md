@@ -1,8 +1,41 @@
-# PROJECT_STATUS – aktuální stav (vydání 1.3.0, 2026-12-22)
+# PROJECT_STATUS – VELORA, 23. 12. 2026
 
-Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
-**NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
-přiznané dluhy.
+## Fáze 8F – kandidát 1.4.0, nevydáno
+
+Výchozí větev `feature/velora-customer-v1.4.0` na `0e4f63b`, main `c58d1c4`.
+Veřejná verze podle posledního záznamu 1.3.0. Aplikace a OpenAPI na větvi uvádějí 1.4.0.
+
+**VERIFIED lokálně** · 243 testů bez MySQL, 28 integračních, build, typy QA,
+dva testy obrázků a Playwright 76/76 v testovacím režimu pošty.
+S vypnutou poštou 65/65 vybraných scénářů a prázdná fronta.
+Obě obnovy i upgrade zachovaly 103 řádků, 17 FK a původní indexy.
+Alembic nehlásí rozdíly. Dva místní procesy sdílely přihlášení a oba
+zneplatnily původní relaci po změně hesla. [Podrobnosti](TESTING-V1.4.0.md).
+
+**Neověřeno v 8F** · CI, sestavení a běh produkčních obrazů, hlavičky živého
+Nginxu, školní cluster, konfigurace proxy a aktuální záloha školy. Vydání čeká
+na ověření obou kontejnerových obrazů v CI a schválení. Migrace vyžaduje navíc samostatné
+[provozní kontroly a odstávku](RELEASE-V1.4.0.md). SMTP zůstává vypnuté.
+
+## Historická veřejná vydání
+
+Údaje přeneseny z místních záznamů `e91fd4c` a `81ac39d`. Větve zůstaly samostatné.
+[Revize a digesty pro návrat](deployment.md) platí k uvedeným datům.
+
+- **1.3.0, 22. 12.** PR #11, tag na `7e87734`, [publikace](https://github.com/JakubDr/eshop-parfemy/actions/runs/51153268597),
+  PR #12 na `c58d1c4`. Bez migrace, repliky 2/2 + 2/2, DB 1/1, shoda
+  podpisového klíče a digestů. Poslední záloha hlášená ve 03:00:12 SEČ.
+  Katalog 20 položek, anonymní administrace 401, aktivní správce nezjištěn.
+  Po načtení starého JS pomohl čistý profil. Globální logy Ingressu a obnova
+  školní zálohy nebyly ověřeny.
+- **1.2.0, 21. 12.** PR #9 na `6bfcccd`, [publikace](https://github.com/JakubDr/eshop-parfemy/actions/runs/50890858660),
+  PR #10 na `f918d6a`. Aktualizovány oba obrazy bez migrace a návratu.
+  Obě služby 2/2, DB 1/1. Na desktopu i mobilu ověřeny dvě stránky katalogu,
+  42 WebP, čtyři místní fonty a navigace. Starší relace použila uložené HTML.
+
+## Archiv lokálních fází
+
+Následující údaje popisují vždy tehdejší stav včetně tehdy otevřených bodů.
 
 ## Fáze 8E – lokální 1.4.0, nevydáno (23. 12. 2026)
 
@@ -224,16 +257,9 @@ přes HTTPS. Obě repliky používají shodný klíč z prostředí. Schéma se 
 ### Prostředí / známé rozdíly
 - Lokální venv je **Python 3.14**, produkční image je **3.12** – testováno na 3.14, v image běží 3.12; CI běží na 3.12. Pro shodu prostředí spusť testy v docker image backendu.
 - MySQL pro testy je izolovaná instance na 13306 (ne školská, ne produkční); po skončení byla zastavena. QA databáze `eshop_parfemy`, `qa_int`, `qa_conc*`, `qa_empty` jsou jen lokální.
-- `alembic check` hlásí drobný drift (indexy/jména constraintů, viz FAZE 1 audit) – zatím ponecháno, žádná data tím nejsou ohrožena.
 
-## Přiznané dluhy (neblokující demo)
-- **Downgrade chain** revize 0002/0003 není plně sestavitelný pozpátku (P1 z auditu FAZE 1) – upgrade cesty jsou ověřeny; downgrade se nepoužívá.
-- **422 detail echo** – u neznámých validačních chyb může pydantic echoed `input` v `detail` (P2-2 z auditu); frontend syrový detail nikdy nezobrazuje, jen mapuje pole.
-- **JWT secret per-process default** – při 2+ replikách bez nastaveného secret tokeny občasně vyprší (P2-3 z auditu); školní overlay nasazuje 1 repliku + explicitní Secret.
-- **Reset hesla e-mailem** chybí (SMTP školy) – roadmapa v1.2.0.
-- Token v `sessionStorage` (XSS expozice) – designové rozhodnutí dema, dokumentováno.
-- pytest-cov zůstal jen v lokálním venv (není v `requirements.txt`) – záměrně.
+## Zbývající omezení
 
-## Co NENÍ ověřeno (NOT VERIFIED)
-- Školní cluster aktuálně nedostupný z tohoto stroje – deploy v1.0.1 na cluster neověřen (v1.0.0 byl nasazen a zdravý při nasazení).
-- Zátěžové/penetrační testy.
+- Downgrade starých revizí se nepoužívá. Pro návrat je nutná ověřená obnova.
+- Přístupový údaj v sessionStorage zůstává vystaven případnému XSS.
+- Bez zátěžových testů, reálné pošty, ověření vlastnictví adres a schválené retence fronty.
