@@ -39,6 +39,10 @@ services:
       DB_NAME: ${MYSQL_DATABASE:-eshop_parfemy}
       DB_USER: ${MYSQL_USER:-eshop_app}
       DB_PASSWORD: ${MYSQL_PASSWORD:?chybi MYSQL_PASSWORD – vyplň ho v .env}
+      MAIL_MODE: "disabled"
+      DEMO_PAYMENTS: ${DEMO_PAYMENTS:-false}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
     ports:
       - "${API_HOST_PORT:-8001}:8000"

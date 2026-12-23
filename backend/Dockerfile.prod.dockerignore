@@ -1,0 +1,13 @@
+# Kontext je kořen repozitáře. Do builderu jen explicitní vstupy.
+**
+!backend/requirements.txt
+!backend/app/*.py
+!backend/app/api/*.py
+!backend/alembic.ini
+!backend/alembic/env.py
+!backend/alembic/versions/*.py
+!backend/healthcheck.py
+!backend/k8s_migrate.sh
+!emails/*.html
+!emails/*.txt
+emails/index.html

@@ -63,13 +63,9 @@ jobs:
           # dočasné službě. Není to tajný údaj (nikdy ho nepoužívat
           # mimo CI a nikam ho neukládat).
           MYSQL_ROOT_PASSWORD: ci-temp-password
-          MYSQL_DATABASE: eshop_parfemy
+          MYSQL_DATABASE: qa_v140_ci
         ports:
-          - 3306:3306
-        # Serverní flagy patří do `command`, ktery prepisuje CMD obrazu a
-        # dorazi je na mysqld. Kdyby byly v `options`, vyhodil by je jiz
-        # `docker create` jako neznamy flag (prave to zpusobilo chybu CI).
-        command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+          - 127.0.0.1:13306:3306
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval 10s
@@ -91,26 +87,27 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Nahrát školní dump do MySQL
         run: |
-          mysql --protocol=tcp -h 127.0.0.1 -P 3306 -uroot -p'ci-temp-password' \
-            < ../db/initdb/01-eshop_parfemy.sql
+          sed '1,2s/eshop_parfemy/qa_v140_ci/g' ../db/initdb/01-eshop_parfemy.sql | \
+            mysql --protocol=tcp -h 127.0.0.1 -P 13306 -uroot -p'ci-temp-password'
       - name: Spustit integrační testy nad čistým dumpem
         env:
-          TEST_MYSQL_URL: "mysql+pymysql://root:ci-temp-password@127.0.0.1:3306/eshop_parfemy"
+          TEST_MYSQL_URL: "mysql+pymysql://root:ci-temp-password@127.0.0.1:13306/qa_v140_ci"
         run: python -m pytest -m integration -q
       - name: Živá migrace Alembicem (stamp baseline + upgrade na head)
         env:
           DB_HOST: "127.0.0.1"
-          DB_PORT: "3306"
-          DB_NAME: "eshop_parfemy"
+          DB_PORT: "13306"
+          DB_NAME: "qa_v140_ci"
           DB_USER: "root"
           DB_PASSWORD: "ci-temp-password"
         run: |
           python -m alembic stamp 0001_baseline
           python -m alembic upgrade head
           python -m alembic current
-      - name: Kontrola – fázové-2 tabulky vznikly migrací
+          python -m alembic check
+      - name: Kontrola tabulek po migraci na 0005
         env:
-          TEST_MYSQL_URL: "mysql+pymysql://root:ci-temp-password@127.0.0.1:3306/eshop_parfemy"
+          TEST_MYSQL_URL: "mysql+pymysql://root:ci-temp-password@127.0.0.1:13306/qa_v140_ci"
         run: |
           python - <<'PY'
           import os
@@ -118,7 +115,8 @@ jobs:
 
           e = create_engine(os.environ["TEST_MYSQL_URL"])
           need = {"uzivatel", "kosik", "polozka_kosiku", "skladovy_pohyb",
-                  "historie_objednavky", "alembic_version"}
+                  "historie_objednavky", "alembic_version", "kosik_hosta",
+                  "limit_pozadavku", "email_udalost"}
           got = set(inspect(e).get_table_names())
           missing = sorted(need - got)
           if missing:
@@ -205,7 +203,7 @@ jobs:
       - name: Postavit backend image (Dockerfile.prod)
         uses: docker/build-push-action@v6
         with:
-          context: backend
+          context: .
           file: backend/Dockerfile.prod
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta-backend.outputs.tags }}
