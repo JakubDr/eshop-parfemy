@@ -37,6 +37,7 @@ pokračovat a jak si ověření zopakovat.
 | `ceadc83` | `test(customer)` – unit testy sdílené validace PSČ, telefonu, jména, adresy |
 | `9b99c3f` | `feat(emails)` – 6 šablon + textové alternativy + lokální náhled |
 | `3e2465c` | `fix(emails)` – náhled šablon sedí i v úzkém mobilním okně |
+| `abc748a` | `docs` – HANDOFF-V1.4.0 s popisem fáze 8A a výsledky ověření |
 
 Nic z toho nebylo pushnuto, slito ani nasazeno – **push, PR, merge, tag i
 nasazení vyžaduje výslovné schválení člověkem** (`AGENTS.md`).

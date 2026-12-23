@@ -4,6 +4,28 @@ Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
+## Fáze 8A – zákaznická fronta (rozpracováno, NENÍ vydáno – 23. 12. 2026)
+
+- Na vývojové větvi `feature/velora-customer-v1.4.0` (6 commitů, poslední
+  `abc748a`) je zákaznická fronta dokončena česky: registrace, přihlášení,
+  košík navázaný na účet, čtyřkrokový checkout, potvrzení objednávky,
+  Můj účet, historie, detail objednávky s opakováním nákupu. Verze kódu
+  zůstává 1.3.0 – vydání tagem i nasazení vyžadují souhlas člověka.
+- **VERIFIED** strojem: `pytest -q` 222 prošlo / 15 přeskočeno,
+  `pytest -m integration` na MySQL 8.4.2 (`qa_v140`) 15 prošlo,
+  `npm.cmd run build` prošel (85 modulů, JS 413,72 kB).
+- **VERIFIED** E2E (Playwright, 1440×900 i 390×844): objednávky #13 a #14
+  vznikly skrz API, platba zůstala `cekajici`, košík se vyprázdnil,
+  PSČ `123 45` s mezerou prošlo, chybné `1234` dostalo chybu po poli;
+  chyby v konzole 0, horizontální přetečení 0 px, trefné plochy ≥44 px.
+  Doklady: `artifacts/customer-v1.4.0/` (gitignore), popis předání
+  [HANDOFF-V1.4.0.md](HANDOFF-V1.4.0.md).
+- **NENÍ ověřeno** a zatím ani navrženo k release: odesílání e-mailů
+  (šablony v `emails/` jsou jen podklad, SMTP chybí), flow obnovy hesla
+  (šablona existuje, endpoint ne), výdejní místa (jen DEV prototyp).
+- Demo stránky `/demo/platba` a `/demo/vydajna` jsou podmíněné
+  `import.meta.env.DEV` – v produkčním `dist` nejsou (ověřeno rešerší).
+
 ## Fáze 7C – vydání 1.3.0
 
 Aplikace a zámek npm uvádějí 1.3.0. Výchozí produkce 1.2.0 byla ověřena
