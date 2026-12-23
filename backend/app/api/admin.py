@@ -21,6 +21,7 @@ from ..db import get_db
 from ..outbox import zarad
 from ..models import (
     HistorieObjednavky,
+    MetodaPlatby,
     Objednavka,
     Parfem,
     Platba,
@@ -259,6 +260,7 @@ def zmen_stav(db: Session, objednavka_id: int, payload: StatusUpdateRequest,
                        .with_for_update().execution_options(populate_existing=True))
     if admin is None and (kam != StavObjednavky.stornovana or od != StavObjednavky.nova
                           or not po_lhute(objednavka) or not platba
+                          or platba.metoda not in (MetodaPlatby.platebni_karta, MetodaPlatby.bankovni_prevod)
                           or platba.stav not in (StavPlatby.cekajici, StavPlatby.odmitnuta)):
         raise HTTPException(409, "Objednávka již nepodléhá automatickému stornu.")
     now = utc_now_naive()

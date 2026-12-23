@@ -6,13 +6,15 @@ from sqlalchemy import select
 
 from .api.admin import zmen_stav
 from .db import SessionLocal
-from .models import Objednavka, StavObjednavky
+from .models import MetodaPlatby, Objednavka, Platba, StavObjednavky, StavPlatby
 from .schemas import StatusUpdateRequest
 from .timeutil import utc_now_naive
 
 
 def uvolnit(db, apply=False):
-    ids = db.scalars(select(Objednavka.objednavka_id).where(
+    ids = db.scalars(select(Objednavka.objednavka_id).join(Platba).where(
+        Platba.metoda.in_((MetodaPlatby.platebni_karta, MetodaPlatby.bankovni_prevod)),
+        Platba.stav.in_((StavPlatby.cekajici, StavPlatby.odmitnuta)),
         Objednavka.stav == StavObjednavky.nova,
         Objednavka.nakup["rezervace_do"].as_string() <= utc_now_naive().isoformat(),
     ).order_by(Objednavka.objednavka_id)).all()

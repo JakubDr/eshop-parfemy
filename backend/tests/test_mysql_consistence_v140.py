@@ -546,13 +546,16 @@ def test_host_doklad_misto_a_expirace(kc_session, monkeypatch):
     with kc_session() as s:
         s.get(ZpusobDopravy, 2).nazev = "Balíkovna"
         s.commit()
-    with TestClient(app) as client, TestClient(app) as cizi:
+    monkeypatch.setattr(settings, "secure_cookies", True)
+    with TestClient(app, base_url="https://testserver") as client, TestClient(app) as cizi:
         url = "/api/guest/orders"
         headers = {"X-Velora": "1"}
         item = {"parfem_id": 2, "pocet": 2}
         cart = "/api/guest/cart/items"
         assert client.post(cart, json=item).status_code == 403
-        assert client.post(cart, headers=headers, json=item).status_code == 200
+        pridano = client.post(cart, headers=headers, json=item)
+        assert pridano.status_code == 200
+        assert client.cookies.jar and all(c.secure for c in client.cookies.jar)
         assert client.delete(cart + "/2", headers=headers).json()["polozky"] == []
         assert client.post(cart, headers=headers, json=item).status_code == 200
         data = _payload(2).model_dump(mode="json")
@@ -563,6 +566,7 @@ def test_host_doklad_misto_a_expirace(kc_session, monkeypatch):
         assert client.post(url, headers=headers, json=dict(data, platba_metoda="dobirka")).status_code == 409
         r = client.post(url, headers=headers, json=data)
         assert r.status_code == 201
+        assert len(client.cookies.jar) == 2 and all(c.secure for c in client.cookies.jar)
         order = r.json()
         oid = order["objednavka_id"]
         assert order["celkova_cena"] == 4069
@@ -664,3 +668,56 @@ def test_soubeh_obnovy_a_fronty(kc_session, monkeypatch):
     with kc_session() as s:
         assert zpracuj(s, posta) and not zpracuj(s, posta)
         assert len(posta) == 1 and "Změna" in posta[0]["Subject"]
+
+
+@pytest.mark.parametrize("stav", ["po_lhute", "zaplaceno", "dobirka"])
+def test_expirace_a_platba(kc_session, monkeypatch, stav):
+    from concurrent.futures import ThreadPoolExecutor
+    from app.api.orders import Pokus, simulace
+    from app.cli_expire_orders import uvolnit
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "demo_payments", True)
+    _pridej_do_kosiku(kc_session, 1, 2, 1)
+    data = _payload()
+    if stav == "dobirka":
+        data.platba_metoda = MetodaPlatby.dobirka
+    _, oid = _checkout(kc_session, 1, data)
+    assert oid
+    with kc_session() as s:
+        o = s.get(Objednavka, oid)
+        pokus = Pokus(vysledek="uspech", historie_id=o.historie[-1].historie_id)
+        if stav == "zaplaceno":
+            simulace(oid, pokus, s.get(Uzivatel, 1), s)
+        if stav == "dobirka":
+            assert "rezervace_do" not in o.nakup
+        # Ani chybně přidaná lhůta neopravňuje k vrácení dobírky.
+        o.nakup = dict(o.nakup, rezervace_do="2020-01-01T00:00:00")
+        s.commit()
+
+    start = threading.Barrier(3)
+
+    def spust(platit):
+        with kc_session() as s:
+            start.wait(5)
+            if platit:
+                with pytest.raises(HTTPException) as chyba:
+                    simulace(oid, pokus, s.get(Uzivatel, 1), s)
+                assert chyba.value.status_code == 409
+                return 0
+            return uvolnit(s, True)
+
+    vratit = int(stav == "po_lhute")
+    with ThreadPoolExecutor(3) as pool:
+        assert sum(pool.map(spust, [True, False, False])) == vratit
+    with kc_session() as s:
+        assert uvolnit(s, True) == 0
+        o = s.get(Objednavka, oid)
+        assert o.stav == {"po_lhute": StavObjednavky.stornovana,
+                          "zaplaceno": StavObjednavky.zaplacena, "dobirka": StavObjednavky.nova}[stav]
+        assert o.platba.stav == {"po_lhute": StavPlatby.odmitnuta,
+                                 "zaplaceno": StavPlatby.zaplacena, "dobirka": StavPlatby.cekajici}[stav]
+        assert _sklad(kc_session, 2) == 4 + vratit
+        assert len(s.scalars(select(SkladovyPohyb).where(
+            SkladovyPohyb.objednavka_id == oid, SkladovyPohyb.typ == TypPohybu.vraceni
+        )).all()) == vratit
