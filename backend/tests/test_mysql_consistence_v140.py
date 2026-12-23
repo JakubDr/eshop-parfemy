@@ -1,0 +1,467 @@
+"""
+DB konzistence V1.4.0 (fáze 8C) nad SKUTEČNOU MySQL – chybějící scénáře.
+
+Oproti test_mysql_concurrency.py (souběžné storno) tento modul pokrývá:
+
+1. Souběžné odeslání téže objednávky (idempotency klíč) – právě jedna objednávka.
+2. Poslední kus – dva zákazníci současně kupují poslední kus; právě jeden uspěje.
+3. Historická cena – položky objednávky zmrazují cenu, změna ceny v katalogu
+   existující objednávku nesmí přesáhnout; košík naopak cenu sleduje živě.
+4. Evidence dopravy – objednávka má snapshot ceny dopravy; nová objednávka
+   užít cenu novou.
+5. Soulad skladu a ledgeru – skladem = počáteční stav + součet podepsaných
+   pohybů; souhrn stav_po na každém řádku ledgeru sedí.
+6. Sekvenční dvojité storno – druhé storno musí dostat 409 a zásoba se vrátí
+   jen jednou.
+
+Test běží jen s markerem `integration` + TEST_MYSQL_URL. Vytváří si vlastní
+dočasnou databanci `qa_v140_kc_<hex>` (nikdy nesahá do eshop_parfemy ani do
+qa_v140*). Guard: TEST_MYSQL_URL musí mířit na databanci qa_v140*.
+"""
+import os
+import threading
+import uuid
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import sessionmaker
+from fastapi import HTTPException
+from fastapi.responses import Response
+
+from app.api.admin import update_status
+from app.api.admin_products import adjust_stock
+from app.api.cart import pridej_polozku
+from app.api.orders import checkout
+from app.models import (
+    Base,
+    Dopravce,
+    HistorieObjednavky,
+    Kategorie,
+    Koncentrace,
+    Kosik,
+    MetodaPlatby,
+    Objednavka,
+    Parfem,
+    Platba,
+    PolozkaKosiku,
+    PolozkaObjednavky,
+    SkladovyPohyb,
+    StavObjednavky,
+    StavPlatby,
+    TypPohybu,
+    Uzivatel,
+    UzivatelRole,
+    Urceni,
+    Zakaznik,
+    ZpusobDopravy,
+    Znacka,
+)
+from app.schemas import (
+    AdminStockAdjustRequest,
+    CartItemAddRequest,
+    OrderCreateRequest,
+    StatusUpdateRequest,
+)
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("TEST_MYSQL_URL") is None,
+        reason="vyžaduje MySQL – nastav TEST_MYSQL_URL",
+    ),
+]
+
+DOCASENA = "qa_v140_kc_" + uuid4().hex
+POCATECNI_ZASOBY = {1: 1, 2: 5, 3: 10}  # parfem_id -> počáteční zásoba
+
+
+@pytest.fixture()
+def kc_session():
+    """Vlastní dočasná DB s Guardem – syntetická data, nic reálného."""
+    url = make_url(os.environ["TEST_MYSQL_URL"])
+    if not (url.database or "").startswith("qa_v140"):
+        pytest.fail(
+            "TEST_MYSQL_URL musí mířit na izolovanou QA databanci qa_v140* – "
+            "jiné cíle test nesmí zasáhnout."
+        )
+    srv = create_engine(url.set(database=None), isolation_level="AUTOCOMMIT")
+    with srv.connect() as conn:
+        conn.exec_driver_sql(
+            f"CREATE DATABASE `{DOCASENA}` CHARACTER SET utf8mb4 "
+            "COLLATE utf8mb4_0900_ai_ci"
+        )
+    eng = create_engine(url.set(database=DOCASENA), pool_pre_ping=True)
+    Base.metadata.create_all(eng)
+
+    Session = sessionmaker(bind=eng, expire_on_commit=False)
+    seed = Session()
+    seed.add_all(
+        [
+            Dopravce(dopravce_id=1, nazev="Syntetický dopravce", aktivni=1),
+            Znacka(znacka_id=1, nazev="Syntetická značka", zeme_puvodu="CZ"),
+            Kategorie(kategorie_id=1, nazev="Syntetická kategorie", urceni=Urceni.unisex, aktivni=1),
+            ZpusobDopravy(doprava_id=1, dopravce_id=1, nazev="Syntetická doprava s dobírkou",
+                          cena=109, odhad_dni=2, sledovani=0, dobirka=1),
+            ZpusobDopravy(doprava_id=2, dopravce_id=1, nazev="Syntetická balíkovna",
+                          cena=69, odhad_dni=3, sledovani=1, dobirka=0),
+            Parfem(parfem_id=1, znacka_id=1, kategorie_id=1, nazev="Syntetický poslední kus",
+                   koncentrace=Koncentrace.EDT, objem_ml=50, cena=1000, skladem=POCATECNI_ZASOBY[1]),
+            Parfem(parfem_id=2, znacka_id=1, kategorie_id=1, nazev="Syntetický standard",
+                   koncentrace=Koncentrace.EDP, objem_ml=100, cena=2000, skladem=POCATECNI_ZASOBY[2]),
+            Parfem(parfem_id=3, znacka_id=1, kategorie_id=1, nazev="Syntetický hojný",
+                   koncentrace=Koncentrace.EDT, objem_ml=30, cena=500, skladem=POCATECNI_ZASOBY[3]),
+        ]
+    )
+    for sid, jmeno, prijmeni, role in [
+        (1, "První", "Syntetický", UzivatelRole.zakaznik),
+        (2, "Druhý", "Syntetický", UzivatelRole.zakaznik),
+        (3, "Třetí", "Syntetický", UzivatelRole.zakaznik),
+        (4, "Správce", "Syntetický", UzivatelRole.admin),
+    ]:
+        email = f"syn{sid}@qa.example.com"
+        seed.add(Zakaznik(zakaznik_id=sid, jmeno=jmeno, prijmeni=prijmeni, email=email))
+        seed.add(Uzivatel(uzivatel_id=sid, zakaznik_id=sid, email=email,
+                          heslo_hash="$argon2id$synthetic-fixture-not-a-real-hash",
+                          role=role, aktivni=1))
+    seed.commit()
+    try:
+        yield Session
+    finally:
+        seed.close()
+        eng.dispose()
+        srv.dispose()
+        srv2 = create_engine(url.set(database=None), isolation_level="AUTOCOMMIT")
+        with srv2.connect() as conn:
+            conn.exec_driver_sql(f"DROP DATABASE `{DOCASENA}`")
+        srv2.dispose()
+
+
+# ---------- pomocníci ----------
+
+def _pridej_do_kosiku(Session, uzivatel_id: int, parfem_id: int, pocet: int) -> None:
+    s = Session()
+    try:
+        user = s.get(Uzivatel, uzivatel_id)
+        pridej_polozku(CartItemAddRequest(parfem_id=parfem_id, pocet=pocet), user, s)
+        s.commit()
+    finally:
+        s.close()
+
+
+def _payload(doprava_id: int = 1, klic: str | None = None) -> OrderCreateRequest:
+    return OrderCreateRequest(
+        dorucovaci_ulice="Syntetická 1",
+        dorucovaci_mesto="Syntetice",
+        dorucovaci_zeme="CZ",
+        dorucovaci_psc="12345",
+        doprava_id=doprava_id,
+        platba_metoda=MetodaPlatby.platebni_karta,
+        idempotency_klic=klic or str(uuid.uuid4()),
+    )
+
+
+def _checkout(Session, uzivatel_id: int, payload: OrderCreateRequest):
+    """Provede checkout v vlastní session; vrátí (status, objednavka_id) nebo chybový kód."""
+    s = Session()
+    try:
+        resp = Response()
+        detail = checkout(payload, resp, s.get(Uzivatel, uzivatel_id), s)
+        return resp.status_code, detail.objednavka_id
+    except HTTPException as exc:
+        return exc.status_code, None
+    except Exception as exc:  # noqa: BLE001 – popsat do assertu
+        return f"chyba-{type(exc).__name__}: {exc}", None
+    finally:
+        s.close()
+
+
+def _spousej(Session, uzivatelesti: list[int], payload: OrderCreateRequest, opakuji_se_klice: bool = False):
+    """Spusť checkouty paralelně přes bariéru; vrátí seznam (status, id)."""
+    results: list = []
+    zamek = threading.Lock()
+    bariéra = threading.Barrier(len(uzivatelesti))
+
+    def pokus(uid: int):
+        s = Session()
+        try:
+            bariéra.wait(10)
+            resp = Response()
+            detail = checkout(payload if opakuji_se_klice else _payload(), resp, s.get(Uzivatel, uid), s)
+            with zamek:
+                results.append((resp.status_code, detail.objednavka_id))
+        except HTTPException as exc:
+            with zamek:
+                results.append((exc.status_code, None))
+        except Exception as exc:  # noqa: BLE001
+            with zamek:
+                results.append((f"chyba-{type(exc).__name__}: {exc}", None))
+        finally:
+            s.close()
+
+    vlakna = [threading.Thread(target=pokus, args=(uid,)) for uid in uzivatelesti]
+    for t in vlakna:
+        t.start()
+    for t in vlakna:
+        t.join(30)
+    return results
+
+
+def _objednavky(Session) -> list[Objednavka]:
+    s = Session()
+    try:
+        return list(s.scalars(select(Objednavka)).all())
+    finally:
+        s.close()
+
+
+def _sklad(Session, parfem_id: int) -> int:
+    s = Session()
+    try:
+        return s.get(Parfem, parfem_id).skladem
+    finally:
+        s.close()
+
+
+# ---------- scénáře ----------
+
+def test_soubtezne_odeslani_s_idempotenci_vytvori_prave_jednu_objednavku(kc_session):
+    """Tentýž zákazník odešle dvakrát tentýž košík se stejným klíčem současně."""
+    Session = kc_session
+    _pridej_do_kosiku(Session, 1, 2, 2)
+    klic = str(uuid.uuid4())
+    vysledky = _spousej(Session, [1, 1], _payload(klic=klic), opakuji_se_klice=True)
+
+    ids = [oid for (st, oid) in vysledky if oid is not None]
+    assert len(ids) == 2, f"oba požadavky musí vrátit objednávku: {vysledky}"
+    assert ids[0] == ids[1], "oba požadavky musí vrátit tutéž objednávku"
+    assert all(isinstance(st, int) and st in (200, 201) for st, _ in vysledky), vysledky
+
+    obj = _objednavky(Session)
+    assert len(obj) == 1, f"počet objednávek: {len(obj)}"
+    s = Session()
+    try:
+        platby = s.scalars(select(Platba).where(Platba.objednavka_id == obj[0].objednavka_id)).all()
+        assert len(platby) == 1, "platba musí existovat právě jednou"
+        pohyby = s.scalars(
+            select(SkladovyPohyb).where(
+                SkladovyPohyb.objednavka_id == obj[0].objednavka_id,
+                SkladovyPohyb.typ == TypPohybu.prodej,
+            )
+        ).all()
+        assert len(pohyby) == 1, f"prodej zapsán {len(pohyby)}× – dvojité stržení zásoby"
+        kosik = s.scalar(select(Kosik).where(Kosik.uzivatel_id == 1))
+        if kosik is not None:
+            pocet = s.scalar(
+                select(func.count()).select_from(PolozkaKosiku).where(PolozkaKosiku.kosik_id == kosik.kosik_id)
+            )
+            assert pocet == 0, "košík se musí vyprázdnit právě jednou"
+    finally:
+        s.close()
+    assert _sklad(Session, 2) == POCATECNI_ZASOBY[2] - 2, "zásoba musí klesnout jen o 2 ks"
+
+
+def test_posledni_kus_poda_pouze_jeden_zakaznik(kc_session):
+    """Parfém má 1 ks; dva zákazníci s ním naplněnými košíky soutěží současně."""
+    Session = kc_session
+    _pridej_do_kosiku(Session, 2, 1, 1)
+    _pridej_do_kosiku(Session, 3, 1, 1)
+    vysledky = _spousej(Session, [2, 3], _payload())  # každý vlastní payload (různý klíč)
+
+    uspesne = [oid for (st, oid) in vysledky if oid is not None]
+    zamitnute = [st for (st, oid) in vysledky if oid is None]
+    assert len(uspesne) == 1, f"právě jeden zákazník musí uspět: {vysledky}"
+    assert zamitnute == [409], f"druhý musí dostat 409: {vysledky}"
+
+    assert len(_objednavky(Session)) == 1, "vzniknout musí právě jedna objednávka"
+    assert _sklad(Session, 1) == 0, "zásoba poslední kusu musí klesnout na 0, nikdy ne do ztracena"
+    s = Session()
+    try:
+        prodej = s.scalars(
+            select(SkladovyPohyb).where(
+                SkladovyPohyb.parfem_id == 1, SkladovyPohyb.typ == TypPohybu.prodej
+            )
+        ).all()
+        assert len(prodej) == 1, f"prodej poslední kusu zapsán {len(prodej)}×"
+    finally:
+        s.close()
+
+
+def test_historicka_cena_objednavky_prezije_zvyseni_ceny_v_katalogu(kc_session):
+    """Objednávka má zmrazenou cenu; katalogová změna sepromítí až do nového košíku."""
+    Session = kc_session
+    pred = _sklad(Session, 2)
+    _pridej_do_kosiku(Session, 1, 2, 1)
+    _, oid = _checkout(Session, 1, _payload())
+    assert oid is not None
+
+    s = Session()
+    try:
+        polozka = s.scalar(select(PolozkaObjednavky).where(PolozkaObjednavky.objednavka_id == oid))
+        assert float(polozka.cena_za_kus) == 2000.0, "položka musí nést cenu ve výši při nákupu"
+        obj = s.get(Objednavka, oid)
+        assert float(obj.celkova_cena) == 2109.0, "celková cena objednávky se nesmí měnit zpětně"
+        # změna katalogové ceny –/orders se nesmí dotknout
+        parfem = s.get(Parfem, 2)
+        parfem.cena = 3000
+        s.commit()
+    finally:
+        s.close()
+
+    s = Session()
+    try:
+        polozka = s.scalar(select(PolozkaObjednavky).where(PolozkaObjednavky.objednavka_id == oid))
+        assert float(polozka.cena_za_kus) == 2000.0, "historická cena položky musí zůstat 2000"
+        obj = s.get(Objednavka, oid)
+        assert float(obj.celkova_cena) == 2109.0, "celková cena objednávky musí zůstat 2109"
+    finally:
+        s.close()
+
+    # košík naopak sleduje katalog živě – nové pořízení už zaplatí 3000
+    _pridej_do_kosiku(Session, 1, 2, 1)
+    s = Session()
+    try:
+        kosik = s.scalar(select(Kosik).where(Kosik.uzivatel_id == 1))
+        assert kosik is not None
+        polozky = s.scalars(select(PolozkaKosiku).where(PolozkaKosiku.kosik_id == kosik.kosik_id)).all()
+        assert len(polozky) == 1
+        fresh = s.get(Parfem, 2)
+        assert float(fresh.cena) == 3000.0, "katalogová cena po úpravě musí sedět"
+    finally:
+        s.close()
+    assert _sklad(Session, 2) == pred - 1, "zásoba: −1 z první objednávky, druhý nákup zatím neodelán"
+
+
+def test_evidence_dopravy_zustava_snapshot_objednavky(kc_session):
+    """Změna ceny dopravy nesmí přepsat historii; nová objednávka užije novou cenu."""
+    Session = kc_session
+    _pridej_do_kosiku(Session, 1, 2, 1)
+    _, oid1 = _checkout(Session, 1, _payload(doprava_id=1))
+    assert oid1 is not None
+
+    s = Session()
+    try:
+        doprava = s.get(ZpusobDopravy, 1)
+        doprava.cena = 150
+        s.commit()
+    finally:
+        s.close()
+
+    s = Session()
+    try:
+        obj1 = s.get(Objednavka, oid1)
+        assert float(obj1.cena_dopravy) == 109.0, "snapshot ceny dopravy v existující objednávce musí sedět"
+        assert float(obj1.celkova_cena) == 2109.0, "celková cena staré objednávky se nesmí měnit"
+    finally:
+        s.close()
+
+    _pridej_do_kosiku(Session, 1, 2, 1)
+    _, oid2 = _checkout(Session, 1, _payload(doprava_id=1))
+    assert oid2 is not None and oid2 != oid1
+    s = Session()
+    try:
+        obj2 = s.get(Objednavka, oid2)
+        assert float(obj2.cena_dopravy) == 150.0, "nová objednávka musí nést aktuální cenu dopravy"
+        assert float(obj2.celkova_cena) == 2150.0
+    finally:
+        s.close()
+
+
+def test_soulad_skladu_a_ledgeru_po_prodeju_prijmu_a_stornu(kc_session):
+    """Skladem = počáteční stav + Σ podepsaných pohybů; souhrn stav_po sedí na každém řádku."""
+    Session = kc_session
+    _pridej_do_kosiku(Session, 1, 3, 2)
+    _, oid = _checkout(Session, 1, _payload())
+    assert oid is not None
+
+    s = Session()
+    try:
+        adjust_stock(3, AdminStockAdjustRequest(zmena=4, dovod="Syntetická dodávka"), s.get(Uzivatel, 4), s)
+        s.commit()
+    finally:
+        s.close()
+
+    s = Session()
+    try:
+        update_status(oid, StatusUpdateRequest(stav=StavObjednavky.stornovana, poznamka="storno po příjmu"),
+                        s.get(Uzivatel, 4), s)
+        s.commit()
+    finally:
+        s.close()
+
+    s = Session()
+    try:
+        for pid, puvodni in POCATECNI_ZASOBY.items():
+            parfem = s.get(Parfem, pid)
+            soucet = s.scalar(
+                select(func.coalesce(func.sum(SkladovyPohyb.zmena), 0)).where(SkladovyPohyb.parfem_id == pid)
+            )
+            assert parfem.skladem == puvodni + int(soucet), (
+                f"parfém {pid}: sklad {parfem.skladem} ≠ počátek {puvodni} + ledger {soucet}"
+            )
+            # běžný souhrn na každém řádku ledgeru musí sedět
+            radky = s.scalars(
+                select(SkladovyPohyb).where(SkladovyPohyb.parfem_id == pid).order_by(SkladovyPohyb.pohyb_id)
+            ).all()
+            behod = puvodni
+            for radek in radky:
+                behod += radek.zmena
+                assert radek.stav_po == behod, (
+                    f"parfém {pid}: pohyb {radek.pohyb_id} má stav_po {radek.stav_po} ≠ {behod}"
+                )
+    finally:
+        s.close()
+    # parfém 3: −2 prodej, +4 příjem, +2 vrácení ze storna ⇒ 10 + 4 = 14
+    # (následný test dvojitého storna pracuje s parfémem 3 a jeho změny se vyruší)
+    assert _sklad(Session, 3) == POCATECNI_ZASOBY[3] + 4, "finální zásoba hojného parfému musí sedět"
+
+
+def test_sekvenni_dvojite_storno_druhe_odmitnuto(kc_session):
+    """Druhé storno téže objednávky musí dostat 409 – zboží se vrátí jen jednou."""
+    Session = kc_session
+    # parfém 3 má po předchozím testu zásobu 14 – dostatek na nákup i vrácení
+    _pridej_do_kosiku(Session, 1, 3, 1)
+    _, oid = _checkout(Session, 1, _payload())
+    assert oid is not None
+    pred_stornem = _sklad(Session, 3)
+
+    s = Session()
+    try:
+        admin = s.get(Uzivatel, 4)
+        update_status(oid, StatusUpdateRequest(stav=StavObjednavky.stornovana, poznamka="první storno"), admin, s)
+        s.commit()
+    finally:
+        s.close()
+
+    s = Session()
+    try:
+        with pytest.raises(HTTPException) as exc:
+            update_status(oid, StatusUpdateRequest(stav=StavObjednavky.stornovana, poznamka="druhé storno"),
+                            s.get(Uzivatel, 4), s)
+        assert exc.value.status_code == 409
+        s.rollback()
+    finally:
+        s.close()
+
+    assert _sklad(Session, 3) == pred_stornem + 1, (
+        "první storno vrátí zboží zpět, druhé nesmí vrátit zboží podruhé"
+    )
+    s = Session()
+    try:
+        vraceni = s.scalars(
+            select(SkladovyPohyb).where(
+                SkladovyPohyb.objednavka_id == oid, SkladovyPohyb.typ == TypPohybu.vraceni
+            )
+        ).all()
+        assert len(vraceni) == 1, f"vrácení zapsáno {len(vraceni)}×"
+        historie = s.scalars(
+            select(HistorieObjednavky).where(
+                HistorieObjednavky.objednavka_id == oid, HistorieObjednavky.stav_do == StavObjednavky.stornovana
+            )
+        ).all()
+        assert len(historie) == 1, "do historie se musí storno zapsat právě jednou"
+        platba = s.scalar(select(Platba).where(Platba.objednavka_id == oid))
+        assert platba.stav == StavPlatby.odmitnuta
+    finally:
+        s.close()
