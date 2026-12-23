@@ -1,3 +1,64 @@
+# VELORA – předání fáze 8B pro 8C
+
+Větev `feature/velora-customer-v1.4.0`, základ `main` na `c58d1c4`.
+Převzato po sedmi commitech k `0cd8f3a`. Verze zůstává 1.3.0.
+Změny jsou pouze místní, bez migrace a bez vydání.
+
+## Stav po kontrole 23. 12. 2026
+
+- `15fbf03` přidává zákaznický PATCH /api/auth/me. Vyžaduje všechna tři
+  pole `jmeno`, `prijmeni`, `telefon` (prázdný nebo null telefon odstraní).
+  Další pole odmítá. Identitu určuje současné přihlášení. Přihlášení,
+  vydávání tokenů a oprávnění administrace se neměnila.
+- `0e0cdb6` zamyká košík i položky při nákupu. Opraveny návraty mezi kroky,
+  součty v rozhraní a texty prototypů. Adresa pochází z poslední vlastní
+  objednávky. Ruční zadání má přednost, poznámka se nepřenáší.
+  Objednávky uchovávají tehdejší adresu a ceny. Jméno a telefon se čtou
+  z aktuálního zákazníka. Historické kopie těchto polí v modelu nejsou.
+- `6075af5` opravuje všech šest párů šablon. Náhled dosazuje údaje jednou,
+  escapuje HTML a připouští jen konkrétní lokální odkazy. Obnova je neaktivní.
+  Žádná pošta se neposílá.
+
+## Ověření 8B
+
+- 79 cílených testů přes python -m pytest (profil, objednávky, košík,
+  autentizace, validace a shoda cest API). Na MySQL 8.4.2 v místní
+  `qa_v140` prošly tři čtecí integrační kontroly tabulek, vazeb a součtů.
+  Pevné počty z čistého dumpu zde neplatí. Testy vytvářející schéma se nespouštěly.
+- Playwright MCP v 1440 × 900 a 390 × 844 přes Vite 5173 se směrováním API
+  na dočasný FastAPI 8018. Po restartu bylo nutné založit druhý syntetický
+  účet. Objednávka č. 15 vznikla jednou, souběžné klíče vrátily 201 a 409,
+  opakování vítězného klíče 200. Zboží 1 790 Kč a doprava 109 Kč daly
+  1 899 Kč. Ověřeno uložení profilu, chyby, dobírka, návrat, opakovaný
+  nákup a upravitelná adresa v Polsku. Po simulované 409 zůstaly údaje
+  i košík dostupné. Žádné neočekávané chyby konzole.
+- npm.cmd run build prošel. V sestaveném JS chybějí obě DEV trasy i unikátní
+  texty prototypů. Náhled na 5174 vykreslil 6 HTML a 6 textových verzí
+  bez chybějících hodnot. Zkušební skript v poznámce zůstal textem.
+  Skutečné poštovní klienty jsme netestovali.
+- Lokální snímky v `artifacts/customer-final-v1.4.0/` ignoruje Git.
+  `8a.png` shrnuje původních 20 snímků, `sheet.png` a `sheet-mail.png` kontrolu 8B.
+
+## Rozhodnutí pro 8C
+
+| Funkce | Připravenost a potřebné změny databáze |
+| --- | --- |
+| Nákup bez registrace | Zákazník může existovat bez účtu, ale košík vyžaduje uživatele a e-mail zákazníka je unikátní. Pro trvalý hostovský košík v MySQL a oddělené kontakty objednávky navrhnout migraci. Samotné vytvoření zákazníka účet nevyžaduje. Nákup se nesmí přiřadit k účtu jen podle e-mailu. |
+| Simulovaná platba | DEV prototyp. Pro jednoduchou změnu existujícího stavu platby není migrace nutná. Evidence jednotlivých pokusů a jejich jedinečných klíčů by vyžadovala nové úložiště. |
+| Výdejní místa | DEV prototyp. Pro uchování identifikátoru místa a jeho adresy u objednávky je třeba migrace. Vlastní číselník je volitelný. |
+| Změna hesla | Po ověření starého hesla stačí existující hash a kontrola platnosti relací. Bez migrace. |
+| Obnova hesla | Pro jednorázové žádosti v MySQL přidat migrací otisk, expiraci a využití žádosti. Při jiném důvěryhodném úložišti nebo vazbě na aktuální hash s atomickou změnou není nová tabulka nutná. |
+| Odesílání pošty | Samotný renderer a odesílač migraci nepotřebují. Trvalá fronta v MySQL s opakováním a ochranou proti duplicitám ano. Odkazy musí sestavovat server z povoleného základu. |
+
+Pro 8C doporučujeme nejprve automatizovat souběžný nákup na izolované
+MySQL a průchod nákupem v prohlížeči. Před rozšířením objednávek rozhodnout,
+které kontaktní údaje mají zůstat neměnné a jak bude ověřeno vlastnictví hosta.
+
+---
+
+Následující část je historický záznam 8A. Její seznam otevřených úkolů
+a výsledky testů platily před změnami 8B.
+
 # HANDOFF – fáze 8A (zákaznická fronta VELORA)
 
 Větev: `feature/velora-customer-v1.4.0`. Tento soubor předává stav práce
