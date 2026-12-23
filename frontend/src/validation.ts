@@ -1,8 +1,13 @@
 /**
- * Klientská validace formulářů – zrcadlí pravidla backendu (app/schemas.py),
- * aby uživatel dostal česky okamžitou zpětnou vazbu ještě před odesláním.
+ * Klientská validace formulářů – zrcadlí pravidla backendu
+ * (app/validation.py + app/schemas.py), aby uživatel dostal česky
+ * okamžitou zpětnou vazbu ještě před odesláním.
+ *
  * Autoritou zůstává backend: toto je jen „early-warning“ vrstva, backend
  * validaci stejně provede znovu a vždy rozhoduje.
+ *
+ * Rozlišujeme FORMÁLNÍ tvar od OVĚŘENÍ EXISTENCE – PSČ kontrolujeme jen
+ * podle vzoru země, nikdy nepředstíráme, že jsme ho ověřili v rejstříku.
  */
 import { ApiError } from "./api";
 
@@ -10,6 +15,9 @@ import { ApiError } from "./api";
 export type ChybyPoli = Record<string, string>;
 
 const EMAIL_REGEXP = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Země s pětimístným PSČ ve formátu „XXX XX“ (shodné s backendem). */
+export const ZEME_PSC_PETIMISTNE = new Set(["CZ", "SK"]);
 
 export function chybaEmail(hodnota: string): string | null {
   const v = hodnota.trim();
@@ -31,19 +39,108 @@ export function chybyHeslo(hodnota: string): string | null {
   return `Heslo nesplňuje požadavky: ${chyby.join(", ")}.`;
 }
 
+const JMENO_ZAKAZANE = /[^\p{L}\p{M}\s\-'/’.]/u;
+
+/**
+ * Jméno/příjmení – oříznutí, 2–50 znaků, povinné písmeno. Diakritika,
+ * pomlčky, apostrofy i více částí jména jsou legitimní; číslice a symboly
+ * kromě mezery, pomlčky, apostrofu a tečky jméno nemůže obsahovat.
+ */
 export function chybaJmeno(hodnota: string, label: string): string | null {
-  const v = hodnota.trim();
+  const v = normalizujMezery(hodnota);
   if (!v) return `Zadejte ${label.toLowerCase()}.`;
   if (v.length < 2) return `${label} musí mít alespoň 2 znaky.`;
   if (v.length > 50) return `${label} může mít nejvýše 50 znaků.`;
+  if (!/\p{L}/u.test(v)) return `${label} musí obsahovat alespoň jedno písmeno.`;
+  if (JMENO_ZAKAZANE.test(v)) {
+    return `${label} může obsahovat jen písmena (i s diakritikou), mezery, pomlčky, apostrofy a tečky.`;
+  }
   return null;
 }
 
+const TEL_POVOLENE = /^\+?[0-9]+(?:[\s\-()./]*[0-9]+)*$/;
+
+/**
+ * Telefon (volitelné pole): prázdné prochází. Písmena zamítáme, povolené
+ * jsou číslice + volitelné + na začátku a rozpis mezerou/pomlčkou.
+ * Pět až patnáct číslic odpovídá standardu E.164; explicitní předvolba
+ * +420 musí sedět na české devítimístné číslo.
+ */
 export function chybaTelefon(hodnota: string): string | null {
-  const v = hodnota.trim();
+  const v = normalizujMezery(hodnota);
   if (!v) return null; // pole je volitelné
-  if (v.length > 20) return "Telefon může mít nejvýše 20 znaků.";
-  if (!/^\+?[\d\s\-()]{5,}$/.test(v)) return "Zadejte telefonní číslo ve tvaru +420 600 123 456.";
+  if (v.includes("+", 1)) return "Symbol + může telefonní číslo obsahovat jen na začátku.";
+  if (!TEL_POVOLENE.test(v)) {
+    return "Telefon může obsahovat jen číslice (volitelné + na začátku), mezery, pomlčky, závorky, tečku nebo lomítko.";
+  }
+  const cislice = v.replace(/\D/g, "");
+  if (cislice.length < 5) return "Telefonní číslo je příliš krátké – zadejte alespoň 5 číslic.";
+  if (cislice.length > 15) {
+    return "Telefonní číslo je příliš dlouhé – mezinárodní standard připouští nejvýše 15 číslic.";
+  }
+  if (v.startsWith("+420") && cislice.length !== 12) {
+    return "České číslo s předvolbou +420 má mít 9 číslic za předvolbou (celkem 12), např. +420 600 123 456.";
+  }
+  return null;
+}
+
+/** Srazí vnitřní mezery na jednu a ořízne okrajové – pro uložení i kontrolu. */
+export function normalizujMezery(hodnota: string): string {
+  return hodnota.replace(/\s+/g, " ").trim();
+}
+
+/** Odstraní všechny mezery uvnitř PSČ (`123 45` → `12345`). */
+export function normalizujPsc(hodnota: string): string {
+  return hodnota.replace(/\s+/g, "").trim();
+}
+
+/**
+ * Formální platnost PSČ podle země (zrcadlí `chyba_psc` z backendu).
+ * Existenci PSČ v rejstříku neověřujeme – datový zdroj nemáme a nikdy
+ * nic takového nepředstíráme.
+ */
+export function chybaPsc(hodnota: string, zeme: string): string | null {
+  const kod = zeme.trim().toUpperCase();
+  if (!kod) return "Zadejte kód země (např. CZ).";
+  if (kod.length !== 2 || !/^[A-Z]+$/.test(kod)) {
+    return "Zadejte dvoísmenný kód země (např. CZ, SK, DE).";
+  }
+  const czysta = normalizujPsc(hodnota);
+  if (!czysta) return "Zadejte poštovní směrovací číslo.";
+  if (ZEME_PSC_PETIMISTNE.has(kod)) {
+    if (!/^[0-9]+$/.test(czysta)) {
+      return `PSČ pro ${kod} musí být číslice – písmena v PSČ nepoužívejte.`;
+    }
+    if (czysta.length !== 5) {
+      return `PSČ pro ${kod} musí mít přesně 5 číslic (např. 12345 nebo 123 45).`;
+    }
+    return null;
+  }
+  if (czysta.length < 2) return "PSČ musí mít alespoň 2 znaky.";
+  if (czysta.length > 10) return "PSČ může mít pro tuto zemi nejvýše 10 znaků.";
+  if (!/^[0-9A-Za-z]+$/.test(czysta)) {
+    return "PSČ pro tuto zemi může obsahovat jen číslice a písmena.";
+  }
+  return null;
+}
+
+/** Ulice / adresní řádek (max 120) – obce bez ulice i čísla jako 125/7 jsou legitimní. */
+export function chybaAdresniRadek(hodnota: string, label: string): string | null {
+  const v = normalizujMezery(hodnota);
+  if (!v) return `Zadejte ${label.toLowerCase()}.`;
+  if (v.length < 2) return `${label} musí mít alespoň 2 znaky.`;
+  if (v.length > 120) return `${label} může mít nejvýše 120 znaků.`;
+  if (!/[\p{L}\p{N}]/u.test(v)) return `${label} musí obsahovat alespoň jedno písmeno nebo číslici.`;
+  return null;
+}
+
+/** Město (max 80) – musí obsahovat písmeno, samotá čísla městem nejsou. */
+export function chybaMesto(hodnota: string): string | null {
+  const v = normalizujMezery(hodnota);
+  if (!v) return "Zadejte město.";
+  if (v.length < 2) return "Město musí mít alespoň 2 znaky.";
+  if (v.length > 80) return "Město může mít nejvýše 80 znaků.";
+  if (!/\p{L}/u.test(v)) return "Město musí obsahovat alespoň jedno písmeno.";
   return null;
 }
 
@@ -85,18 +182,18 @@ export interface FormularAdresa {
   zeme: string;
 }
 
-/** Zrcadlí `OrderCreateRequest` – délky polí + vzor země. */
+/**
+ * Zrcadlí `OrderCreateRequest` + sdílená pravidla (fáze 8A): PSČ podle
+ * země, ulice NEvyžaduje název ulice (stačí č.p.), město musí mít písmeno.
+ */
 export function validujAdresu(f: FormularAdresa): ChybyPoli {
   const chyby: ChybyPoli = {};
-  const ulice = f.ulice.trim();
-  if (!ulice) chyby.ulice = "Zadejte ulici a číslo popisné.";
-  else if (ulice.length < 2 || ulice.length > 120) chyby.ulice = "Ulice musí mít 2–120 znaků.";
-  const mesto = f.mesto.trim();
-  if (!mesto) chyby.mesto = "Zadejte město.";
-  else if (mesto.length < 2 || mesto.length > 80) chyby.mesto = "Město musí mít 2–80 znaků.";
-  const psc = f.psc.trim();
-  if (!psc) chyby.psc = "Zadejte poštovní směrovací číslo.";
-  else if (!/^[0-9A-Za-z ]{2,10}$/.test(psc)) chyby.psc = "PSČ musí mít 2–10 znaků.";
+  const ulice = chybaAdresniRadek(f.ulice, "Ulice a číslo popisné");
+  if (ulice) chyby.ulice = ulice;
+  const mesto = chybaMesto(f.mesto);
+  if (mesto) chyby.mesto = mesto;
+  const psc = chybaPsc(f.psc, f.zeme);
+  if (psc) chyby.psc = psc;
   const zeme = f.zeme.trim().toUpperCase();
   if (!zeme) chyby.zeme = "Zadejte kód země (např. CZ).";
   else if (!/^[A-Z]{2}$/.test(zeme)) chyby.zeme = "Zadejte dvoísmenný kód země (např. CZ, SK, DE).";

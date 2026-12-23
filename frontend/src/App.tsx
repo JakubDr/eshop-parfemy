@@ -12,6 +12,9 @@ import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrdersPage from "./pages/OrdersPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
+import AccountPage from "./pages/AccountPage";
+import PaymentSimulatorPage from "./pages/PaymentSimulatorPage";
+import DemoVydjnaPage from "./pages/DemoVydjnaPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
@@ -62,6 +65,7 @@ export default function App() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/objednavky" element={<OrdersPage />} />
           <Route path="/objednavka/:id" element={<OrderDetailPage />} />
+          <Route path="/ucet" element={<AccountPage />} />
           <Route path="/prihlaseni" element={<LoginPage />} />
           <Route path="/registrace" element={<RegisterPage />} />
           <Route path="/admin" element={<AdminShell />}>
@@ -77,6 +81,8 @@ export default function App() {
             <Route path="sklad" element={<AdminStockPage />} />
           </Route>
           <Route path="/admin/objednavka/:id" element={<StaraAdresaObjednavky />} />
+          <Route path="/demo/platba" element={<PaymentSimulatorPage />} />
+          <Route path="/demo/vydjna" element={<DemoVydjnaPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
@@ -109,6 +115,7 @@ export default function App() {
             <ul>
               <li><Link to="/projekt">O projektu</Link></li>
               {status === "authed" && <li><Link to="/objednavky">Moje objednávky</Link></li>}
+              {status === "authed" && <li><Link to="/ucet">Můj účet</Link></li>}
               {isAdmin && <li><Link to="/admin">Administrace</Link></li>}
             </ul>
           </nav>

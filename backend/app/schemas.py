@@ -12,7 +12,7 @@ from typing import Generic, Optional, TypeVar
 import re
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationInfo, field_validator
 
 from .models import (
     Koncentrace,
@@ -22,6 +22,16 @@ from .models import (
     TypPohybu,
     Urceni,
     UzivatelRole,
+)
+from .validation import (
+    chyba_adresni_radek,
+    chyba_jmeno,
+    chyba_mesto,
+    chyba_psc,
+    chyba_telefon,
+    normalizuj_jmeno,
+    normalizuj_psc_k_ulozeni,
+    normalizuj_telefon,
 )
 
 T = TypeVar("T")
@@ -113,7 +123,11 @@ class Page(BaseModel, Generic[T]):
 
 
 class RegisterRequest(BaseModel):
-    """Registrace zákazníka. Role NIKDY nelze poslat z klientu – vždy vzniká `zakaznik`."""
+    """Registrace zákazníka. Role NIKDY nelze poslat z klientu – vždy vzniká `zakaznik`.
+
+    Jméno, příjmení a telefon prochází sdílenými pravidly v `app/validation.py`
+    (fáze 8A) – backend jeautorita, frontend jen předznamenává.
+    """
 
     jmeno: str = Field(min_length=2, max_length=50)
     prijmeni: str = Field(min_length=2, max_length=50)
@@ -125,6 +139,32 @@ class RegisterRequest(BaseModel):
     @classmethod
     def _normalizuj_email(cls, hodnota: str) -> str:
         return str(hodnota).strip().lower()
+
+    @field_validator("jmeno", mode="before")
+    @classmethod
+    def _overeni_jmena(cls, hodnota: str) -> str:
+        chyba = chyba_jmeno(hodnota, "Jméno")
+        if chyba:
+            raise ValueError(chyba)
+        return normalizuj_jmeno(hodnota)
+
+    @field_validator("prijmeni", mode="before")
+    @classmethod
+    def _overeni_prijmeni(cls, hodnota: str) -> str:
+        chyba = chyba_jmeno(hodnota, "Příjmení")
+        if chyba:
+            raise ValueError(chyba)
+        return normalizuj_jmeno(hodnota)
+
+    @field_validator("telefon", mode="before")
+    @classmethod
+    def _overeni_telefonu(cls, hodnota: str | None) -> str | None:
+        if hodnota is None:
+            return None
+        chyba = chyba_telefon(str(hodnota))
+        if chyba:
+            raise ValueError(chyba)
+        return normalizuj_telefon(str(hodnota))
 
     @field_validator("heslo")
     @classmethod
@@ -204,12 +244,18 @@ class CartOut(BaseModel):
 
 
 class OrderCreateRequest(BaseModel):
-    """Checkout. Ceny ani celková částka zde NIKDY nejsou – počítá je backend."""
+    """Checkout. Ceny ani celková částka zde NIKDY nejsou – počítá je backend.
+
+    Adresa prochází sdílenými pravidly z `app/validation.py` (fáze 8A):
+    PSČ podle země (CZ/SK pětimístné, ostatní obecně), ulice i obce bez
+    názvu ulice, město s povinným písmenem. `dorucovaci_zeme` je schválně
+    před `dorucovaci_psc`, aby validátor PSČ znal cílovou zemi.
+    """
 
     dorucovaci_ulice: str = Field(min_length=2, max_length=120)
     dorucovaci_mesto: str = Field(min_length=2, max_length=80)
-    dorucovaci_psc: str = Field(min_length=2, max_length=10)
     dorucovaci_zeme: str = Field("CZ", pattern=r"^[A-Z]{2}$")
+    dorucovaci_psc: str = Field(min_length=2, max_length=10)
     doprava_id: int = Field(ge=1)
     platba_metoda: MetodaPlatby
     idempotency_klic: str = Field(
@@ -219,6 +265,43 @@ class OrderCreateRequest(BaseModel):
         description="UUID v4 vygenerované klientem – opakovaný požadování se stejným klíčem nevytvoří druhou objednávku.",
     )
     poznamka: str | None = Field(None, max_length=500)
+
+    @field_validator("dorucovaci_ulice", mode="before")
+    @classmethod
+    def _overeni_ulice(cls, hodnota: str) -> str:
+        chyba = chyba_adresni_radek(hodnota, "Ulice a číslo popisné")
+        if chyba:
+            raise ValueError(chyba)
+        return re.sub(r"\s+", " ", str(hodnota).strip())
+
+    @field_validator("dorucovaci_mesto", mode="before")
+    @classmethod
+    def _overeni_mesta(cls, hodnota: str) -> str:
+        chyba = chyba_mesto(hodnota)
+        if chyba:
+            raise ValueError(chyba)
+        return re.sub(r"\s+", " ", str(hodnota).strip())
+
+    @field_validator("dorucovaci_zeme", mode="before")
+    @classmethod
+    def _overeni_zeme(cls, hodnota: str) -> str:
+        kod = str(hodnota).strip().upper()
+        if not kod:
+            raise ValueError("Zadejte kód země (např. CZ).")
+        if len(kod) != 2 or not kod.isalpha() or not kod.isascii():
+            raise ValueError("Zadejte dvoísmenný kód země (např. CZ, SK, DE).")
+        return kod
+
+    @field_validator("dorucovaci_psc", mode="before")
+    @classmethod
+    def _overeni_psc(cls, hodnota: str, info: ValidationInfo) -> str:
+        # Zemi čteme z dříve zpracovaných polí; pokud ještě nebyla platná,
+        # ověříme PSČ českým vzorem (zemi stejně nahlásí vlastní validátor).
+        zeme = str(info.data.get("dorucovaci_zeme", "CZ"))
+        chyba = chyba_psc(hodnota, zeme)
+        if chyba:
+            raise ValueError(chyba)
+        return normalizuj_psc_k_ulozeni(hodnota, zeme)
 
 
 class PlatbaOut(BaseModel):
