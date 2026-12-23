@@ -22,7 +22,7 @@ from app.validation import (
     normalizuj_psc_k_ulozeni,
 )
 
-HESLO = "TestovaciHeslo123"
+HESLO = uuid.uuid4().hex + "a1"
 KLIC = str(uuid.uuid4())
 
 

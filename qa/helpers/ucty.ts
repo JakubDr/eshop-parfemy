@@ -54,7 +54,7 @@ export async function registrace_api(
 export async function prihlaseni_api(ctx: APIRequestContext, email: string, heslo: string): Promise<string> {
   const r = await volani(ctx, "/api/auth/login", { method: "POST", data: { email, heslo } });
   if (r.status() !== 200) {
-    throw new Error(`Přihlášení selhalo: ${r.status()} ${await r.text()}`);
+    throw new Error(`Přihlášení selhalo: ${r.status()}`);
   }
   const body = (await r.json()) as { token: string };
   return body.token;
@@ -64,7 +64,7 @@ export async function novy_ucet(ctx: APIRequestContext, popis: string): Promise<
   const email = novy_email(popis);
   const r = await registrace_api(ctx, { email });
   if (r.status !== 201) {
-    throw new Error(`Registrace syntetického účtu selhala: ${r.status} ${JSON.stringify(r.body)}`);
+    throw new Error(`Registrace syntetického účtu selhala: ${r.status}`);
   }
   const body = r.body as { token: string };
   return { email, heslo: TESTOVACI_HESLO, token: body.token };
@@ -73,7 +73,7 @@ export async function novy_ucet(ctx: APIRequestContext, popis: string): Promise<
 export async function kosik_api(ctx: APIRequestContext, token: string): Promise<Record<string, unknown>> {
   const r = await volani(ctx, "/api/cart", { method: "GET", headers: { Authorization: `Bearer ${token}` } });
   if (r.status() !== 200) {
-    throw new Error(`Načtení košíku selhalo: ${r.status()} ${await r.text()}`);
+    throw new Error(`Načtení košíku selhalo: ${r.status()}`);
   }
   return (await r.json()) as Record<string, unknown>;
 }

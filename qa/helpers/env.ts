@@ -15,7 +15,7 @@ export const DB = {
   database: process.env.QA_DB_NAME ?? "qa_v140_e2e",
 };
 
-export const TEST_HESLO = "TestovaciHeslo123";
+export const TEST_HESLO = crypto.randomUUID() + "a1";
 
 const POVOLENE_HOSTY = new Set(["127.0.0.1", "localhost"]);
 
