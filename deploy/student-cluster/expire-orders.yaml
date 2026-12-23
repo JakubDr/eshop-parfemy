@@ -1,0 +1,62 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: expire-orders
+spec:
+  suspend: true
+  timeZone: "Etc/UTC"
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels:
+            # Stejný přístup k DB jako migrační Job, mimo selektor Service backendu.
+            app.kubernetes.io/component: migrate
+            app.kubernetes.io/name: expire-orders
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: expire-orders
+              image: eshop-backend
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "app.cli_expire_orders", "--apply"]
+              envFrom:
+                - configMapRef:
+                    name: backend-config
+                - secretRef:
+                    name: eshop-secrets
+              env:
+                - name: MAIL_MODE
+                  value: "disabled"
+                - name: SECURE_COOKIES
+                  value: "true"
+                - name: DEMO_PAYMENTS
+                  value: "true"
+                - name: PUBLIC_URL
+                  value: "https://eshop.kube.sspu-opava.cz"
+              resources:
+                requests:
+                  cpu: "50m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "256Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
