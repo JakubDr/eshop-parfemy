@@ -2,6 +2,15 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
+## 1.4.0 – připravuje se, dosud nevydáno
+
+- Čtyřkrokový nákup, úprava profilu, předvyplnění údajů a opakování nákupu.
+- Košík bez registrace, sloučení při přihlášení a hodinový doklad hosta.
+- Demo pobočky a boxy podle dopravy, kopie kontaktu a místa u objednávky.
+- Volitelná simulace karty, historie pokusů, bezpečné storno a ruční kontrola rezervací.
+- Nová revize 0004, rozšířená validace a testy MySQL i Playwright.
+  [Návod, výsledky a omezení fáze 8D](docs/CHECKOUT-V1.4.0.md).
+
 ## 1.3.0 – 22. 12. 2026
 
 ### Administrace

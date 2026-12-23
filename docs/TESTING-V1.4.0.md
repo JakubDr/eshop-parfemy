@@ -1,5 +1,9 @@
 # TESTING-V1.4.0 – opakovatelné ověření zákaznické fronty (fáze 8C)
 
+Aktuální [ověření 8D a spuštění 72 testů](CHECKOUT-V1.4.0.md) vyžaduje
+nové izolované schéma se dvěma dalšími službami a zapnutou simulací.
+Níže je historická sada 8C.
+
 Datum ověření: 23. 12. 2026. Větev `feature/velora-customer-v1.4.0`
 (HEAD `a702fd3`), kód hlásí 1.3.0 – vydání neproběhlo (tag ani nasazení
 nebylo provedeno, vyžaduje souhlas člověka).
@@ -100,9 +104,8 @@ testovacího návrhu (P2):
    neprázdný mezerník (NBSP), takže `toHaveText` s řetězcem selhává na
    jinak totožném textu. Sada to řeší helperem `textPole()` + normalizací
    bílých míst – aplikační chování je správně.
-3. **P2 – textace chyby:** validace adresy hlásí „Zadejte ulice a číslo
-   popisné.“ (skloňováno „ulice“); raná očekávání testů měla „ulici“ –
-   špatně byla očekávání, aplikace hlásí správně.
+3. **Opraveno v 8D.** Validace i test používají správný čtvrtý pád
+   „Zadejte ulici a číslo popisné.“
 4. **P2 – poznámka ke spuštění:** PowerShell 5.1 čte `.ps1` jako CP1250,
    proto jsou QA skripty záměrně ASCII; stderr z `python`/`npm` se jeví jako
    `NativeCommandError` (varování o prázdném `JWT_SECRET` je záměrné).

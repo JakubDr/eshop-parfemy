@@ -4,6 +4,14 @@ Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
+## Fáze 8D – lokální 1.4.0, nevydáno (23. 12. 2026)
+
+Nákup hosta, výdej a simulace jsou součástí vývojové větve. Ověřeno na
+izolované MySQL 8.4.2 včetně migrace 0003 → 0004 a zkoušky starého backendu.
+Prošlo 24 integračních testů, 17 kontrol bez DB, 72 scénářů Playwright a build.
+Podrobnosti i otevřené provozní body uvádí [předání 8D](CHECKOUT-V1.4.0.md).
+Další části jsou historické výsledky příslušných fází.
+
 ## Fáze 8A – zákaznická fronta (rozpracováno, NENÍ vydáno – 23. 12. 2026)
 
 - Na vývojové větvi `feature/velora-customer-v1.4.0` (6 commitů, poslední

@@ -1,5 +1,13 @@
 # Správa schématu přes Alembic – návod po zpřístupnění Dockeru
 
+## Vývojová větev 1.4.0
+
+Nový head je `0004_checkout`. [Postup z 0003, kontrola a obnova](CHECKOUT-V1.4.0.md#migrace-návrat-a-obnova)
+platí pouze pro izolovanou místní MySQL. Downgrade 0004 je zablokovaný kvůli
+zachování údajů objednávek. Při návratu aplikace se ponechá rozšířené schéma.
+
+## Historický postup do 1.3.0
+
 Stav dosud: migrace jsou **napsané, strojem ověřené a živě vyzkoušené na
 izolované MySQL 8.4.2** (chain `stamp 0001_baseline` → `upgrade head` →
 `downgrade` → novamente `upgrade head` proběhl bez chyby na čerstvé
