@@ -1,3 +1,4 @@
+import { HesloForm } from "./PasswordPages";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { type Kontakt, czk, fetchMyOrders, formatUtcNaive } from "../api";
@@ -112,7 +113,7 @@ export default function AccountPage() {
       <div className="page-head">
         <div>
           <h1>Můj účet</h1>
-          <p>Kontaktní údaje a historie nákupů.</p>
+          <p>Kontaktní údaje, zabezpečení a historie nákupů.</p>
         </div>
       </div>
 
@@ -132,7 +133,12 @@ export default function AccountPage() {
           </button>
         </section>
 
-        <section className="fs" aria-labelledby="ucet-historie">
+        <section className="fs" aria-labelledby="ucet-zabezpeceni">
+          <h2 className="fs__legend" id="ucet-zabezpeceni">Zabezpečení účtu</h2>
+          <HesloForm key={user.uzivatel_id} />
+        </section>
+
+        <section className="fs account-history" aria-labelledby="ucet-historie">
           <h2 className="fs__legend" id="ucet-historie">
             Poslední objednávky
           </h2>

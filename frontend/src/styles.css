@@ -1048,6 +1048,21 @@ button, a, input, select, textarea, .ship__opt, .chip { touch-action: manipulati
 
 .account .fs { min-width: 0; overflow-wrap: anywhere; }
 .account .form { margin-block: 1rem; }
+.account-history { grid-column: 1 / -1; }
+.security-link {
+  display: inline-flex; align-items: center; min-height: 44px;
+  margin-top: .45rem; color: var(--gold-bright); font-size: .9rem;
+}
+.security-form .heslo-prepinac { min-height: 44px; }
+.security-form .heslo-obdelka input { padding-right: 5.8rem; min-height: 46px; }
+.security-form .auth__sub { line-height: 1.55; margin: .5rem 0 1rem; }
+.security-form .field { margin-bottom: 1rem; }
+.security-form .security-confirm {
+  display: flex; align-items: flex-start; gap: .7rem; font-size: .9rem; margin-block: 1rem;
+}
+.security-confirm input { accent-color: var(--gold); width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+.security-admin { margin-block: 1.4rem; border-block: 1px solid var(--line); padding-block: 1rem; }
+.security-admin summary { color: var(--gold-bright); cursor: pointer; padding: .65rem 0; font-weight: 600; }
 .order__addr, .order__muted, .checkout__form { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .cart__name { display: inline-flex; align-items: center; min-height: 44px; }

@@ -222,6 +222,26 @@ export function login(payload: LoginPayload): Promise<TokenResponse> {
   return requestJson<TokenResponse>("/api/auth/login", { method: "POST", body: payload });
 }
 
+type NoveHeslo = { nove: string; potvrzeni: string };
+
+export function zmenHeslo(body: NoveHeslo & { soucasne: string }) {
+  return requestJson<void>("/api/auth/password", { method: "POST", body, auth: true });
+}
+
+export function obnovHeslo(body: NoveHeslo & { kod: string }) {
+  return requestJson<void>("/api/auth/reset-password", { method: "POST", body });
+}
+
+export function pozadejOObnovu(email: string) {
+  return requestJson<{ detail: string }>("/api/auth/forgot-password", { method: "POST", body: { email } });
+}
+
+export function obnovPristup(id: number, soucasne: string, potvrzeno: boolean) {
+  return requestJson<{ detail: string }>(`/api/admin/customers/${id}/reset-password`, {
+    method: "POST", body: { soucasne, potvrzeno }, auth: true,
+  });
+}
+
 export type Kontakt = Pick<User, "jmeno" | "prijmeni" | "telefon">;
 
 export function updateProfile(body: Kontakt): Promise<User> {

@@ -403,6 +403,7 @@ export interface AdminZakaznik {
 }
 
 export interface AdminZakaznikDetail {
+  lze_obnovit_pristup: boolean;
   zakaznik: AdminZakaznik;
   objednavky: OrderBrief[];
 }

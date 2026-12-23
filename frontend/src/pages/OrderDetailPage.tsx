@@ -102,7 +102,7 @@ export default function OrderDetailPage({ host = false }: { host?: boolean }) {
           </p>
           <p className="hotovo__poznamka">
             {host && "Potvrzení je dostupné v tomto prohlížeči nejvýše hodinu. "}
-            Školní demo neposílá e-maily ani nestrhává skutečné platby.
+            Školní demo nestrhává skutečné platby. Potvrzení najdete na této stránce.
           </p>
           <div className="gate__actions">
             {!host && <Link to="/objednavky" className="btn btn--ghost">

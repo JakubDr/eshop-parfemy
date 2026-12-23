@@ -72,6 +72,9 @@ export default function LoginPage() {
           </Link>
         </p>
 
+        {location.state?.zmenaHesla && (
+          <p className="auth__info" role="status">Heslo bylo změněno. Přihlaste se prosím novým heslem.</p>
+        )}
         {obecnaChyba ? (
           <p className="auth__error" role="alert">
             {obecnaChyba}
@@ -132,6 +135,7 @@ export default function LoginPage() {
             {busy ? "Přihlašuji…" : "Přihlásit se"}
           </button>
         </form>
+        <Link className="security-link" to="/zapomenute-heslo">Zapomněli jste heslo?</Link>
         <p className="auth__note">
           Toto je školní demonstrační projekt s fiktivním zbožím i účty –
           neprobíhají zde žádné skutečné platby. Nový účet slouží vždy jen ke

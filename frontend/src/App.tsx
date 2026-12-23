@@ -1,3 +1,4 @@
+import { ZapomenuteHeslo, NastavitHeslo } from "./pages/PasswordPages";
 import { useLayoutEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useAuth } from "./auth";
@@ -70,6 +71,8 @@ export default function App() {
           <Route path="/objednavka/:id" element={<OrderDetailPage />} />
           <Route path="/ucet" element={<AccountPage />} />
           <Route path="/prihlaseni" element={<LoginPage />} />
+          <Route path="/zapomenute-heslo" element={<ZapomenuteHeslo />} />
+          <Route path="/nove-heslo" element={<NastavitHeslo />} />
           <Route path="/registrace" element={<RegisterPage />} />
           <Route path="/admin" element={<AdminShell />}>
             <Route index element={<Navigate to="/admin/prehled" replace />} />
