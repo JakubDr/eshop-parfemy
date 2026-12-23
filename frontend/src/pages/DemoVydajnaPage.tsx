@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 /**
- * Lokální prototyp výběru výdejního místa (fáze 8D/8B) – DEMONSTRAČNÍ data.
+ * Lokální prototyp výběru výdejního místa (fáze 8A) – DEMONSTRAČNÍ data.
  *
  * Skutečné napojení na Zásilkovnu či jiného dopravce zde není a nikdy se
  * nepředstírá. Backend zatím nemá pole pro výdejní místo ani API na jeho
@@ -24,7 +24,7 @@ const DEMO_MISTA: Misto[] = [
   { id: "d5", nazev: "Demo výdejna Olomouc – holice", adresa: "Holická 5", otevreno: "po–pa 08–16" },
 ];
 
-export default function DemoVydjnaPage() {
+export default function DemoVydajnaPage() {
   const [vybrano, setVybrano] = useState<Misto | null>(null);
 
   return (
@@ -68,7 +68,7 @@ export default function DemoVydjnaPage() {
         {vybrano ? (
           <p className="auth__info" role="status">
             Vybráno: {vybrano.nazev}. Výběr platí jen v tomto okně – do objednávky ho
-            backend neumí zapsat (viz HANDOVER rozšíření). <Link to="/checkout">Zpět na checkout</Link>
+            backend neumí zapsat (viz docs/HANDOFF-V1.4.0.md). <Link to="/checkout">Zpět na checkout</Link>
           </p>
         ) : (
           <p className="pay-card__meta">Zatím nevybráno žádné místo.</p>

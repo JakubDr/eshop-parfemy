@@ -1,5 +1,5 @@
 /**
- * Stavová ikona platebního prototypu (fáze 8D) – znovupoužitelná.
+ * Stavová ikona platebního prototypu (fáze 8A) – znovupoužitelná.
  * Codex ji později může napojit na skutečnou platební logiku; zatím slouží
  * jen pro lokální simulaci. Barvy volíme tak, aby kontrast na tmavém
  * pozadí zůstal čitelný.

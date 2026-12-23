@@ -5,7 +5,7 @@ import Logo from "../components/Logo";
 import PaymentStatusIcon from "../components/payment/PaymentStatusIcon";
 
 /**
- * Lokální prototyp platební obrazovky (fáze 8D) – NENÍ součástí zákaznického
+ * Lokální prototyp platební obrazovky (fáze 8A) – NENÍ součástí zákaznického
  * nákupního procesu. Žádná platební brána, žádná karta, žádný CVV/PIN,
  * žádné bankovní údaje, žádný skutečný převod. Nikdy tudy neprojde reálná
  * objednávka ani se přes ni nemění sklad nebo stav objednávky.
@@ -143,7 +143,7 @@ export default function PaymentSimulatorPage() {
 
         <p className="pay-card__pata">
           Tento prototyp nevolá žádné API. Vazba na skutečnou objednávku bude součástí
-          pozdějšího napojení (viz předávací dokument fáze 8A).
+          pozdějšího napojení (viz docs/HANDOFF-V1.4.0.md).
         </p>
       </section>
     </div>

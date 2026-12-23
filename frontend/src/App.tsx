@@ -14,7 +14,7 @@ import OrdersPage from "./pages/OrdersPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
 import AccountPage from "./pages/AccountPage";
 import PaymentSimulatorPage from "./pages/PaymentSimulatorPage";
-import DemoVydjnaPage from "./pages/DemoVydjnaPage";
+import DemoVydajnaPage from "./pages/DemoVydajnaPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
@@ -81,8 +81,14 @@ export default function App() {
             <Route path="sklad" element={<AdminStockPage />} />
           </Route>
           <Route path="/admin/objednavka/:id" element={<StaraAdresaObjednavky />} />
-          <Route path="/demo/platba" element={<PaymentSimulatorPage />} />
-          <Route path="/demo/vydjna" element={<DemoVydjnaPage />} />
+          {/* Lokální prototypy (fáze 8A) – jen ve vývojovém buildu, v produkci
+              tyto routes neexistují a stránky jsou nedostupné. */}
+          {import.meta.env.DEV ? (
+            <>
+              <Route path="/demo/platba" element={<PaymentSimulatorPage />} />
+              <Route path="/demo/vydajna" element={<DemoVydajnaPage />} />
+            </>
+          ) : null}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
