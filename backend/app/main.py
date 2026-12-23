@@ -20,6 +20,7 @@ from .api import (
     admin_products,
     auth,
     cart,
+    guest,
     health,
     meta,
     orders,
@@ -80,8 +81,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from .api import guest
-
 app.include_router(guest.router, prefix="/api")
 app.include_router(health.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
@@ -98,8 +97,13 @@ app.include_router(admin_products.router, prefix="/api")
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     # Vstup, kontext i text validátoru mohou obsahovat osobní údaje či heslo.
-    detail = [{"loc": list(e["loc"][:2]), "type": e["type"], "msg": "Neplatná hodnota."}
-              for e in exc.errors()]
+    detail = []
+    for e in exc.errors():
+        loc = list(e["loc"][:2])
+        if (tuple(loc) == ("body", "kontakt") and len(e["loc"]) > 2
+                and e["loc"][2] in ("jmeno", "prijmeni", "telefon", "email")):
+            loc.append(e["loc"][2])
+        detail.append({"loc": loc, "type": e["type"], "msg": "Neplatná hodnota."})
     return JSONResponse(status_code=422, content={"detail": detail})
 
 

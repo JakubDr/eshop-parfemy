@@ -520,3 +520,88 @@ def test_soubeh_simulace(kc_session, monkeypatch, storno):
             assert o.platba.stav == StavPlatby.zaplacena
             assert o.platba.transakce.startswith("DEMO-")
             assert _sklad(Session, 2) == 4
+
+
+
+def test_host_doklad_misto_a_expirace(kc_session, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.api.admin import admin_order_detail, list_orders
+    from app.api.admin_customers import list_customers
+    from app.api.admin_dashboard import dashboard
+    from app.api.orders import my_orders
+    from app.cli_expire_orders import uvolnit
+    from app.config import get_settings
+    from app.db import get_db
+    from app.main import app
+
+    def spojeni():
+        with kc_session() as s:
+            yield s
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, spojeni)
+    settings = get_settings()
+    monkeypatch.setattr(settings, "demo_payments", True)
+    with kc_session() as s:
+        s.get(ZpusobDopravy, 2).nazev = "Balíkovna"
+        s.commit()
+    with TestClient(app) as client, TestClient(app) as cizi:
+        url = "/api/guest/orders"
+        headers = {"X-Velora": "1"}
+        item = {"parfem_id": 2, "pocet": 2}
+        cart = "/api/guest/cart/items"
+        assert client.post(cart, json=item).status_code == 403
+        assert client.post(cart, headers=headers, json=item).status_code == 200
+        assert client.delete(cart + "/2", headers=headers).json()["polozky"] == []
+        assert client.post(cart, headers=headers, json=item).status_code == 200
+        data = _payload(2).model_dump(mode="json")
+        data.update(kontakt=dict(jmeno="Jana", prijmeni="Testovací", telefon="+420600123456",
+                                email="syn1@qa.example.com"), misto_id="1-11000")
+        assert client.post(url, headers=headers, json=data).status_code == 422
+        data["misto_id"] = "2-11000"
+        assert client.post(url, headers=headers, json=dict(data, platba_metoda="dobirka")).status_code == 409
+        r = client.post(url, headers=headers, json=data)
+        assert r.status_code == 201
+        order = r.json()
+        oid = order["objednavka_id"]
+        assert order["celkova_cena"] == 4069
+        assert order["dorucovaci_ulice"] == "Šafránová 12"
+        assert order["zakaznik_id"] != 1 and order["host"]
+        assert "pristup" not in order and "nakup" not in order
+        assert client.post(url, headers=headers, json=data).json()["objednavka_id"] == oid
+        assert _sklad(kc_session, 2) == 3
+        detail = f"{url}/{oid}"
+        assert client.get(detail).status_code == 200
+        assert cizi.get(detail).status_code == 404
+        pokus = dict(vysledek="uspech", historie_id=order["historie"][-1]["historie_id"])
+        platba = detail + "/simulation"
+        assert cizi.post(platba, headers=headers, json=pokus).status_code == 404
+        assert client.post(platba, headers=headers, json=dict(pokus, castka=1)).status_code == 422
+        monkeypatch.setattr(settings, "demo_payments", False)
+        assert client.post(platba, headers=headers, json=pokus).status_code == 404
+        monkeypatch.setattr(settings, "demo_payments", True)
+        with kc_session() as s:
+            assert my_orders(s.get(Uzivatel, 1), s) == []
+            assert len(s.scalars(select(Uzivatel)).all()) == 4
+            admin = admin_order_detail(oid, s.get(Uzivatel, 4), s)
+            assert admin.host and admin.simulace and admin.misto["typ"] == "Pobočka"
+            assert admin.kontakt["email"] == data["kontakt"]["email"]
+            spravce = s.get(Uzivatel, 4)
+            seznam = list_orders(None, data["kontakt"]["email"], None, None, "id_desc", 1, 10, spravce, s)
+            assert seznam.total == 1 and seznam.items[0].host
+            assert seznam.items[0].zakaznik_email == data["kontakt"]["email"]
+            assert list_customers(None, "registrace_desc", 1, 10, spravce, s).total == 4
+            prehled = dashboard(None, None, spravce, s)
+            assert prehled.zakazniku_celkem == 4 and prehled.trzby_zaplacene == 0
+            assert uvolnit(s) == 0
+            o = s.get(Objednavka, oid)
+            o.nakup = dict(o.nakup, rezervace_do="2020-01-01T00:00:00")
+            s.commit()
+        assert client.post(platba, headers=headers, json=pokus).status_code == 409
+        with kc_session() as s:
+            assert uvolnit(s, True) == 1
+            assert uvolnit(s, True) == 0
+            assert _sklad(kc_session, 2) == 5
+            o = s.get(Objednavka, oid)
+            o.nakup = dict(o.nakup, pristup_do="2020-01-01T00:00:00")
+            s.commit()
+        assert client.get(detail).status_code == 404

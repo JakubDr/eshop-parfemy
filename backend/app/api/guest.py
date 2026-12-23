@@ -15,7 +15,7 @@ from ..models import Kategorie, KosikHosta, Parfem, PolozkaKosiku, Uzivatel, Zna
 from ..schemas import CartItemAddRequest, CartItemPatchRequest, CartOut
 from ..security import get_current_user
 from ..timeutil import utc_now_naive
-from .cart import _kosik_nebo_vytvor, _kosik_out, _parfem, souhrn
+from .cart import get_cart as ucetni_kosik, _kosik_nebo_vytvor, _kosik_out, _parfem, souhrn
 
 
 def ochrana(request: Request, response: Response):
@@ -50,8 +50,14 @@ def otisk(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def pristup(request: Request, klic: str) -> str:
-    return otisk(klic + ":" + request.cookies.get(_COOKIE, ""))
+def potvrdit(request: Request, response: Response, oid: int, klic: str):
+    # Pro každý nákup samostatné tajemství, posílané pouze na jeho detail.
+    # Stejný košík + stejný idempotentní požadavek obnoví ztracenou odpověď.
+    token = otisk(klic + ":" + request.cookies[_COOKIE])
+    response.set_cookie("velora_doklad", token, max_age=3600,
+                        path=f"/api/guest/orders/{oid}", httponly=True,
+                        secure=request.url.scheme == "https", samesite="strict")
+    return otisk(token)
 
 
 def najdi(request: Request, db: Session, lock=True):
@@ -128,8 +134,7 @@ def remove(request: Request, pid: int, db: Session = Depends(get_db)):
 def merge(request: Request, user: Uzivatel = Depends(get_current_user), db: Session = Depends(get_db)):
     host = najdi(request, db)
     if not host or not host.obsah:
-        from .cart import get_cart
-        return get_cart(user, db)
+        return ucetni_kosik(user, db)
     kosik = _kosik_nebo_vytvor(db, user)
     radky = {p.parfem_id: p for p in db.scalars(select(PolozkaKosiku)
              .where(PolozkaKosiku.kosik_id == kosik.kosik_id).with_for_update())}

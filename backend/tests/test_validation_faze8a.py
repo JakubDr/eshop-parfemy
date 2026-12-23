@@ -141,8 +141,7 @@ def test_objednavka_normalizuje_zemi_psc_i_ulici():
     assert req.dorucovaci_ulice == "nám. Míru 125/7"
 
 
-def test_objednavka_zamita_ctvermistrovne_psc_ale_nemecke_pusti():
-    """České pravidlo nesmí být vynuceno německému PSČ – naopak."""
+def test_objednavka_ctyrmistne_psc_podle_zeme():
     zaklad = dict(
         dorucovaci_ulice="Vodičkova 1",
         dorucovaci_mesto="Praha",
@@ -155,8 +154,10 @@ def test_objednavka_zamita_ctvermistrovne_psc_ale_nemecke_pusti():
         OrderCreateRequest(**{**zaklad, "dorucovaci_zeme": "CZ"})
     with pytest.raises(ValidationError):
         OrderCreateRequest(**{**zaklad, "dorucovaci_zeme": "SK"})
-    req_de = OrderCreateRequest(**{**zaklad, "dorucovaci_zeme": "DE"})
-    assert req_de.dorucovaci_psc == "1234"
+    with pytest.raises(ValidationError):
+        OrderCreateRequest(**{**zaklad, "dorucovaci_zeme": "DE"})
+    req_at = OrderCreateRequest(**{**zaklad, "dorucovaci_zeme": "AT"})
+    assert req_at.dorucovaci_psc == "1234"
 
 
 def test_objednavka_zamita_mesto_bez_pismene():

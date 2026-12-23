@@ -67,6 +67,11 @@ def chyba_psc(hodnota: str | None, zeme: str | None) -> str | None:
         return "PSČ může mít pro tuto zemi nejvýše 10 znaků."
     if not re.fullmatch(r"[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*", kod):
         return "PSČ pro tuto zemi může obsahovat jen číslice, písmena a spojovníky mezi nimi."
+    if zeme_kod == "PL" and not re.fullmatch(r"[0-9]{2}-[0-9]{3}", kod):
+        return "Zadejte polské PSČ ve tvaru 00-000."
+    delka = {"DE": 5, "AT": 4}.get(zeme_kod)
+    if delka and (len(kod) != delka or not kod.isdigit()):
+        return f"PSČ pro {zeme_kod} musí mít přesně {delka} " + ("číslice." if delka == 4 else "číslic.")
     return None
 
 

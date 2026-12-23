@@ -362,6 +362,7 @@ class OrderDetail(BaseModel):
     host: bool = False
     kontakt: dict | None = None
     misto: dict | None = None
+    rezervace_do: str | None = None
     simulace: bool = False
     lze_simulovat: bool = False
     objednavka_id: int
@@ -394,6 +395,7 @@ class OrderBrief(BaseModel):
 class AdminOrderOut(OrderBrief):
     """Pohled administrátora – navíc zákazník a jméno dopravce."""
 
+    host: bool = False
     zakaznik_jmeno: str
     zakaznik_prijmeni: str
     zakaznik_email: str

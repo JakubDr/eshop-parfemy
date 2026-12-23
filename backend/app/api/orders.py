@@ -13,22 +13,19 @@ Pravidla (hlídána výhradně zde na backendu):
   pokryto alespoň sériově + integračními testy).
 """
 from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from secrets import compare_digest, token_hex
 from typing import Literal
 
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict
-from fastapi import Request
-from ..config import get_settings
-from ..delivery import pobocky
-from . import guest
-from decimal import ROUND_HALF_UP, Decimal
-
-from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import get_db
+from ..delivery import pobocky
 from ..models import (
     HistorieObjednavky,
     Kosik,
@@ -57,6 +54,7 @@ from ..schemas import (
 )
 from ..security import get_current_user
 from ..timeutil import utc_now_naive
+from . import guest
 
 router = APIRouter(prefix="/orders", tags=["Objednávky"])
 
@@ -135,6 +133,7 @@ def _detail(db: Session, o: Objednavka) -> OrderDetail:
         misto=nakup.get("misto"),
         kontakt=nakup.get("kontakt"),
         simulace=nakup.get("simulace", False),
+        rezervace_do=nakup.get("rezervace_do"),
         lze_simulovat=bool(nakup.get("simulace") and get_settings().demo_payments
                            and o.stav == StavObjednavky.nova and not po_lhute(o)),
         objednavka_id=o.objednavka_id,
@@ -203,10 +202,10 @@ def po_lhute(o: Objednavka) -> bool:
     return bool(do and utc_now_naive() >= datetime.fromisoformat(do))
 
 
-def over_hosta(o: Objednavka | None, request: Request):
+def over_hosta(o: Objednavka | None, request: Request, otisk: str | None = None):
     data = o.nakup if o else None
     if (not data or "pristup" not in data
-            or not compare_digest(data["pristup"], guest.pristup(request, o.idempotency_klic))
+            or not compare_digest(data["pristup"], otisk or guest.otisk(request.cookies.get("velora_doklad", "")))
             or utc_now_naive() >= datetime.fromisoformat(data["pristup_do"])):
         raise HTTPException(404, "Objednávka není dostupná nebo vypršela platnost přístupu.")
 
@@ -227,13 +226,14 @@ def host_checkout(payload: OrderCreateRequest, request: Request, response: Respo
     stmt = select(Objednavka).where(Objednavka.idempotency_klic == payload.idempotency_klic)
     puvodni = db.scalar(stmt)
     if puvodni:
-        over_hosta(puvodni, request)
+        doklad = guest.potvrdit(request, response, puvodni.objednavka_id, payload.idempotency_klic)
+        over_hosta(puvodni, request, doklad)
         response.status_code = 200
         return _detail(db, puvodni)
     if not kosik.obsah:
         raise HTTPException(409, "Košík je prázdný.")
     if not payload.kontakt:
-        raise HTTPException(422, "Vyplňte kontaktní údaje.")
+        raise HTTPException(422, "Vyplňte kontaktní údaje hosta.")
     if sum(kosik.obsah.values()) > 10:
         raise HTTPException(409, "Bez registrace můžete koupit nejvýše 10 kusů najednou.")
     guest.limit(request, "nakup", 5)
@@ -262,15 +262,15 @@ def vytvor(db, payload, response, polozky, kosik, user, vlastni_objednavka, requ
     kontakt = payload.kontakt.model_dump() if payload.kontakt else {
         k: getattr(user.zakaznik, k) for k in ("jmeno", "prijmeni", "telefon", "email")}
     if misto and not kontakt["telefon"]:
-        raise HTTPException(422, "Pro vyzvednutí zásilky zadejte telefon.")
+        raise HTTPException(422, [{"loc": ["body", "kontakt", "telefon"], "msg": "Pro vyzvednutí zásilky zadejte telefon."}])
     demo = get_settings().demo_payments and payload.platba_metoda == MetodaPlatby.platebni_karta
     nakup = dict(kontakt=kontakt, misto=misto, simulace=demo)
     now = utc_now_naive()
-    if demo:
-        nakup["rezervace_do"] = (now + timedelta(minutes=30)).isoformat()
+    if payload.platba_metoda in (MetodaPlatby.bankovni_prevod, MetodaPlatby.platebni_karta):
+        lhuta = timedelta(minutes=30) if demo else timedelta(hours=24)
+        nakup["rezervace_do"] = (now + lhuta).isoformat()
     if not user:
-        nakup.update(pristup=guest.pristup(request, payload.idempotency_klic),
-                     pristup_do=min(kosik.platnost, now + timedelta(hours=1)).isoformat())
+        nakup["pristup_do"] = (now + timedelta(hours=1)).isoformat()
 
     # 4) zamknout řádky produktů (MySQL FOR UPDATE; SQLite zámek neumí)
     parfem_ids = [p.parfem_id for p in polozky]
@@ -335,8 +335,12 @@ def vytvor(db, payload, response, polozky, kosik, user, vlastni_objednavka, requ
         db.add(objednavka)
         db.flush()  # potřebujeme objednavka_id pro položky/platbu/pohyby
 
+        if not user:
+            doklad = guest.potvrdit(request, response, objednavka.objednavka_id, payload.idempotency_klic)
+            objednavka.nakup = {**nakup, "pristup": doklad}
+
         # 8) položky s HISTORICKÝMI cenami (vysíláné množství + zmrazená cena)
-        # 9) platba – pouze evidence zvolené metody, stav čekající, nikdy ne zaplaceno
+        # 9) platba začíná ve stavu čekající i při povolené simulaci
         # 10 + 11) sklad + ledger
         # POZOR pravidelne: nove ORM objekty musime drzet v lokalni promenne
         # az po commit – session je drzi jen slabym odkazem, takže je Python
