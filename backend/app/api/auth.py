@@ -16,6 +16,7 @@ from ..db import get_db
 from ..models import Uzivatel, UzivatelRole, Zakaznik
 from ..schemas import (
     LoginRequest,
+    ProfileUpdate,
     RegisterRequest,
     TokenResponse,
     UserOut,
@@ -123,4 +124,20 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
 @router.get("/me", response_model=UserOut)
 def me(user: Uzivatel = Depends(get_current_user)) -> UserOut:
     """Ověří platnost tokenu a vrátí profil – frontend tak pozná, že session žije."""
+    return _user_out(user)
+
+
+@router.patch("/me", response_model=UserOut)
+def upravit_profil(
+    payload: ProfileUpdate,
+    user: Uzivatel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    if user.role != UzivatelRole.zakaznik:
+        raise HTTPException(status_code=403, detail="Profil může upravit pouze zákazník.")
+    kontakt = user.zakaznik
+    kontakt.jmeno = payload.jmeno
+    kontakt.prijmeni = payload.prijmeni
+    kontakt.telefon = payload.telefon
+    db.commit()
     return _user_out(user)

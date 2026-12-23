@@ -45,7 +45,7 @@ export default function App() {
     if (navigation !== "POP") window.scrollTo(0, 0);
   }, [pathname]);
 
-  const { status, isAdmin } = useAuth();
+  const { status, isAdmin, user } = useAuth();
   return (
     <div className="app">
       <a href="#obsah" className="skip-link">
@@ -56,7 +56,7 @@ export default function App() {
       </div>
       <Header />
       <main className="container" id="obsah" tabIndex={-1}>
-        <Routes>
+        <Routes key={user?.uzivatel_id ?? "host"}>
           <Route path="/" element={<CatalogPage />} />
           <Route path="/znacky" element={<BrandsPage />} />
           <Route path="/projekt" element={<ProjectPage />} />

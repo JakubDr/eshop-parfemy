@@ -23,7 +23,8 @@ export function chybaEmail(hodnota: string): string | null {
   const v = hodnota.trim();
   if (!v) return "Zadejte e-mail.";
   if (!EMAIL_REGEXP.test(v)) return "Zadejte platný e-mail ve tvaru jmeno@domena.cz.";
-  if (v.length > 120) return "E-mail může mít nejvýše 120 znaků.";
+  if (/[\p{Cc}\p{Cf}]/u.test(v)) return "Odstraňte neviditelné řídicí znaky.";
+  if (Array.from(v).length > 120) return "E-mail může mít nejvýše 120 znaků.";
   return null;
 }
 
@@ -39,7 +40,7 @@ export function chybyHeslo(hodnota: string): string | null {
   return `Heslo nesplňuje požadavky: ${chyby.join(", ")}.`;
 }
 
-const JMENO_ZAKAZANE = /[^\p{L}\p{M}\s\-'/’.]/u;
+const JMENO_ZAKAZANE = /[^\p{L}\p{M}\s\-'’.]/u;
 
 /**
  * Jméno/příjmení – oříznutí, 2–50 znaků, povinné písmeno. Diakritika,
@@ -49,8 +50,9 @@ const JMENO_ZAKAZANE = /[^\p{L}\p{M}\s\-'/’.]/u;
 export function chybaJmeno(hodnota: string, label: string): string | null {
   const v = normalizujMezery(hodnota);
   if (!v) return `Zadejte ${label.toLowerCase()}.`;
-  if (v.length < 2) return `${label} musí mít alespoň 2 znaky.`;
-  if (v.length > 50) return `${label} může mít nejvýše 50 znaků.`;
+  if (Array.from(v).length < 2) return `${label} musí mít alespoň 2 znaky.`;
+  if (/[\p{Cc}\p{Cf}]/u.test(v)) return "Odstraňte neviditelné řídicí znaky.";
+  if (Array.from(v).length > 50) return `${label} může mít nejvýše 50 znaků.`;
   if (!/\p{L}/u.test(v)) return `${label} musí obsahovat alespoň jedno písmeno.`;
   if (JMENO_ZAKAZANE.test(v)) {
     return `${label} může obsahovat jen písmena (i s diakritikou), mezery, pomlčky, apostrofy a tečky.`;
@@ -58,7 +60,7 @@ export function chybaJmeno(hodnota: string, label: string): string | null {
   return null;
 }
 
-const TEL_POVOLENE = /^\+?[0-9]+(?:[\s\-()./]*[0-9]+)*$/;
+const TEL_POVOLENE = /^\+?(?:[0-9]|\([0-9]+\))(?:[ .\/\-]?(?:[0-9]|\([0-9]+\)))*$/;
 
 /**
  * Telefon (volitelné pole): prázdné prochází. Písmena zamítáme, povolené
@@ -69,6 +71,7 @@ const TEL_POVOLENE = /^\+?[0-9]+(?:[\s\-()./]*[0-9]+)*$/;
 export function chybaTelefon(hodnota: string): string | null {
   const v = normalizujMezery(hodnota);
   if (!v) return null; // pole je volitelné
+  if (v.length > 20) return "Telefon může mít nejvýše 20 znaků včetně mezer.";
   if (v.includes("+", 1)) return "Symbol + může telefonní číslo obsahovat jen na začátku.";
   if (!TEL_POVOLENE.test(v)) {
     return "Telefon může obsahovat jen číslice (volitelné + na začátku), mezery, pomlčky, závorky, tečku nebo lomítko.";
@@ -78,7 +81,7 @@ export function chybaTelefon(hodnota: string): string | null {
   if (cislice.length > 15) {
     return "Telefonní číslo je příliš dlouhé – mezinárodní standard připouští nejvýše 15 číslic.";
   }
-  if (v.startsWith("+420") && cislice.length !== 12) {
+  if (v.startsWith("+") && cislice.startsWith("420") && cislice.length !== 12) {
     return "České číslo s předvolbou +420 má mít 9 číslic za předvolbou (celkem 12), např. +420 600 123 456.";
   }
   return null;
@@ -103,23 +106,23 @@ export function chybaPsc(hodnota: string, zeme: string): string | null {
   const kod = zeme.trim().toUpperCase();
   if (!kod) return "Zadejte kód země (např. CZ).";
   if (kod.length !== 2 || !/^[A-Z]+$/.test(kod)) {
-    return "Zadejte dvoísmenný kód země (např. CZ, SK, DE).";
+    return "Zadejte dvoupísmenný kód země (např. CZ, SK, DE).";
   }
-  const czysta = normalizujPsc(hodnota);
-  if (!czysta) return "Zadejte poštovní směrovací číslo.";
+  const kodPsc = normalizujPsc(hodnota);
+  if (!kodPsc) return "Zadejte poštovní směrovací číslo.";
   if (ZEME_PSC_PETIMISTNE.has(kod)) {
-    if (!/^[0-9]+$/.test(czysta)) {
+    if (!/^[0-9]+$/.test(kodPsc)) {
       return `PSČ pro ${kod} musí být číslice – písmena v PSČ nepoužívejte.`;
     }
-    if (czysta.length !== 5) {
+    if (kodPsc.length !== 5) {
       return `PSČ pro ${kod} musí mít přesně 5 číslic (např. 12345 nebo 123 45).`;
     }
     return null;
   }
-  if (czysta.length < 2) return "PSČ musí mít alespoň 2 znaky.";
-  if (czysta.length > 10) return "PSČ může mít pro tuto zemi nejvýše 10 znaků.";
-  if (!/^[0-9A-Za-z]+$/.test(czysta)) {
-    return "PSČ pro tuto zemi může obsahovat jen číslice a písmena.";
+  if (kodPsc.length < 2) return "PSČ musí mít alespoň 2 znaky.";
+  if (kodPsc.length > 10) return "PSČ může mít pro tuto zemi nejvýše 10 znaků.";
+  if (!/^[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*$/.test(kodPsc)) {
+    return "PSČ pro tuto zemi může obsahovat jen číslice, písmena a spojovníky mezi nimi.";
   }
   return null;
 }
@@ -128,8 +131,8 @@ export function chybaPsc(hodnota: string, zeme: string): string | null {
 export function chybaAdresniRadek(hodnota: string, label: string): string | null {
   const v = normalizujMezery(hodnota);
   if (!v) return `Zadejte ${label.toLowerCase()}.`;
-  if (v.length < 2) return `${label} musí mít alespoň 2 znaky.`;
-  if (v.length > 120) return `${label} může mít nejvýše 120 znaků.`;
+  if (/[\p{Cc}\p{Cf}]/u.test(v)) return "Odstraňte neviditelné řídicí znaky.";
+  if (Array.from(v).length > 120) return `${label} může mít nejvýše 120 znaků.`;
   if (!/[\p{L}\p{N}]/u.test(v)) return `${label} musí obsahovat alespoň jedno písmeno nebo číslici.`;
   return null;
 }
@@ -138,8 +141,9 @@ export function chybaAdresniRadek(hodnota: string, label: string): string | null
 export function chybaMesto(hodnota: string): string | null {
   const v = normalizujMezery(hodnota);
   if (!v) return "Zadejte město.";
-  if (v.length < 2) return "Město musí mít alespoň 2 znaky.";
-  if (v.length > 80) return "Město může mít nejvýše 80 znaků.";
+  if (Array.from(v).length < 2) return "Město musí mít alespoň 2 znaky.";
+  if (/[\p{Cc}\p{Cf}]/u.test(v)) return "Odstraňte neviditelné řídicí znaky.";
+  if (Array.from(v).length > 80) return "Město může mít nejvýše 80 znaků.";
   if (!/\p{L}/u.test(v)) return "Město musí obsahovat alespoň jedno písmeno.";
   return null;
 }
@@ -196,7 +200,8 @@ export function validujAdresu(f: FormularAdresa): ChybyPoli {
   if (psc) chyby.psc = psc;
   const zeme = f.zeme.trim().toUpperCase();
   if (!zeme) chyby.zeme = "Zadejte kód země (např. CZ).";
-  else if (!/^[A-Z]{2}$/.test(zeme)) chyby.zeme = "Zadejte dvoísmenný kód země (např. CZ, SK, DE).";
+  else if (!/^[A-Z]{2}$/.test(zeme)) chyby.zeme = "Zadejte dvoupísmenný kód země (např. CZ, SK, DE).";
+  if (chyby.zeme) delete chyby.psc;
   return chyby;
 }
 

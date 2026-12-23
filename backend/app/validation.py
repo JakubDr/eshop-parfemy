@@ -13,6 +13,7 @@ důvěryhodného datového zdroje nezjišťuje a nic takového nepředstírá.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # Země s pětimístným PSČ ve formátu „XXX XX“ (československá konvence).
 # Pozor: SK má pětimístné PSČ se stejným zápisem jako CZ. Ostatní země
@@ -22,11 +23,11 @@ ZEME_PSC_PETIMISTNE = frozenset({"CZ", "SK"})
 
 # Povolené oddělovače v telefonním čísle: mezera, pomlčka, závorky, tečka,
 # lomítko. Písmena telefon zamítá vždy.
-_TEL_POVOLENE_RE = re.compile(r"^\+?[0-9]+(?:[\s\-()./]*[0-9]+)*$")
+_TEL_POVOLENE_RE = re.compile(r"^\+?(?:[0-9]|\([0-9]+\))(?:[ ./\-]?(?:[0-9]|\([0-9]+\)))*$")
 
 # Symboly, které smí být uvnitř jména kromě písmen (Unicode) – zkratky,
 # pomlčky, obě podoby apostrofu. Číslice a řídicí znaky jméno nesmí.
-_JMENO_EXTRA_ZNAKY = frozenset(" -'/’.\u00A0")
+_JMENO_EXTRA_ZNAKY = frozenset(" -'’.\u00A0")
 
 
 def normalizuj_mezery(hodnota: str | None) -> str:
@@ -49,33 +50,33 @@ def chyba_psc(hodnota: str | None, zeme: str | None) -> str | None:
     if not zeme_kod:
         return "Zadejte kód země (např. CZ)."
     if len(zeme_kod) != 2 or not zeme_kod.isascii() or not zeme_kod.isalpha():
-        return "Zadejte dvoísmenný kód země (např. CZ, SK, DE)."
-    czysta = normalizuj_psc(hodnota)
-    if not czysta:
+        return "Zadejte dvoupísmenný kód země (např. CZ, SK, DE)."
+    kod = normalizuj_psc(hodnota)
+    if not kod:
         return "Zadejte poštovní směrovací číslo."
     if zeme_kod in ZEME_PSC_PETIMISTNE:
-        if not czysta.isdigit():
+        if not (kod.isascii() and kod.isdigit()):
             return f"PSČ pro {zeme_kod} musí být číslice – písmena v PSČ nepoužívejte."
-        if len(czysta) != 5:
+        if len(kod) != 5:
             return f"PSČ pro {zeme_kod} musí mít přesně 5 číslic (např. 12345 nebo 123 45)."
         return None
     # Obecné mezinárodní pravidlo – jiným zemím nevnutujeme český vzor.
-    if len(czysta) < 2:
+    if len(kod) < 2:
         return "PSČ musí mít alespoň 2 znaky."
-    if len(czysta) > 10:
+    if len(kod) > 10:
         return "PSČ může mít pro tuto zemi nejvýše 10 znaků."
-    if not re.fullmatch(r"[0-9A-Za-z]+", czysta):
-        return "PSČ pro tuto zemi může obsahovat jen číslice a písmena."
+    if not re.fullmatch(r"[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*", kod):
+        return "PSČ pro tuto zemi může obsahovat jen číslice, písmena a spojovníky mezi nimi."
     return None
 
 
 def normalizuj_psc_k_ulozeni(hodnota: str | None, zeme: str | None) -> str:
     """Konečný zápis uložený do objednávky: pro CZ/SK konvence „XXX XX“
     (shodná se školními daty), jinak hodnota bez vnitřních mezer."""
-    czysta = normalizuj_psc(hodnota)
-    if (zeme or "").strip().upper() in ZEME_PSC_PETIMISTNE and len(czysta) == 5 and czysta.isdigit():
-        return f"{czysta[:3]} {czysta[3:]}"
-    return czysta
+    kod = normalizuj_psc(hodnota)
+    if (zeme or "").strip().upper() in ZEME_PSC_PETIMISTNE and len(kod) == 5 and (kod.isascii() and kod.isdigit()):
+        return f"{kod[:3]} {kod[3:]}"
+    return kod
 
 
 def chyba_telefon(hodnota: str | None) -> str | None:
@@ -92,6 +93,8 @@ def chyba_telefon(hodnota: str | None) -> str | None:
     v = normalizuj_mezery(hodnota)
     if not v:
         return None  # pole je nepovinné
+    if len(v) > 20:
+        return "Telefon může mít nejvýše 20 znaků včetně mezer."
     if "+" in v[1:]:
         return "Symbol + může telefonní číslo obsahovat jen na začátku."
     if not _TEL_POVOLENE_RE.fullmatch(v):
@@ -101,7 +104,7 @@ def chyba_telefon(hodnota: str | None) -> str | None:
         return "Telefonní číslo je příliš krátké – zadejte alespoň 5 číslic."
     if len(cislice) > 15:
         return "Telefonní číslo je příliš dlouhé – mezinárodní standard připouští nejvýše 15 číslic."
-    if v.startswith("+420") and len(cislice) != 12:
+    if v.startswith("+") and cislice.startswith("420") and len(cislice) != 12:
         return "České číslo s předvolbou +420 má mít 9 číslic za předvolbou (celkem 12), např. +420 600 123 456."
     return None
 
@@ -131,12 +134,12 @@ def chyba_jmeno(hodnota: str | None, label: str) -> str | None:
         return f"{label} musí mít alespoň 2 znaky."
     if len(v) > 50:
         return f"{label} může mít nejvýše 50 znaků."
-    if any(ord(c) < 32 for c in v):
+    if any(unicodedata.category(c) in {"Cc", "Cf"} for c in v):
         return f"{label} obsahuje neviditelné řídicí znaky."
     if not any(c.isalpha() for c in v):
         return f"{label} musí obsahovat alespoň jedno písmeno."
     for c in v:
-        if c.isalpha() or c in _JMENO_EXTRA_ZNAKY:
+        if c.isalpha() or unicodedata.category(c).startswith("M") or c in _JMENO_EXTRA_ZNAKY:
             continue
         return f"{label} může obsahovat jen písmena (i s diakritikou), mezery, pomlčky, apostrofy a tečky."
     return None
@@ -155,11 +158,9 @@ def chyba_adresni_radek(hodnota: str | None, label: str) -> str | None:
     v = normalizuj_mezery(hodnota)
     if not v:
         return f"Zadejte {label.lower()}."
-    if len(v) < 2:
-        return f"{label} musí mít alespoň 2 znaky."
     if len(v) > 120:
         return f"{label} může mít nejvýše 120 znaků."
-    if any(ord(c) < 32 for c in v):
+    if any(unicodedata.category(c) in {"Cc", "Cf"} for c in v):
         return f"{label} obsahuje neviditelné řídicí znaky."
     if not any(c.isalnum() for c in v):
         return f"{label} musí obsahovat alespoň jedno písmeno nebo číslici."
@@ -176,7 +177,7 @@ def chyba_mesto(hodnota: str | None) -> str | None:
         return "Město musí mít alespoň 2 znaky."
     if len(v) > 80:
         return "Město může mít nejvýše 80 znaků."
-    if any(ord(c) < 32 for c in v):
+    if any(unicodedata.category(c) in {"Cc", "Cf"} for c in v):
         return "Město obsahuje neviditelné řídicí znaky."
     if not any(c.isalpha() for c in v):
         return "Město musí obsahovat alespoň jedno písmeno."

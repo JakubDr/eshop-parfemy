@@ -122,25 +122,12 @@ class Page(BaseModel, Generic[T]):
 # ============================================================================
 
 
-class RegisterRequest(BaseModel):
-    """Registrace zákazníka. Role NIKDY nelze poslat z klientu – vždy vzniká `zakaznik`.
+class Kontakt(BaseModel):
+    jmeno: str
+    prijmeni: str
+    telefon: str | None = None
 
-    Jméno, příjmení a telefon prochází sdílenými pravidly v `app/validation.py`
-    (fáze 8A) – backend je autorita, frontend jen předznamenává.
-    """
-
-    jmeno: str = Field(min_length=2, max_length=50)
-    prijmeni: str = Field(min_length=2, max_length=50)
-    email: EmailStr = Field(max_length=120)
-    heslo: str = Field(min_length=10, max_length=128)
-    telefon: str | None = Field(None, max_length=20)
-
-    @field_validator("email", mode="before")
-    @classmethod
-    def _normalizuj_email(cls, hodnota: str) -> str:
-        return str(hodnota).strip().lower()
-
-    @field_validator("jmeno", mode="before")
+    @field_validator("jmeno")
     @classmethod
     def _overeni_jmena(cls, hodnota: str) -> str:
         chyba = chyba_jmeno(hodnota, "Jméno")
@@ -148,7 +135,7 @@ class RegisterRequest(BaseModel):
             raise ValueError(chyba)
         return normalizuj_jmeno(hodnota)
 
-    @field_validator("prijmeni", mode="before")
+    @field_validator("prijmeni")
     @classmethod
     def _overeni_prijmeni(cls, hodnota: str) -> str:
         chyba = chyba_jmeno(hodnota, "Příjmení")
@@ -156,15 +143,38 @@ class RegisterRequest(BaseModel):
             raise ValueError(chyba)
         return normalizuj_jmeno(hodnota)
 
-    @field_validator("telefon", mode="before")
+    @field_validator("telefon")
     @classmethod
     def _overeni_telefonu(cls, hodnota: str | None) -> str | None:
         if hodnota is None:
             return None
-        chyba = chyba_telefon(str(hodnota))
+        chyba = chyba_telefon(hodnota)
         if chyba:
             raise ValueError(chyba)
-        return normalizuj_telefon(str(hodnota))
+        return normalizuj_telefon(hodnota)
+
+
+class ProfileUpdate(Kontakt):
+    """Úplná náhrada kontaktu. Prázdný telefon se posílá výslovně."""
+
+    model_config = ConfigDict(extra="forbid")
+    telefon: str | None
+
+
+class RegisterRequest(Kontakt):
+    """Registrace zákazníka. Role NIKDY nelze poslat z klientu – vždy vzniká `zakaznik`.
+
+    Jméno, příjmení a telefon prochází sdílenými pravidly v `app/validation.py`
+    (fáze 8A) – backend je autorita, frontend jen předznamenává.
+    """
+
+    email: EmailStr = Field(max_length=120)
+    heslo: str = Field(min_length=10, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _normalizuj_email(cls, hodnota: str) -> str:
+        return str(hodnota).strip().lower()
 
     @field_validator("heslo")
     @classmethod
@@ -252,7 +262,7 @@ class OrderCreateRequest(BaseModel):
     před `dorucovaci_psc`, aby validátor PSČ znal cílovou zemi.
     """
 
-    dorucovaci_ulice: str = Field(min_length=2, max_length=120)
+    dorucovaci_ulice: str = Field(min_length=1, max_length=120)
     dorucovaci_mesto: str = Field(min_length=2, max_length=80)
     dorucovaci_zeme: str = Field("CZ", pattern=r"^[A-Z]{2}$")
     dorucovaci_psc: str = Field(min_length=2, max_length=10)
@@ -289,7 +299,7 @@ class OrderCreateRequest(BaseModel):
         if not kod:
             raise ValueError("Zadejte kód země (např. CZ).")
         if len(kod) != 2 or not kod.isalpha() or not kod.isascii():
-            raise ValueError("Zadejte dvoísmenný kód země (např. CZ, SK, DE).")
+            raise ValueError("Zadejte dvoupísmenný kód země (např. CZ, SK, DE).")
         return kod
 
     @field_validator("dorucovaci_psc", mode="before")
@@ -302,6 +312,13 @@ class OrderCreateRequest(BaseModel):
         if chyba:
             raise ValueError(chyba)
         return normalizuj_psc_k_ulozeni(hodnota, zeme)
+
+    @field_validator("dorucovaci_ulice", "dorucovaci_mesto", "dorucovaci_zeme", "dorucovaci_psc", mode="before")
+    @classmethod
+    def _text_adresy(cls, hodnota: object) -> str:
+        if not isinstance(hodnota, str):
+            raise ValueError("Zadejte text.")
+        return hodnota
 
 
 class PlatbaOut(BaseModel):

@@ -17,6 +17,7 @@ VOLANI = [
     ("post", "/api/auth/register"),
     ("post", "/api/auth/login"),
     ("get", "/api/auth/me"),
+    ("patch", "/api/auth/me"),
     ("get", "/api/cart"),
     ("post", "/api/cart/items"),
     ("patch", "/api/cart/items/{parfem_id}"),

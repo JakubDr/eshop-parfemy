@@ -221,6 +221,12 @@ export function login(payload: LoginPayload): Promise<TokenResponse> {
   return requestJson<TokenResponse>("/api/auth/login", { method: "POST", body: payload });
 }
 
+export type Kontakt = Pick<User, "jmeno" | "prijmeni" | "telefon">;
+
+export function updateProfile(body: Kontakt): Promise<User> {
+  return requestJson<User>("/api/auth/me", { method: "PATCH", body, auth: true });
+}
+
 export function fetchMe(): Promise<User> {
   return requestJson<User>("/api/auth/me", { auth: true });
 }

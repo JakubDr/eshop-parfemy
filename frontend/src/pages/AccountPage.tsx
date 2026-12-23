@@ -1,19 +1,74 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { czk, fetchMyOrders, formatUtcNaive } from "../api";
+import { type Kontakt, czk, fetchMyOrders, formatUtcNaive } from "../api";
 import { useAuth } from "../auth";
 import { EmptyBox, ErrorBox, LoadingBox } from "../components/Status";
 import { STAV_OBJEDNAVKY_LABEL, type OrderBrief } from "../types";
+import { chybaJmeno, chybaTelefon, chybyZValidace, type ChybyPoli } from "../validation";
 
-/**
- * Můj účet (fáze 8A) – přehled vlastního profilu a nákupů.
- *
- * Bezpečnost: pracujeme výhradně s tokem přihlášeného zákazníka přes
- * `/api/auth/me` a `/api/orders`. Žádné administrační endpointy, žádné
- * cizí ID od klienta, žádné PII v localStorage. Úpravu profilu zatím
- * rozhraní neumožňuje (backend nemá zákaznický PATCH endpoint) –
- * poctivě to říkáme uživatelovi.
- */
+const pole = [
+  ["jmeno", "Jméno", "given-name"],
+  ["prijmeni", "Příjmení", "family-name"],
+  ["telefon", "Telefon (nepovinný)", "tel"],
+] as const;
+
+function KontaktForm({ kontakt }: { kontakt: Kontakt }) {
+  const { saveProfile } = useAuth();
+  const [form, setForm] = useState({
+    jmeno: kontakt.jmeno, prijmeni: kontakt.prijmeni, telefon: kontakt.telefon ?? "",
+  });
+  const [chyby, setChyby] = useState<ChybyPoli>({});
+  const [ukladam, setUkladam] = useState(false);
+  const [ulozeno, setUlozeno] = useState(false);
+
+  async function ulozit(e: FormEvent) {
+    e.preventDefault();
+    if (ukladam) return;
+    setUlozeno(false);
+    const errors: ChybyPoli = {};
+    for (const [key, label] of pole) {
+      const chyba = key === "telefon" ? chybaTelefon(form.telefon) : chybaJmeno(form[key], label);
+      if (chyba) errors[key] = chyba;
+    }
+    setChyby(errors);
+    if (Object.keys(errors).length) return;
+    setUkladam(true);
+    try {
+      const updated = await saveProfile(form);
+      setForm({
+        jmeno: updated.jmeno, prijmeni: updated.prijmeni, telefon: updated.telefon ?? "",
+      });
+      setUlozeno(true);
+    } catch (err) {
+      setChyby(chybyZValidace(err) ?? { "": "Údaje se nepodařilo uložit. Zkuste to prosím znovu." });
+    } finally {
+      setUkladam(false);
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={ulozit} noValidate>
+      {pole.map(([key, label, autocomplete]) => (
+        <label key={key} className={`field ${chyby[key] ? "field--invalid" : ""}`}>
+          <span>{label}</span>
+          <input name={key} type={key === "telefon" ? "tel" : "text"} autoComplete={autocomplete}
+            required={key !== "telefon"} disabled={ukladam} value={form[key]}
+            aria-invalid={!!chyby[key]} aria-describedby={chyby[key] ? key + "-chyba" : undefined}
+            onChange={(e) => {
+              setForm({ ...form, [key]: e.target.value });
+              setChyby({ ...chyby, [key]: "", "": "" });
+              setUlozeno(false);
+            }} />
+          {chyby[key] && <small id={key + "-chyba"} className="field__error" role="alert">{chyby[key]}</small>}
+        </label>
+      ))}
+      {chyby[""] && <p role="alert" className="auth__error">{chyby[""]}</p>}
+      {ulozeno && <p role="status" className="banner banner--ok">Údaje jsme uložili.</p>}
+      <button className="btn btn--gold" disabled={ukladam}>{ukladam ? "Ukládám…" : "Uložit změny"}</button>
+    </form>
+  );
+}
+
 export default function AccountPage() {
   const { status, user, logout } = useAuth();
   const navigate = useNavigate();
@@ -57,7 +112,7 @@ export default function AccountPage() {
       <div className="page-head">
         <div>
           <h1>Můj účet</h1>
-          <p>Vaše údaje, vaše objednávky. Odtud se můžete odhlásit nebo projít historii nákupů.</p>
+          <p>Kontaktní údaje a historie nákupů.</p>
         </div>
       </div>
 
@@ -67,26 +122,11 @@ export default function AccountPage() {
             Profil
           </h2>
           <dl className="totals">
-            <div>
-              <dt>Jméno a příjmení</dt>
-              <dd>
-                {user.jmeno} {user.prijmeni}
-              </dd>
-            </div>
-            <div>
-              <dt>E-mail</dt>
-              <dd>{user.email}</dd>
-            </div>
-            <div>
-              <dt>Telefon</dt>
-              <dd>{user.telefon ?? "neuveden"}</dd>
-            </div>
+            <div><dt>E-mail</dt><dd>{user.email}</dd></div>
           </dl>
-          <p className="account__poznamka">
-            Změnu jména, příjmení nebo telefonu zatím obchodu předá zákaznická podpora –
-            rozhraní pro vlastní úpravu zatím nemáme. E-mail přihlašovacího účtu ani heslo
-            zde změnit nelze.
-          </p>
+          {user.role === "zakaznik" ? (
+            <KontaktForm key={user.uzivatel_id} kontakt={user} />
+          ) : <p>{user.jmeno} {user.prijmeni} · {user.telefon ?? "Telefon neuveden"}</p>}
           <button type="button" className="btn btn--ghost" onClick={odhlasit}>
             Odhlásit se
           </button>
@@ -121,18 +161,11 @@ export default function AccountPage() {
                   </Link>
                 ))}
               </div>
-              {orders.length > posledni.length ? (
-                <p className="account__poznamka">
-                  Zobrazili jsme {posledni.length} z {orders.length} objednávek.{" "}
-                  <Link to="/objednavky">Zobrazit celou historii</Link>
-                </p>
-              ) : null}
+              <p className="account__poznamka">
+                <Link to="/objednavky">Zobrazit celou historii objednávek</Link>
+              </p>
             </>
           ) : null}
-          <p className="account__poznamka">
-            Adresu ani kontakt pro doručení účet neuchovává – zadáváte je vždy při dokončování
-            nákupu. Žádné osobní údaje si nepamatujeme v prohlížeči.
-          </p>
         </section>
       </div>
     </>
