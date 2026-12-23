@@ -2,7 +2,7 @@
 # CI – ověří kód při každém pushi a PR. Nic nenasazuje.
 # Jobs: backend unit (SQLite) · backend integrace (MySQL 8.4 + dump + ŽIVÁ
 #       migrace Alembicem na dočasné DB) · frontend (typecheck + build)
-#       · build Docker image (push na GHCR jen main/tag)
+#       · sestavení a spuštění obrazů (na GHCR pouze SHA při pushi na main)
 # Oprávnění: contents:read + packages:write (nutné jen pro GHCR push).
 # =============================================================================
 name: CI
@@ -154,11 +154,10 @@ jobs:
           retention-days: 7
 
   # --------------------------------------------------------------------------
-  # 4) Docker – sestavení obou produkčních image. Push na GHCR jen na main/tag
-  #    (na PR se jen ověří, že se image sestaví – bez push).
+  # 4) Na větvích a PR použít místní obrazy. Na main ověřit digest z GHCR.
   # --------------------------------------------------------------------------
   docker-build:
-    name: Docker – build (push na main/tag)
+    name: Docker – build a smoke test
     runs-on: ubuntu-latest
     needs: [backend-unit, backend-integration, frontend]
     permissions:
@@ -182,11 +181,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}-backend
           tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
             type=sha,format=short
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Metadata – tagy pro frontend
         id: meta-frontend
@@ -194,17 +189,15 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}-frontend
           tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
             type=sha,format=short
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Postavit backend image (Dockerfile.prod)
+        id: backend
         uses: docker/build-push-action@v6
         with:
           context: .
           file: backend/Dockerfile.prod
+          load: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
@@ -212,12 +205,27 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Postavit frontend image (Dockerfile.prod)
+        id: frontend
         uses: docker/build-push-action@v6
         with:
           context: frontend
           file: frontend/Dockerfile.prod
+          load: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Spustit oba obrazy nad dočasnou MySQL
+        timeout-minutes: 5
+        env:
+          BACKEND: ${{ steps.meta-backend.outputs.tags }}
+          FRONTEND: ${{ steps.meta-frontend.outputs.tags }}
+          PUBLISHED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          if [[ "$PUBLISHED" == true ]]; then
+            BACKEND="${BACKEND%:*}@${{ steps.backend.outputs.digest }}"
+            FRONTEND="${FRONTEND%:*}@${{ steps.frontend.outputs.digest }}"
+          fi
+          bash .github/smoke.sh "$BACKEND" "$FRONTEND"

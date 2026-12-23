@@ -2,7 +2,7 @@
 # PUBLIKACE produkčních image do GitHub Container Registry (GHCR).
 # Spouští se: (a) při vytvoření tagu `v*` (např. v1.0.0), (b) ručně přes
 # workflow_dispatch. Používá GITHUB_TOKEN (žádné uložené klíče v repozitáři).
-# Image: ghcr.io/<owner>/<repo>-backend a -frontend, tagy semver + `latest`.
+# Tag vydání publikuje verzi bez přepisu latest a SHA z main.
 # =============================================================================
 name: Publish Images (GHCR)
 
@@ -46,26 +46,27 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}-backend
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
             type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
-            type=sha,format=short
+            type=sha,format=short,enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' }}
 
       - name: Metadata – frontend
         id: meta-frontend
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}-frontend
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
             type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
-            type=sha,format=short
+            type=sha,format=short,enable=${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' }}
 
       - name: Postavit backend image
+        id: backend
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -77,6 +78,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Postavit frontend image
+        id: frontend
         uses: docker/build-push-action@v6
         with:
           context: frontend
@@ -86,3 +88,12 @@ jobs:
           labels: ${{ steps.meta-frontend.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Ověřit běh publikovaných obrazů podle digestů
+        timeout-minutes: 5
+        env:
+          BACKEND: ${{ steps.meta-backend.outputs.tags }}
+          FRONTEND: ${{ steps.meta-frontend.outputs.tags }}
+        run: |
+          bash .github/smoke.sh "${BACKEND%%:*}@${{ steps.backend.outputs.digest }}" \
+            "${FRONTEND%%:*}@${{ steps.frontend.outputs.digest }}"
