@@ -29,7 +29,7 @@ const VYSLEDKY: Record<"uspech" | "zamitnuti" | "zruseni", { titulek: string; te
   },
   zruseni: {
     titulek: "Simulace byla zrušena",
-    text: "Platba neběží a nic se neuložilo – ani tudy, ani do backendu.",
+    text: "Simulaci jste zrušili. Žádné údaje jsme neuložili.",
   },
 };
 
@@ -91,8 +91,7 @@ export default function PaymentSimulatorPage() {
         {stav === "prehled" ? (
           <>
             <p className="pay-card__text">
-              Zvolte, jak má simulace dopadnout. Žádné platební údaje se neptáme –
-              v reálném e-shopu by tady stál formulář od licencovaného poskytovatele.
+              Zvolte, jak má simulace dopadnout. Platební údaje nepotřebujeme.
             </p>
             <div className="pay-card__akce">
               <button
@@ -122,8 +121,7 @@ export default function PaymentSimulatorPage() {
           <div className="pay-card__stav">
             <PaymentStatusIcon stav="probiha" />
             <p>
-              Zpracováváme simulaci – {POPISY_VOLBY[volba]}… žádná komunikace s bankou probíhá,
-              nic se neposílá.
+              Zpracováváme simulaci – {POPISY_VOLBY[volba]}… S bankou nekomunikujeme.
             </p>
           </div>
         ) : vysledek ? (
@@ -142,8 +140,7 @@ export default function PaymentSimulatorPage() {
         ) : null}
 
         <p className="pay-card__pata">
-          Tento prototyp nevolá žádné API. Vazba na skutečnou objednávku bude součástí
-          pozdějšího napojení (viz docs/HANDOFF-V1.4.0.md).
+          Simulace nijak neovlivní Vaše objednávky.
         </p>
       </section>
     </div>

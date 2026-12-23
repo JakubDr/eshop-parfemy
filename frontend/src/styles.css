@@ -1045,3 +1045,11 @@ button, a, input, select, textarea, .ship__opt, .chip { touch-action: manipulati
 @media (max-width: 680px) {
   .admin-bar[aria-label="Filtr objednávek"] .field:has(select) { flex-basis: 100%; }
 }
+
+.account .fs { min-width: 0; overflow-wrap: anywhere; }
+.account .form { margin-block: 1rem; }
+.order__addr, .order__muted, .checkout__form { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .cart__name { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.checkout__review { max-width: 48rem; margin-inline: auto; }

@@ -28,6 +28,7 @@ from ..models import (
     Parfem,
     Platba,
     PolozkaObjednavky,
+    PolozkaKosiku,
     SkladovyPohyb,
     StavObjednavky,
     StavPlatby,
@@ -56,15 +57,6 @@ _KRAJ_ = Decimal("0.01")
 
 def _round2(hodnota: Decimal) -> Decimal:
     return hodnota.quantize(_KRAJ_, rounding=ROUND_HALF_UP)
-
-
-def _kosik_s_polozkami(db: Session, user: Uzivatel) -> Kosik | None:
-    """Košík pouze pokud skutečně obsahuje položky (prázdný košík ≠ nákup)."""
-    return db.execute(
-        select(Kosik)
-        .where(Kosik.uzivatel_id == user.uzivatel_id)
-        .where(Kosik.polozky.any())
-    ).scalar_one_or_none()
 
 
 def _detail(db: Session, o: Objednavka) -> OrderDetail:
@@ -160,24 +152,30 @@ def checkout(
     Idempotentní: se stejným `idempotency_klic` se vrací již existující
     objednávka (HTTP 200), nikoli duplikát.
     """
-    # 1) idempotency – opakovaný požadavek musí vrátit táž data.
-    #    Klíč je VŽDY ověřen jen vůči objednávkám PRIHLÁŠENÉHO zákazníka –
-    #    nikdy bychom nesměli vrátit cizí objednávku jen proto, že trefíme
-    #    jeho klíč (globálně unikátní index by to sice neumožnil, ale
-    #    i tak tu musíme hlídat vlastníka – viz test s cizím klíčem).
-    existujici = db.execute(
-        select(Objednavka).where(
-            Objednavka.idempotency_klic == payload.idempotency_klic,
-            Objednavka.zakaznik_id == user.zakaznik_id,
-        )
-    ).scalar_one_or_none()
+    # Zamkneme i položky. Běžné selectin čtení v REPEATABLE READ by po
+    # čekání na druhou kartu mohlo vrátit již zakoupený obsah košíku.
+    kosik = db.scalar(
+        select(Kosik).where(Kosik.uzivatel_id == user.uzivatel_id).with_for_update()
+    )
+    polozky = [] if kosik is None else db.scalars(
+        select(PolozkaKosiku)
+        .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+
+    vlastni_objednavka = select(Objednavka).where(
+        Objednavka.idempotency_klic == payload.idempotency_klic,
+        Objednavka.zakaznik_id == user.zakaznik_id,
+    )
+    if not polozky:
+        # Nový snapshot zahrne i detail právě dokončeného souběžného nákupu.
+        db.rollback()
+    existujici = db.scalar(vlastni_objednavka)
     if existujici is not None:
         response.status_code = 200
         return _detail(db, existujici)
-
-    # 2) košík
-    kosik = _kosik_s_polozkami(db, user)
-    if kosik is None:
+    if not polozky:
         raise HTTPException(status_code=409, detail="Košík je prázdný – přidejte prosím zboží.")
 
     # 3) doprava z DB (historická cena se zmrazí do objednávky)
@@ -189,7 +187,7 @@ def checkout(
         raise HTTPException(status_code=409, detail="Zvolený způsob dopravy neumožňuje platbu dobírkou.")
 
     # 4) zamknout řádky produktů (MySQL FOR UPDATE; SQLite zámek neumí)
-    parfem_ids = [p.parfem_id for p in kosik.polozky]
+    parfem_ids = [p.parfem_id for p in polozky]
     lock_stmt = select(Parfem).where(Parfem.parfem_id.in_(parfem_ids))
     if db.bind and db.bind.dialect.name == "mysql":
         lock_stmt = lock_stmt.order_by(Parfem.parfem_id).with_for_update().execution_options(populate_existing=True)
@@ -198,7 +196,7 @@ def checkout(
     # 5 + 6) ověření zásoby + výpočet cen Z DB (nikoli ze vstupu)
     polozky_vstupy = []
     celkem = _NULA
-    for polozka in kosik.polozky:
+    for polozka in polozky:
         parfem = parfemy.get(polozka.parfem_id)
         if parfem is None:
             db.rollback()
@@ -291,7 +289,7 @@ def checkout(
         db.add(prvni_stav)
 
         # 13) vyprázdnit košík (řádek košíku zůstává – prázdný košík)
-        for polozka in list(kosik.polozky):
+        for polozka in polozky:
             db.delete(polozka)
         kosik.posledni_zmena = utc_now_naive()
 
@@ -306,12 +304,7 @@ def checkout(
         # cizímu účtu (globálně unikátní index), musíme zamítnout bez
         # jakéhokoli prozrazení cizích dat.
         db.rollback()
-        existujici = db.execute(
-            select(Objednavka).where(
-                Objednavka.idempotency_klic == payload.idempotency_klic,
-                Objednavka.zakaznik_id == user.zakaznik_id,
-            )
-        ).scalar_one_or_none()
+        existujici = db.scalar(vlastni_objednavka)
         if existujici is not None:
             response.status_code = 200
             return _detail(db, existujici)

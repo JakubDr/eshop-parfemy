@@ -1,7 +1,8 @@
 import ProductImage from "../components/ProductImage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { czk, fetchMyOrder, formatUtcNaive } from "../api";
+import { cetnost } from "../cz";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { ErrorBox, LoadingBox } from "../components/Status";
@@ -19,6 +20,7 @@ export default function OrderDetailPage() {
   const location = useLocation();
   const cerstve = (location.state as { cerstve?: boolean } | null)?.cerstve ?? false;
 
+  const aktivni = useRef(false);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -33,13 +35,16 @@ export default function OrderDetailPage() {
       return;
     }
     const controller = new AbortController();
+    aktivni.current = true;
+    setOrder(null);
+    setZnovuStav(null);
     setError(null);
     fetchMyOrder(numericId, controller.signal)
       .then(setOrder)
       .catch((e: Error) => {
         if (!controller.signal.aborted) setError(e.message);
       });
-    return () => controller.abort();
+    return () => { aktivni.current = false; controller.abort(); };
   }, [status, id, reload]);
 
   if (status !== "authed") {
@@ -57,11 +62,7 @@ export default function OrderDetailPage() {
   if (error) return <ErrorBox error={error} onRetry={() => setReload((r) => r + 1)} />;
   if (!order) return <LoadingBox text="Načítám objednávku…" />;
 
-  /**
-   * Opakování nákupu (fáze 8A): zboží přidáme POJEDNODNĚ přes běžné košíkové
-   * API – košík se nepřepíše, jen se přidá. Zadostátka hlídá backend (aktuální
-   * zásoba i ceny), my jen reportujeme výsledek. Nikdy neodesíláme objednávku.
-   */
+  // Košíkové API ověří aktuální cenu i dostupnost každé položky.
   async function znovupridat() {
     if (!order || znovuProb) return;
     setZnovuProb(true);
@@ -69,6 +70,7 @@ export default function OrderDetailPage() {
     const pridane: string[] = [];
     const nepodarne: string[] = [];
     for (const p of order.polozky) {
+      if (!aktivni.current) return;
       try {
         await addItem(p.parfem_id, p.pocet);
         pridane.push(p.nazev);
@@ -197,16 +199,15 @@ export default function OrderDetailPage() {
               >
                 {znovuStav.pridane.length > 0 ? (
                   <>
-                    Do košíku jsme právě přidali {znovuStav.pridane.length}{" "}
-                    {znovuStav.pridane.length === 1 ? "položku" : "položky"}: {znovuStav.pridane.join(", ")}.
+                    Do košíku jsme právě přidali {cetnost(znovuStav.pridane.length, "položku", "položky", "položek")}: {znovuStav.pridane.join(", ")}.
                     {" "}
                     <Link to="/kosik">Jít do košíku</Link>
                   </>
                 ) : (
-                  <>Zboží se nepodařilo přidat – pravděpodobně ho není dostatek na skladě.</>
+                  <>Zkontrolujte prosím obsah košíku.</>
                 )}
                 {znovuStav.nepodarne.length > 0 ? (
-                  <> Nepodařilo se přidat: {znovuStav.nepodarne.join(", ")} (nedostupné zboží).</>
+                  <> Nepodařilo se přidat: {znovuStav.nepodarne.join(", ")}.</>
                 ) : null}
               </p>
             ) : null}

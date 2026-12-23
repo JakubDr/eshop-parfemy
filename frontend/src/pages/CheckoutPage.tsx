@@ -1,24 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ApiError, czk, createOrder, fetchShipping, novyIdempotencyKlic } from "../api";
+import { ApiError, czk, createOrder, fetchMyOrder, fetchMyOrders, fetchShipping, novyIdempotencyKlic } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { odhadDodani } from "../cz";
 import { LoadingBox } from "../components/Status";
 import ProductImage from "../components/ProductImage";
-import { chybyZAdresy, validujAdresu, type ChybyPoli } from "../validation";
+import { ZEME_PSC_PETIMISTNE, chybyZAdresy, validujAdresu, type ChybyPoli } from "../validation";
 import { METODA_PLATBY_LABEL, type MetodaPlatby, type ShippingMethod } from "../types";
 
 const PLATBY = Object.keys(METODA_PLATBY_LABEL) as MetodaPlatby[];
 
 /** Popisy voleb platby – poctivě říkají, co se v demu skutečně děje. */
 const PLATBY_POPIS: Record<MetodaPlatby, string> = {
-  platebni_karta:
-    "Objednávka vznikne jako „čeká na zaplacení“ – skutečnou platbu kartou školní demo nevykonává.",
-  bankovni_prevod:
-    "Částku uhradíte převodem na účet; demo převod nevykonává, stav potvrdí administrátor.",
-  dobirka: "Hotově zaplatíte kurýrovi při předání zásilky.",
-  hotovost: "Hotově zaplatíte při osobním předání zboží.",
+  platebni_karta: "Údaje z karty nezadáváte.",
+  bankovni_prevod: "Žádné peníze neposílejte.",
+  dobirka: "Platba při převzetí zásilky.",
+  hotovost: "Platba v hotovosti při osobním předání.",
 };
 
 const ADRESA_PORADI = ["ulice", "mesto", "psc", "zeme"] as const;
@@ -52,6 +50,9 @@ export default function CheckoutPage() {
   const [dopravaId, setDopravaId] = useState<number | null>(null);
   const [platba, setPlatba] = useState<MetodaPlatby>("platebni_karta");
   const [adresa, setAdresa] = useState({ ulice: "", mesto: "", psc: "", zeme: "CZ" });
+  const adresaUpravena = useRef(false);
+  const [predvyplneno, setPredvyplneno] = useState(false);
+  const petimistne = ZEME_PSC_PETIMISTNE.has(adresa.zeme.trim().toUpperCase());
   const [poznamka, setPoznamka] = useState("");
   const [chyby, setChyby] = useState<ChybyPoli>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -73,6 +74,27 @@ export default function CheckoutPage() {
     fetchShippingSafe(controller.signal);
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (status !== "authed") return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function predvyplnit() {
+      const [posledni] = await fetchMyOrders(signal);
+      if (!posledni || signal.aborted || adresaUpravena.current) return;
+      const o = await fetchMyOrder(posledni.objednavka_id, signal);
+      if (signal.aborted || adresaUpravena.current) return;
+      setAdresa({
+        ulice: o.dorucovaci_ulice, mesto: o.dorucovaci_mesto,
+        psc: o.dorucovaci_psc, zeme: o.dorucovaci_zeme,
+      });
+      setChyby({});
+      setPredvyplneno(true);
+    }
+    // Nedostupná historie nesmí blokovat ruční zadání.
+    void predvyplnit().catch(() => {});
+    return () => controller.abort();
+  }, [status]);
 
   // Po změně kroku posuneme pozornost na nadpis kroku (klávesnice i čtečky).
   useEffect(() => {
@@ -134,12 +156,15 @@ export default function CheckoutPage() {
 
   const set = (key: AdresaPole) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const hodnota = e.target.value;
+    adresaUpravena.current = true;
+    setPredvyplneno(false);
+    setOverenyMax(2);
     setAdresa((a) => ({ ...a, [key]: hodnota }));
     // Opravovaná pole okamžitě zbavíme neaktuální chyby.
     setChyby((c) => {
-      if (!(key in c)) return c;
       const next = { ...c };
       delete next[key];
+      if (key === "zeme") delete next.psc;
       return next;
     });
   };
@@ -235,7 +260,7 @@ export default function CheckoutPage() {
       clear();
       navigate(`/objednavka/${detail.objednavka_id}`, { state: { cerstve: true } });
     } catch (err) {
-      // Hodnoty zůstávají v formuláři – uživatel opraví jen chybné pole.
+      // Hodnoty zůstávají ve formuláři – uživatel opraví jen chybné pole.
       if (err instanceof ApiError && err.status === 422) {
         const mapovane = chybyZAdresy(err);
         if (mapovane) {
@@ -246,10 +271,10 @@ export default function CheckoutPage() {
             setKrok(2);
             setFokusPole(ADRESA_PORADI.find((p) => pole[p]) ?? "ulice");
           } else {
-            setSubmitError(obecna ?? "Zkontrolujte prosím zadaná data v formuláři.");
+            setSubmitError(obecna ?? "Zkontrolujte prosím zadaná data ve formuláři.");
           }
         } else {
-          setSubmitError("Zkontrolujte prosím zadaná data v formuláři.");
+          setSubmitError("Zkontrolujte prosím zadaná data ve formuláři.");
         }
       } else {
         setSubmitError(err instanceof Error ? err.message : "Objednávku se nepodařilo vytvořit.");
@@ -268,9 +293,9 @@ export default function CheckoutPage() {
           <li key={k.id} className={`stepper__item stepper__item--${stav}`}>
             <button
               type="button"
-              disabled={!jizOvereno && k.id !== krok}
+              disabled={submitting || !jizOvereno}
               aria-current={k.id === krok ? "step" : undefined}
-              onClick={() => setKrok(k.id)}
+              onClick={() => { setSubmitError(null); setKrok(k.id); }}
             >
               <span className="stepper__num" aria-hidden="true">
                 {k.id}
@@ -321,7 +346,7 @@ export default function CheckoutPage() {
       <div className="page-head">
         <div>
           <h1>Dokončení nákupu</h1>
-          <p>Projdeme to spolu po krocích. Všechny ceny počítá obchod podle aktuální nabídky.</p>
+          <p>Před odesláním si zkontrolujte zboží, dodací údaje i celkovou cenu.</p>
         </div>
       </div>
 
@@ -335,7 +360,7 @@ export default function CheckoutPage() {
 
       {krok === 1 ? (
         <section className="fs" aria-labelledby="co-krok1">
-          <h2 className="checkout__nadpis" id="co-krok1" tabIndex={-1}>
+          <h2 ref={nadpisRef} className="checkout__nadpis" id="co-krok1" tabIndex={-1}>
             Zboží v košíku
           </h2>
           {zasobaZmenena.length > 0 ? (
@@ -345,31 +370,33 @@ export default function CheckoutPage() {
             </p>
           ) : null}
           {miniSeznam}
-          {soucty}
           <p className="cart__grand">
             <span>Zboží celkem</span>
             <strong>{czk.format(cart.celkem_cena)}</strong>
           </p>
           <p className="checkout__fine">
-            Doprava a celková částka se přidají podle zvoleného způsobu dopravy v dalším kroku.
+            Dopravu zvolíte ve třetím kroku. Její cenu připočteme k ceně zboží.
           </p>
           <div className="gate__actions">
             <Link to="/kosik" className="btn btn--ghost">
               ← Upravit košík
             </Link>
             <button type="button" className="btn btn--gold" onClick={pokracovat}>
-              Pokračovat v nákupu
+              Pokračovat k dodacím údajům
             </button>
           </div>
         </section>
       ) : (
-        <div className="checkout__grid">
+        <div className={krok === 4 ? "checkout__review" : "checkout__grid"}>
           <form className="checkout__form" onSubmit={krok === 4 ? odeslat : pokracovat} noValidate>
             {krok === 2 ? (
               <section className="fs" aria-labelledby="co-krok2">
-                <h2 className="checkout__nadpis" id="co-krok2" tabIndex={-1}>
+                <h2 ref={nadpisRef} className="checkout__nadpis" id="co-krok2" tabIndex={-1}>
                   Dodací údaje
                 </h2>
+                {predvyplneno && <p className="fs__note" role="status">
+                  Adresu z poslední objednávky můžete upravit.
+                </p>}
                 <label className={`field ${chyby.ulice ? "field--invalid" : ""}`} htmlFor="co-ulice">
                   <span>Ulice a číslo popisné</span>
                   <input
@@ -429,8 +456,8 @@ export default function CheckoutPage() {
                       }}
                       value={adresa.psc}
                       onChange={set("psc")}
-                      maxLength={10}
-                      inputMode="numeric"
+                      maxLength={16}
+                      inputMode={petimistne ? "numeric" : "text"}
                       autoComplete="postal-code"
                       required
                       aria-required="true"
@@ -444,8 +471,7 @@ export default function CheckoutPage() {
                       </small>
                     ) : (
                       <small className="field__hint" id="co-psc-npoveda">
-                        Pětimístné PSČ (12345 nebo 123 45). Tvar hlídáme, existenci PSČ v
-                        rejstříku neověřujeme – to bychom museli klamavě tvrdit.
+                        {petimistne ? "Zadejte pět číslic, například 123 45." : "Například 00-001 nebo SW1A 1AA."}
                       </small>
                     )}
                   </label>
@@ -460,7 +486,7 @@ export default function CheckoutPage() {
                     value={adresa.zeme}
                     onChange={set("zeme")}
                     maxLength={2}
-                    autoComplete="country-code"
+                    autoComplete="country"
                     required
                     aria-required="true"
                     aria-invalid={chyby.zeme ? true : undefined}
@@ -472,7 +498,7 @@ export default function CheckoutPage() {
                     </small>
                   ) : (
                     <small className="field__hint" id="co-zeme-npoveda">
-                      Dvoísmenný kód (CZ, SK, DE…). PSČ kontrolujeme podle země.
+                      Dvoupísmenný kód země, například CZ, SK nebo DE.
                     </small>
                   )}
                 </label>
@@ -501,7 +527,7 @@ export default function CheckoutPage() {
 
             {krok === 3 ? (
               <section className="fs" aria-labelledby="co-krok3">
-                <h2 className="checkout__nadpis" id="co-krok3" tabIndex={-1}>
+                <h2 ref={nadpisRef} className="checkout__nadpis" id="co-krok3" tabIndex={-1}>
                   Doprava a platba
                 </h2>
                 {shippingError ? (
@@ -564,7 +590,7 @@ export default function CheckoutPage() {
                             value={m}
                             checked={platba === m}
                             disabled={nepodporovana}
-                            onChange={() => setPlatba(m)}
+                            onChange={() => { setPlatba(m); setPlatbaZmenena(null); }}
                           />
                           <span className="pay__body">
                             <span className="pay__name">
@@ -582,9 +608,7 @@ export default function CheckoutPage() {
                     })}
                   </div>
                   <p className="fs__note">
-                    Peníze reálně nestrháváme – žádná platební brána. Zboží má po odeslání stav
-                    „čeká na zaplacení“ a administrátor ho označí za zaplacené až po potvrzení
-                    platby. Toto je školní demo.
+                    Ve školním demu pouze evidujeme zvolenou metodu platby. Nic nehradíte.
                   </p>
                 </fieldset>
 
@@ -601,7 +625,7 @@ export default function CheckoutPage() {
 
             {krok === 4 ? (
               <section className="fs" aria-labelledby="co-krok4">
-                <h2 className="checkout__nadpis" id="co-krok4" tabIndex={-1}>
+                <h2 ref={nadpisRef} className="checkout__nadpis" id="co-krok4" tabIndex={-1}>
                   Rekapitulace objednávky
                 </h2>
                 {zasobaZmenena.length > 0 ? (
@@ -615,6 +639,10 @@ export default function CheckoutPage() {
                 {miniSeznam}
                 {soucty}
 
+                <p className="cart__grand">
+                  <span>Celkem k úhradě</span>
+                  <strong>{celkem === undefined ? "—" : czk.format(celkem)}</strong>
+                </p>
                 <h3 className="co-blok">Kam zboží doručíme</h3>
                 <p className="order__addr">
                   {adresa.ulice.trim()}
@@ -639,8 +667,8 @@ export default function CheckoutPage() {
                 </p>
 
                 <p className="checkout__fine">
-                  Pokud objednávku odešlete opakovaně (například po výpadku sítě), vznikne vždy
-                  jen jedna – na opakování pamatujeme. Košík se vyprázdní až po úspěšném vytvoření.
+                  Košík se vyprázdní po vytvoření objednávky. Při výpadku spojení zkontrolujte
+                  historii nákupů.
                 </p>
 
                 <div className="gate__actions">
@@ -667,7 +695,7 @@ export default function CheckoutPage() {
             ) : null}
           </form>
 
-          <aside className="checkout__summary" aria-label="Průběžné shrnutí objednávky">
+          {krok !== 4 && <aside className="checkout__summary" aria-label="Průběžné shrnutí objednávky">
             <h3>Průběžné shrnutí</h3>
             {miniSeznam}
             {soucty}
@@ -678,12 +706,12 @@ export default function CheckoutPage() {
               <span>Celkem k úhradě</span>
               <strong>{celkem === undefined ? "—" : czk.format(celkem)}</strong>
             </p>
-            {krok === 4 ? null : (
-              <Link to="/kosik" className="btn btn--ghost btn--block">
+            {krok === 3 && (
+              <button type="button" className="btn btn--ghost btn--block" onClick={() => setKrok(1)}>
                 ← Zpět na košík
-              </Link>
+              </button>
             )}
-          </aside>
+          </aside>}
         </div>
       )}
     </div>

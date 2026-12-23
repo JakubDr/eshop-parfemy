@@ -21,7 +21,7 @@ const DEMO_MISTA: Misto[] = [
   { id: "d2", nazev: "Demo výdejna Ostrava – nádraží", adresa: "Nádražní 2", otevreno: "po–so 07–19" },
   { id: "d3", nazev: "Demo výdejna Praha – Vinohrady", adresa: "Slezská 3", otevreno: "po–pa 08–20" },
   { id: "d4", nazev: "Demo výdejna Plzeň – centrum", adresa: "Americká 4", otevreno: "po–pa 08–17" },
-  { id: "d5", nazev: "Demo výdejna Olomouc – holice", adresa: "Holická 5", otevreno: "po–pa 08–16" },
+  { id: "d5", nazev: "Demo výdejna Olomouc – Holice", adresa: "Holická 5", otevreno: "po–pa 08–16" },
 ];
 
 export default function DemoVydajnaPage() {
@@ -37,9 +37,7 @@ export default function DemoVydajnaPage() {
       <section className="pay-card">
         <h1 className="pay-card__titul">Výběr výdejního místa (prototyp)</h1>
         <p className="pay-card__text">
-          Takto by mohl vypadat výběr výdejny v budoucnu. Zásilku na výdejnu zatím
-          nelze v objednávce vyjádřit – backend nemá pole <code>vydajeni_misto_id</code>{" "}
-          ani tabulku výdejních míst. Proto výběr zůstává jen v prohlížeči.
+          Vyzkoušejte si výběr výdejny. Zvolené místo se do objednávky neuloží.
         </p>
 
         <div className="vydejna">
@@ -67,8 +65,7 @@ export default function DemoVydajnaPage() {
 
         {vybrano ? (
           <p className="auth__info" role="status">
-            Vybráno: {vybrano.nazev}. Výběr platí jen v tomto okně – do objednávky ho
-            backend neumí zapsat (viz docs/HANDOFF-V1.4.0.md). <Link to="/checkout">Zpět na checkout</Link>
+            Vybráno: {vybrano.nazev}. Výběr platí pouze na této stránce.
           </p>
         ) : (
           <p className="pay-card__meta">Zatím nevybráno žádné místo.</p>
