@@ -540,6 +540,8 @@ def test_host_doklad_misto_a_expirace(kc_session, monkeypatch):
 
     monkeypatch.setitem(app.dependency_overrides, get_db, spojeni)
     settings = get_settings()
+    monkeypatch.setattr(settings, "mail_mode", "test")
+    monkeypatch.setattr(settings, "public_url", "http://127.0.0.1:5197")
     monkeypatch.setattr(settings, "demo_payments", True)
     with kc_session() as s:
         s.get(ZpusobDopravy, 2).nazev = "Balíkovna"
@@ -605,3 +607,60 @@ def test_host_doklad_misto_a_expirace(kc_session, monkeypatch):
             o.nakup = dict(o.nakup, pristup_do="2020-01-01T00:00:00")
             s.commit()
         assert client.get(detail).status_code == 404
+        from app.mail import zpracuj
+        with kc_session() as s:
+            posta = []
+            while zpracuj(s, posta):
+                pass
+            assert len(posta) == 2  # nákup hosta + automatické storno
+            for msg in posta:
+                assert str(msg["To"]) == data["kontakt"]["email"]
+                assert f"/host/objednavka/{oid}" in msg.get_body(("plain",)).get_content()
+
+
+def test_soubeh_obnovy_a_fronty(kc_session, monkeypatch):
+    import secrets
+    from concurrent.futures import ThreadPoolExecutor
+    from fastapi import Request
+    from app.api.passwords import Reset, obnovit
+    from app.config import get_settings
+    from app.limits import omez
+    from app.mail import zpracuj
+    from app.outbox import OBNOVA, zarad
+
+    monkeypatch.setattr(get_settings(), "mail_mode", "test")
+    monkeypatch.setattr(get_settings(), "public_url", "http://127.0.0.1:5197")
+    with kc_session() as s:
+        zarad(s, OBNOVA, ucet=1)
+        s.commit()
+    posta = []
+
+    def soubezne(akce):
+        bariera = threading.Barrier(2, timeout=10)
+
+        def pokus(_):
+            with kc_session() as db:
+                bariera.wait()
+                try:
+                    return akce(db)
+                except HTTPException as e:
+                    return e.status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            return list(pool.map(pokus, range(2)))
+
+    assert sorted(soubezne(lambda db: zpracuj(db, posta))) == [False, True]
+    assert len(posta) == 1
+    kod = posta.pop().get_body(("plain",)).get_content().split("/nove-heslo#")[1].splitlines()[0]
+
+    def zmena(db):
+        hodnota = secrets.token_urlsafe(24) + "a1"
+        data = Reset(kod=kod, nove=hodnota, potvrzeni=hodnota)
+        obnovit(data, Request({"type": "http", "client": ("127.0.0.1", 13306)}), db)
+        return 204
+
+    assert sorted(soubezne(zmena)) == [204, 400]
+    assert sorted(soubezne(lambda db: omez(db, "test", "sdileny", 1) or 200)) == [200, 429]
+    with kc_session() as s:
+        assert zpracuj(s, posta) and not zpracuj(s, posta)
+        assert len(posta) == 1 and "Změna" in posta[0]["Subject"]
