@@ -21,6 +21,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -151,6 +152,9 @@ class Dopravce(Base):
 
 class ZpusobDopravy(Base):
     __tablename__ = "zpusob_dopravy"
+    __table_args__ = (
+        Index("idx_zpusob_dopravy_dopravce", "dopravce_id"),
+    )
 
     doprava_id: Mapped[int] = mapped_column(SmallIntUnsigned, primary_key=True, autoincrement=True)
     dopravce_id: Mapped[int] = mapped_column(
@@ -169,6 +173,10 @@ class ZpusobDopravy(Base):
 
 class Parfem(Base):
     __tablename__ = "parfem"
+    __table_args__ = (
+        Index("idx_parfem_znacka", "znacka_id"),
+        Index("idx_parfem_kategorie", "kategorie_id"),
+    )
 
     parfem_id: Mapped[int] = mapped_column(IntUnsigned, primary_key=True, autoincrement=True)
     znacka_id: Mapped[int] = mapped_column(
@@ -232,6 +240,10 @@ class KosikHosta(Base):
 class Objednavka(Base):
     nakup: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True))
     __tablename__ = "objednavka"
+    __table_args__ = (
+        Index("idx_objednavka_doprava", "doprava_id"),
+        Index("idx_objednavka_zakaznik", "zakaznik_id"),
+    )
 
     objednavka_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
     zakaznik_id: Mapped[int] = mapped_column(
@@ -295,6 +307,8 @@ class PolozkaObjednavky(Base):
     sleva_procent: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("'0.00'"))
 
     __table_args__ = (
+        Index("idx_polozka_objednavky_objednavka", "objednavka_id"),
+        Index("idx_polozka_objednavky_parfem", "parfem_id"),
         UniqueConstraint(
             "objednavka_id", "parfem_id", name="uq_polozka_objednavky_objednavka_parfem"
         ),
@@ -413,6 +427,9 @@ class SkladovyPohyb(Base):
     """
 
     __tablename__ = "skladovy_pohyb"
+    __table_args__ = (
+        Index("ix_skladovy_pohyb_parfem_vytvoreno", "parfem_id", "vytvoreno"),
+    )
 
     pohyb_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
     parfem_id: Mapped[int] = mapped_column(
@@ -440,6 +457,9 @@ class HistorieObjednavky(Base):
     """Audit každého přechodu stavu objednávky – kdo, kdy, z čeho na co."""
 
     __tablename__ = "historie_objednavky"
+    __table_args__ = (
+        Index("ix_historie_objednavky_objednavka_cas", "objednavka_id", "cas"),
+    )
 
     historie_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
     objednavka_id: Mapped[int] = mapped_column(
