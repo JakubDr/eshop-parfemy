@@ -2,7 +2,12 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
-## 1.4.0 – připravuje se, dosud nevydáno
+## 1.4.0 – vydáno a nasazeno 23. 12. 2026
+
+[Vydání](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.4.0) a
+[nasazení](docs/deployment.md) proběhly samostatně. Veřejný web používá
+schéma 0005, nákup hosta, ukázkové platby a automatickou expiraci.
+Pošta zůstává vypnutá. Aplikace nepřijímá skutečné platby.
 
 - Při vypnuté poště vysvětlí web i administrace nedostupnost obnovy před
   zadáním údajů. V nákupu jsou čitelnější další kroky i kontakty.

@@ -1,12 +1,47 @@
 # Nasazení na Kubernetes (školský cluster) – kompletní postup
 
-## Připravovaná 1.4.0
+## VELORA 1.4.0 · stav po převzetí 23. 12. 2026
 
-Platí [řízený postup 1.4.0](RELEASE-V1.4.0.md). Vyžaduje odstávku,
-samostatné kroky migrace a novou kontrolu školního prostředí.
-Následující historické postupy nelze převzít jako pokyn k aktualizaci 1.4.0.
+Odpojení webové služby ve 22:41:37 SEČ, připojení ve 22:49:07,
+potvrzení veřejného HTTPS a OpenAPI 1.4.0 ve 22:49:11. Od zahájení
+do potvrzení dostupnosti uplynulo 7 minut 34 sekund. Po zastavení zápisů
+proběhla [ověřená obnova a migrace](migrations.md). Nejdříve se spustily
+a ověřily oba backendy, poté oba weby a jejich proxy. Verze se nepřekrývaly.
+Návrat nebyl potřeba. Původní DB a oba svazky zůstaly beze změny konfigurace.
 
-## Poslední zaznamenané revize a digesty GHCR
+| Deployment | Revize | Ready | Ověřený digest na obou podech |
+|---|---|---|---|
+| backend | 8 → 9 | 2/2 | `sha256:cf7bd38bba452fada2c063de1c4b457d8d1ef62bbf5d51948bfa63b91cdecee2` |
+| frontend | 7 → 8 | 2/2 | `sha256:866be2a52a60b241d631d7f967d8246cb4cc9b5b07e9d824bac43bce54df4535` |
+
+MySQL 8.4 byla připravená 1/1, všech pět podů mělo nula restartů.
+Ověřeno přesměrování HTTP na HTTPS, omezení portu 8080 na zdroj Ingressu,
+vyhodnocení klientské IP i při přidaných testovacích hlavičkách a shoda
+podpisového klíče replik. Dočasná diagnostická cesta byla odstraněna.
+Globální protokoly školy nebyly dostupné. Backend vynucuje Secure,
+`MAIL_MODE=disabled` a `DEMO_PAYMENTS=true`. Doručování a pracovník pošty
+zůstávají vypnuté. HTML a API vracejí `no-store`, verzované JS a CSS
+`public, max-age=31536000, immutable`.
+
+### Expirace a rozdíl proti předloze
+
+Školní overlay záměrně vytváří `expire-orders` pozastavený. V provozu byl
+po samostatné kontrole aktivován každých 5 minut v UTC, s `Forbid` a bez
+opakování Jobu. Před aktivací neměla žádná historická objednávka lhůtu
+a kontrola bez zápisu našla nula kandidátů. První úspěch 22:51:10 SEČ,
+nula storen. Běžící úloha používá `python -m app.cli_expire_orders --apply`.
+
+**Před dalším použitím overlaye zachovat živou kontrolu startu.** Po zjištění
+zpožděné dostupnosti MySQL přibyl za provozu v pozastaveném CronJobu
+init kontejner `wait-for-mysql`. Používá totožný obraz a konfiguraci,
+čtecí transakcí ověřuje cíl a 0005, nejvýše desetkrát po třech sekundách
+při nedostupnosti. Zápisy neopakuje. V PR #14 tento doplněk ještě není.
+Nepřepisujte živou specifikaci hromadným apply. Při další změně sjednoťte
+předlohu po kontrole rozdílů včetně limitů zdrojů. Při návratu nejprve
+pozastavte plánovač a vyčkejte na běžící Job. Po nových zápisech nevracejte
+starý dump přes živou DB. Platí [řízený postup návratu](RELEASE-V1.4.0.md).
+
+## Historické revize a digesty GHCR
 
 Místní záznam z 22. 12. 2026 (`81ac39d`). Verze 1.3.0 tehdy prošla
 bez migrace. Před návratem ověřte shodu s aktuálními obrazy i specifikacemi.

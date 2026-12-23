@@ -9,10 +9,10 @@ Vývojový projekt vycházející ze školního databázového návrhu
 >
 > [Vydání](https://github.com/JakubDr/eshop-parfemy/releases) · [Stav ověření](docs/PROJECT_STATUS.md)
 
-## VELORA 1.4.0 – připravuje se
+## VELORA 1.4.0 – nasazeno 23. 12. 2026
 
-Veřejnou verzí podle posledního provozního záznamu zůstává 1.3.0.
-Tato větev doplňuje zákaznické účty, změnu hesla, košík hosta se sloučením,
+[Veřejné vydání](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.4.0)
+zahrnuje zákaznické účty, změnu hesla, košík hosta se sloučením,
 nákup bez registrace, fiktivní výdejní místa a volitelnou simulaci platby.
 Administrace zahrnuje přehled, objednávky, zákazníky, produkty a sklad.
 [Založení správce](docs/ADMIN_ACCOUNT.md) je samostatná provozní operace.
@@ -20,7 +20,7 @@ Administrace zahrnuje přehled, objednávky, zákazníky, produkty a sklad.
 Pro demo používejte jen smyšlené údaje. `MAIL_MODE=disabled` vypíná poštu
 i obnovu hesla včetně žádosti správce. Znáte-li současné heslo, změňte ho
 v účtu. `DEMO_PAYMENTS=true` umožní u nových objednávek kartou vyzkoušet
-simulaci bez zadávání údajů karty. Výchozí hodnota je `false`.
+simulaci bez zadávání údajů karty. Ve školním prostředí je zapnutá, výchozí hodnota je `false`.
 [Plán aktualizace, expirace a návratu](docs/RELEASE-V1.4.0.md).
 
 ### Vizuální úpravy 1.2.0
@@ -36,7 +36,7 @@ a byly vytvořeny pomocí AI. Stav kontrol je v [PROJECT_STATUS](docs/PROJECT_ST
 - Přihlášení používá JWT v `sessionStorage`. Při XSS je ohrožený.
   Registrace hlásí obsazenou adresu, vlastnictví e-mailu se neověřuje.
 - Doklad hosta je dostupný jen v původním prohlížeči nejvýše hodinu.
-  Automatické uvolnění zásob vyžaduje samostatnou aktivaci plánovače.
+  Ve školním prostředí kontroluje plánovač nezaplacené objednávky každých pět minut.
 
 ## Použité technologie
 
@@ -159,8 +159,8 @@ docker build -f frontend/Dockerfile.prod -t velora-frontend:1.4.0 frontend
 
 ## 4) Kubernetes
 
-Školní overlay zůstává na 1.3.0. [Plán přechodu](docs/RELEASE-V1.4.0.md)
-vyžaduje schválení, zálohu, zkoušku obnovy a zastavení všech zápisů.
+Školní overlay používá ověřené digesty 1.4.0. Před změnami zkontrolujte
+[skutečný provozní stav](docs/deployment.md) včetně aktivace a ochrany expirace.
 [Checklist](docs/release-checklist.md) rozlišuje místní a provozní kontroly.
 
 ## Bezpečnostní pravidla (držme je)

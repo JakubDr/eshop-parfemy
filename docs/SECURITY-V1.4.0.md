@@ -1,8 +1,8 @@
 # VELORA 1.4.0 – předání 8E pro 8F
 
 23. 12. 2026 · lokální větev `feature/velora-customer-v1.4.0` po `8d693dd`.
-Historická zkouška 8E odpovídá `c37fa32`. Aktuální
-[kandidát 8F](RELEASE-V1.4.0.md) má verzi 1.4.0, veřejná zůstává 1.3.0.
+Historická zkouška 8E odpovídá `c37fa32`. Od 23. 12. 2026
+je [veřejně nasazena 1.4.0](deployment.md).
 GET `/api/auth/recovery` vrací pouze dostupnost obnovy. Při disabled
 správce ani zákazník nevyplňují formulář. Skutečné doručování je vypnuté.
 

@@ -1,8 +1,9 @@
 # VELORA 1.4.0 – plán řízeného přechodu z 1.3.0
 
-**Připravováno 23. 12. 2026.** Plán nic nenasazuje. [Výsledky místní zkoušky](TESTING-V1.4.0.md)
-a [kontrolní seznam](release-checklist.md) oddělují vydání od provozního rozhodnutí.
-Skutečný stav clusteru, oprávnění, konfigurace Ingressu a použitelnost školní zálohy jsou neověřené.
+**Historický plán před přechodem.** Aktualizace proběhla 23. 12. 2026.
+Pro další práci vycházejte ze [skutečného stavu](deployment.md),
+[výsledku migrace](migrations.md) a [kontrolního seznamu](release-checklist.md).
+Dokončenou migraci neopakujte.
 
 ## 1. Před vydáním
 
