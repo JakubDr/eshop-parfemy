@@ -45,6 +45,9 @@ const PSC_NEGATIVNI = [
   { psc: "123 45", zeme: "CZ", ok: true },
   { psc: "01001", zeme: "SK", ok: true },
   { psc: "1000", zeme: "SK", chyba: /5 číslic/ },
+  { psc: "12345", zeme: "PL", chyba: /00-000/ },
+  { psc: "00-001", zeme: "PL", ok: true },
+  { psc: "12345", zeme: "AT", chyba: /4 číslice/ },
   { psc: "10115", zeme: "DE", ok: true },
   { psc: "SW1A 1AA", zeme: "GB", ok: true },
   { psc: "12345-6789", zeme: "US", ok: true },
@@ -115,6 +118,7 @@ for (const pripad of PSC_NEGATIVNI) {
 }
 
 const ADRESA_PRIPADY = [
+  { ulice: "Květná", chyba: /číslo domu/ },
   { ulice: "125", ok: true },
   { ulice: "12A", ok: true },
   { ulice: "125/7", ok: true },

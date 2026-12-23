@@ -253,6 +253,8 @@ def naplnit(host: str, port: int, db: str) -> None:
             ZpusobDopravy(doprava_id=3, dopravce_id=1, nazev="Pošta do ruky", cena=Decimal("89.00"), odhad_dni=2, sledovani=1, dobirka=1),
             ZpusobDopravy(doprava_id=4, dopravce_id=1, nazev="Pošta na poštu", cena=Decimal("79.00"), odhad_dni=3, sledovani=0, dobirka=0),
             ZpusobDopravy(doprava_id=5, dopravce_id=1, nazev="Pošta balíkovna", cena=Decimal("99.00"), odhad_dni=4, sledovani=0, dobirka=1),
+            ZpusobDopravy(doprava_id=7, dopravce_id=1, nazev="Z-BOX", cena=Decimal("79.00"), odhad_dni=2, sledovani=1, dobirka=0),
+            ZpusobDopravy(doprava_id=8, dopravce_id=2, nazev="Balíkovna", cena=Decimal("79.00"), odhad_dni=2, sledovani=1, dobirka=1),
             ZpusobDopravy(doprava_id=6, dopravce_id=2, nazev="Osobní odběr", cena=Decimal("0.00"), odhad_dni=0, sledovani=0, dobirka=0),
         ]
     )

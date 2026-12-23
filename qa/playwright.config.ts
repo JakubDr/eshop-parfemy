@@ -30,7 +30,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-1440",
-      testMatch: ["catalog.spec.ts", "account.spec.ts", "purchase.spec.ts", "negative-forms.spec.ts"],
+      testMatch: ["catalog.spec.ts", "account.spec.ts", "purchase.spec.ts", "negative-forms.spec.ts", "guest.spec.ts"],
       use: { viewport: { width: 1440, height: 900 } },
     },
     {
