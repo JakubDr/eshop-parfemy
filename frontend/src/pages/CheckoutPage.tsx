@@ -692,7 +692,8 @@ export default function CheckoutPage() {
                 </p>
                 <h3 className="co-blok">Kam zboží doručíme</h3>
                 <p className="order__addr">
-                  {kontakt.jmeno} {kontakt.prijmeni} · {kontakt.email} {kontakt.telefon}<br />
+                  {kontakt.jmeno} {kontakt.prijmeni}<br />{kontakt.email}<br />
+                  {kontakt.telefon && <>{kontakt.telefon}<br /></>}
                   {misto && <strong>{misto.nazev}<br /></strong>}
                   {cil.ulice.trim()}
                   <br />

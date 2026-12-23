@@ -102,7 +102,7 @@ export default function OrderDetailPage({ host = false }: { host?: boolean }) {
           </p>
           <p className="hotovo__poznamka">
             {host && "Potvrzení je dostupné v tomto prohlížeči nejvýše hodinu. "}
-            Školní demo nestrhává skutečné platby. Potvrzení najdete na této stránce.
+            Jde o školní ukázku. Žádné peníze Vám nestrhneme.
           </p>
           <div className="gate__actions">
             {!host && <Link to="/objednavky" className="btn btn--ghost">
@@ -222,7 +222,7 @@ export default function OrderDetailPage({ host = false }: { host?: boolean }) {
               <h2>{order.misto ? "Místo vyzvednutí" : "Dodací adresa"}</h2>
               <p className="order__addr">
                 {order.kontakt && <>{order.kontakt.jmeno} {order.kontakt.prijmeni}<br />
-                {order.kontakt.email} {order.kontakt.telefon}<br /></>}
+                {order.kontakt.email}<br />{order.kontakt.telefon && <>{order.kontakt.telefon}<br /></>}</>}
               {order.misto && <strong>{order.misto.nazev}<br /></strong>}
               {order.dorucovaci_ulice}
                 <br />

@@ -688,7 +688,7 @@ body:has(.photo-dialog[open]) { overflow: hidden; }
   transition: border-color var(--ease), color var(--ease), background var(--ease);
 }
 .stepper__item button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); color: var(--text); }
-.stepper__item button:disabled { cursor: not-allowed; opacity: 0.55; }
+.stepper__item button:disabled { cursor: not-allowed; opacity: 0.85; }
 .stepper__item--active button { border-color: var(--gold); color: var(--text); background: color-mix(in srgb, var(--gold) 10%, var(--bg)); }
 .stepper__item--done button { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); color: var(--text); }
 .stepper__num {

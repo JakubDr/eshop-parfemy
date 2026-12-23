@@ -185,7 +185,7 @@ export default function AdminOrderDetailPage() {
             </p>
             <p className="order__addr">
               {order.kontakt && <>{order.kontakt.jmeno} {order.kontakt.prijmeni}<br />
-                {order.kontakt.email} {order.kontakt.telefon}<br /></>}
+                {order.kontakt.email}<br />{order.kontakt.telefon && <>{order.kontakt.telefon}<br /></>}</>}
               {order.misto && <strong>{order.misto.nazev}<br /></strong>}
               {order.dorucovaci_ulice}
               <br />
