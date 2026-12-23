@@ -1,0 +1,21 @@
+PREDMET: Obnova hesla k účtu {{ email }}
+PREVIEW: Pokud jsi reset hesla nechtěl, klidně e-mail ignoruj.
+
+Dobrý den, {{ jmeno }},
+
+někdo {{ datum_zadosti }} požádal o obnovení hesla k účtu {{ email }}.
+Odkaz níže platí {{ platnost_hodinu }} hodiny.
+
+Nastavit nové heslo:
+{{ odkaz_obnova }}
+
+Pokud jsi reset hesla nevyžádal, klidně e-mail ignoruj – heslo se nijak
+nezmění. Nikdy nežádeme heslo odpovědí e-mailem; heslo nikdy nikam
+neposíláme.
+
+Pozor: školní demo obnovu hesla e-mailem nemá – chybí SMTP. Tento návrh
+počká, až škola odsouhlasí poštovní server. Zástupný token v odkazu
+nic neotevírá.
+
+ VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
+Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.

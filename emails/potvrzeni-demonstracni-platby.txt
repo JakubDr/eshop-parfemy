@@ -1,0 +1,24 @@
+PREDMET: Demonstrace platby k objednávce č. {{ cislo_objednavky }}
+PREVIEW: Tato platba je jen školní simulace – žádné peníze se nepřevedly.
+
+Dobrý den, {{ jmeno }},
+
+k objednávce č. {{ cislo_objednavky }} byla {{ datum_platby }} simulována
+platba metodou {{ metoda_popis }}.
+
+  Simulovaná částka: {{ castka }}
+  Stav: simulace proběhla (žádné peníze)
+
+Toto je pouze školní simulace z platebního prototypu. Žádná banka nic
+nevybírá, žádná karta nebyla zadána a objednávka zůstává ve svém
+skutečném stavu.
+
+Objednávku si prohlédnete na adrese:
+{{ odkaz_detail }}
+
+Skutečnou platbu kartou školní demo neumožňuje – chybí licencovaný
+poskytovatel. Stav objednávky mění administrátor až po potvrzení
+platby mimo tuto aplikaci.
+
+ VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
+Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.

@@ -1,0 +1,26 @@
+PREDMET: Vaše objednávka č. {{ cislo_objednavky }} byla stornována
+PREVIEW: Objednávku jsme zrušili a zboží jsme vrátili do skladu.
+
+Dobrý den, {{ jmeno }},
+
+objednávku č. {{ cislo_objednavky }} jsme {{ datum_storna }} stornovali.
+Důvod: {{ dovod_storna }}
+
+  Zboží vráceno do skladu: ano, {{ pocet_vracene_polozky }}
+  Vypořádaná platba:     {{ stav_platby_text }}
+
+Školní demo nikam nevrací peníze – pokud byla objednávka označena za
+zaplacenou, vypořádání provede administrátor ručně mimo aplikaci.
+Zásoba se v demu skutečně vrátí do skladu, protože ji počítá backend.
+
+Objednávku si prohlédnete na adrese:
+{{ odkaz_detail }}
+
+Nakoupit znovu můžete tady:
+{{ odkaz_katalog }}
+
+Storno potvrzujeme jen u objednávek, které ho skutečně prošly. Tento
+text je návrh – aplikace ho nikam neodesílá.
+
+ VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
+Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.
