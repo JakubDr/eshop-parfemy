@@ -18,6 +18,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..outbox import zrus_obnovy
 from ..models import Objednavka, PolozkaObjednavky, StavObjednavky, Uzivatel, UzivatelRole, Zakaznik
 from ..schemas import (
     AdminZakaznikDetail,
@@ -233,7 +234,8 @@ def _detail(db: Session, zakaznik_id: int) -> AdminZakaznikDetail:
         len(briefs),
         hodnota,
     )
-    return AdminZakaznikDetail(zakaznik=out, objednavky=briefs)
+    lze = bool(zakaznik.aktivni and ucet and ucet.aktivni and ucet.role == UzivatelRole.zakaznik)
+    return AdminZakaznikDetail(zakaznik=out, objednavky=briefs, lze_obnovit_pristup=lze)
 
 
 @router.get("/{zakaznik_id}", response_model=AdminZakaznikDetail)
@@ -304,6 +306,7 @@ def deactivate_customer(
     zakaznik.aktivni = 0
     if ucet is not None:
         ucet.aktivni = 0
+        zrus_obnovy(db, ucet.uzivatel_id)
         ucet.posledni_prihlaseni = None
     db.commit()
     return _detail(db, zakaznik_id)

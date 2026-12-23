@@ -466,6 +466,7 @@ class AdminZakaznikOut(BaseModel):
 
 
 class AdminZakaznikDetail(BaseModel):
+    lze_obnovit_pristup: bool
     zakaznik: AdminZakaznikOut
     objednavky: list[OrderBrief]
 
