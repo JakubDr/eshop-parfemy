@@ -126,7 +126,7 @@ class RegisterRequest(BaseModel):
     """Registrace zákazníka. Role NIKDY nelze poslat z klientu – vždy vzniká `zakaznik`.
 
     Jméno, příjmení a telefon prochází sdílenými pravidly v `app/validation.py`
-    (fáze 8A) – backend jeautorita, frontend jen předznamenává.
+    (fáze 8A) – backend je autorita, frontend jen předznamenává.
     """
 
     jmeno: str = Field(min_length=2, max_length=50)

@@ -134,7 +134,7 @@ export function chybaAdresniRadek(hodnota: string, label: string): string | null
   return null;
 }
 
-/** Město (max 80) – musí obsahovat písmeno, samotá čísla městem nejsou. */
+/** Město (max 80) – musí obsahovat písmeno, samotná čísla městem nejsou. */
 export function chybaMesto(hodnota: string): string | null {
   const v = normalizujMezery(hodnota);
   if (!v) return "Zadejte město.";
