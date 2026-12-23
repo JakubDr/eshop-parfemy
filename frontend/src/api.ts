@@ -124,6 +124,7 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
 
   const headers: Record<string, string> = { Accept: "application/json" };
   // Jména a e-maily nepatří do URL v přístupovém logu proxy.
+  if (path.startsWith("/api/guest/")) headers["X-Velora"] = "1";
   if (options.adminSearch) headers["X-Admin-Search"] = encodeURIComponent(options.adminSearch);
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) {
@@ -234,11 +235,13 @@ export function fetchMe(): Promise<User> {
 /* === kosik (fáze 2) ==================================================== */
 
 export function fetchCart(): Promise<Cart> {
-  return requestJson<Cart>("/api/cart", { auth: true });
+  return getToken()
+    ? requestJson<Cart>("/api/guest/merge", { method: "POST", auth: true })
+    : requestJson<Cart>("/api/guest/cart");
 }
 
 export function addToCart(parfemId: number, pocet: number): Promise<Cart> {
-  return requestJson<Cart>("/api/cart/items", {
+  return requestJson<Cart>(getToken() ? "/api/cart/items" : "/api/guest/cart/items", {
     method: "POST",
     body: { parfem_id: parfemId, pocet },
     auth: true,
@@ -246,7 +249,7 @@ export function addToCart(parfemId: number, pocet: number): Promise<Cart> {
 }
 
 export function setCartQuantity(parfemId: number, pocet: number): Promise<Cart> {
-  return requestJson<Cart>(`/api/cart/items/${parfemId}`, {
+  return requestJson<Cart>(`/api/${getToken() ? "" : "guest/"}cart/items/${parfemId}`, {
     method: "PATCH",
     body: { pocet },
     auth: true,
@@ -254,13 +257,24 @@ export function setCartQuantity(parfemId: number, pocet: number): Promise<Cart> 
 }
 
 export function removeFromCart(parfemId: number): Promise<void> {
-  return requestJson<void>(`/api/cart/items/${parfemId}`, { method: "DELETE", auth: true });
+  return requestJson<void>(`/api/${getToken() ? "" : "guest/"}cart/items/${parfemId}`, { method: "DELETE", auth: true });
 }
 
 /* === objednávky (fáze 2) =============================================== */
 
-export function createOrder(payload: CheckoutPayload): Promise<OrderDetail> {
-  return requestJson<OrderDetail>("/api/orders", { method: "POST", body: payload, auth: true });
+export function createOrder(payload: CheckoutPayload, host: boolean): Promise<OrderDetail> {
+  return requestJson<OrderDetail>(host ? "/api/guest/orders" : "/api/orders", { method: "POST", body: payload, auth: !host });
+}
+
+export function detailHosta(id: number, signal?: AbortSignal) {
+  return requestJson<OrderDetail>(`/api/guest/orders/${id}`, { signal });
+}
+
+export function simulovat(order: OrderDetail, vysledek: "uspech" | "zamitnuti" | "zruseni") {
+  return requestJson<OrderDetail>(`/api/${order.host ? "guest/" : ""}orders/${order.objednavka_id}/simulation`, {
+    method: "POST", auth: !order.host,
+    body: { vysledek, historie_id: order.historie[order.historie.length - 1].historie_id },
+  });
 }
 
 export function fetchMyOrders(signal?: AbortSignal): Promise<OrderBrief[]> {

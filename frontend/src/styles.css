@@ -703,7 +703,7 @@ body:has(.photo-dialog[open]) { overflow: hidden; }
 @media (max-width: 860px) { .stepper__popis { display: none; } }
 @media (max-width: 560px) {
   .stepper { gap: 0.3rem; }
-  .stepper__item button { flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.2rem; }
+  .stepper__item button { height: 100%; justify-content: flex-start; flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.2rem; }
   .stepper__nazev { font-size: 0.66rem; text-align: center; }
 }
 .checkout__nadpis { font-family: var(--font-serif); font-size: 1.3rem; margin: 0 0 0.9rem; outline: none; }
@@ -1053,3 +1053,14 @@ button, a, input, select, textarea, .ship__opt, .chip { touch-action: manipulati
   .cart__name { display: inline-flex; align-items: center; min-height: 44px; }
 }
 .checkout__review { max-width: 48rem; margin-inline: auto; }
+
+.kontakt-grid { display:grid; gap: .9rem; grid-template-columns: repeat(auto-fit,minmax(min(100%, 220px),1fr)); margin-block: 1.3rem; }
+.kontakt-grid .field { min-width: 0; margin: 0; }
+.order__addr, .vydejna__body { overflow-wrap: anywhere; }
+.checkout .vydejna { margin-bottom: 1.5rem; }
+.checkout .vydejna__opt { min-height: 48px; }
+.checkout .vydejna__opt:focus-within { outline: 2px solid var(--gold); }
+.rezervace { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+@media (max-width: 600px) {
+  .rezervace .btn { width: 100%; }
+}

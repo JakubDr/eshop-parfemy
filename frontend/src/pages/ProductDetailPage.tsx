@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { czk, fetchProductDetail, fetchProducts } from "../api";
-import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { cetnost } from "../cz";
 import ProductImage from "../components/ProductImage";
@@ -31,17 +30,11 @@ export default function ProductDetailPage() {
   const [qty, setQty] = useState(1);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const { addItem, busy } = useCart();
-  const { status } = useAuth();
-  const navigate = useNavigate();
 
   const [related, setRelated] = useState<ProductBrief[]>([]);
 
   const pridat = async (e: React.MouseEvent) => {
     e.preventDefault();
-    if (status !== "authed") {
-      navigate("/prihlaseni", { state: { z: `/produkt/${id}` } });
-      return;
-    }
     try {
       await addItem(Number(id), qty);
       setFlash({ ok: true, text: `Přidáno ${cetnost(qty, "kus", "kusy", "kusů")} do košíku` });

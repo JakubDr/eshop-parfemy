@@ -1,22 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { czk } from "../api";
+import { Link, useParams } from "react-router-dom";
+import type { OrderDetail } from "../types";
+import { czk, fetchMyOrder, detailHosta, simulovat } from "../api";
 import Logo from "../components/Logo";
 import PaymentStatusIcon from "../components/payment/PaymentStatusIcon";
 
-/**
- * Lokální prototyp platební obrazovky (fáze 8A) – NENÍ součástí zákaznického
- * nákupního procesu. Žádná platební brána, žádná karta, žádný CVV/PIN,
- * žádné bankovní údaje, žádný skutečný převod. Nikdy tudy neprojde reálná
- * objednávka ani se přes ni nemění sklad nebo stav objednávky.
- *
- * Slouží jako vizuální návrh + znovupoužitelné komponenty, které může
- * Codex později napojit na backend. Simulace běží výhradně v prohlížeči.
- */
 type Stav = "prehled" | "probiha" | "uspech" | "zamitnuti" | "zruseni";
-
-const DEMO_OBJEDNAVKA = "DV-1001";
-const DEMO_CASTKA = 2859;
 
 const VYSLEDKY: Record<"uspech" | "zamitnuti" | "zruseni", { titulek: string; text: string }> = {
   uspech: {
@@ -25,11 +14,11 @@ const VYSLEDKY: Record<"uspech" | "zamitnuti" | "zruseni", { titulek: string; te
   },
   zamitnuti: {
     titulek: "Simulovaná platba byla zamítnuta",
-    text: "Obchod o tom nemá žádnou informaci – skutečné objednávky se tento pokus nedotkl.",
+    text: "Objednávka zůstala nezaplacená. Simulaci můžete zopakovat.",
   },
   zruseni: {
     titulek: "Simulace byla zrušena",
-    text: "Simulaci jste zrušili. Žádné údaje jsme neuložili.",
+    text: "Objednávka zůstala nezaplacená.",
   },
 };
 
@@ -39,37 +28,51 @@ const POPISY_VOLBY: Record<"uspech" | "zamitnuti" | "zruseni", string> = {
   zruseni: "zrušení platby",
 };
 
-export default function PaymentSimulatorPage() {
+export default function PaymentSimulatorPage({ host = false }: { host?: boolean }) {
+  const { id } = useParams();
+  const cesta = `${host ? "/host" : ""}/objednavka/${id}`;
+  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [error, setError] = useState("");
+  const nadpis = useRef<HTMLHeadingElement>(null);
   const [stav, setStav] = useState<Stav>("prehled");
   const [volba, setVolba] = useState<"uspech" | "zamitnuti" | "zruseni">("uspech");
   const [pocetPokusu, setPocetPokusu] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, []);
+    setOrder(null);
+    setStav("prehled");
+    setError("");
+    setPocetPokusu(0);
+    const controller = new AbortController();
+    (host ? detailHosta : fetchMyOrder)(Number(id), controller.signal)
+      .then(data => { if (!controller.signal.aborted) setOrder(data); }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [host, id]);
+  useEffect(() => { nadpis.current?.focus(); }, [stav, order]);
 
-  const spustit = (cil: "uspech" | "zamitnuti" | "zruseni") => {
-    if (stav === "probiha") return;
+  const spustit = async (cil: typeof volba) => {
+    if (stav === "probiha" || !order) return;
     setVolba(cil);
     setStav("probiha");
-    setPocetPokusu((p) => p + 1);
-    timer.current = setTimeout(() => setStav(cil), 1400);
+    setPocetPokusu(p => p + 1);
+    try {
+      setOrder(await simulovat(order, cil));
+      setStav(cil);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Simulaci nelze dokončit.");
+    }
   };
 
-  const navrat = () => {
-    if (timer.current) clearTimeout(timer.current);
-    setStav("prehled");
-  };
+  if (error || (stav === "prehled" && order && !order.lze_simulovat))
+    return <div className="gate"><p role="alert">{error || "Platbu již nelze simulovat."}</p>
+      <Link to={cesta}>Zpět na objednávku</Link></div>;
+  if (!order) return <p role="status">Načítám objednávku…</p>;
 
   const vysledek = stav === "uspech" || stav === "zamitnuti" || stav === "zruseni" ? VYSLEDKY[stav] : null;
 
   return (
     <div className="demo-page">
       <div className="demo-page__pruh" role="status">
-        Školní simulace – vizuální návrh platební obrazovky. Žádná platební brána,
+        Školní simulace. Žádná platební brána,
         žádné skutečné platby, žádný sběr kartových ani bankovních údajů.
       </div>
 
@@ -79,17 +82,19 @@ export default function PaymentSimulatorPage() {
           <span className="pay-card__badge">Demonstrační platba</span>
         </header>
 
-        <h1 className="pay-card__titul">
+        <h1 ref={nadpis} tabIndex={-1} className="pay-card__titul">
           {stav === "prehled" ? "Demonstrační platba" : vysledek ? vysledek.titulek : "Průběh platby"}
         </h1>
         <p className="pay-card__meta">
-          Demonstrační objednávka <strong>{DEMO_OBJEDNAVKA}</strong> · částka{" "}
-          <strong>{czk.format(DEMO_CASTKA)}</strong>
+          Objednávka <strong>#{order.objednavka_id}</strong> · částka{" "}
+          <strong>{czk.format(order.celkova_cena)}</strong>
           {pocetPokusu > 0 ? ` · ${pocetPokusu}. pokus o simulaci` : ""}
         </p>
 
         {stav === "prehled" ? (
           <>
+            {order.polozky.map(p => <p key={p.parfem_id} className="pay-card__meta">{p.pocet} × {p.nazev} · {czk.format(p.soucet)}</p>)}
+            <p className="pay-card__meta">{order.misto?.nazev ?? order.doprava_nazev} · {czk.format(order.cena_dopravy)}</p>
             <p className="pay-card__text">
               Zvolte, jak má simulace dopadnout. Platební údaje nepotřebujeme.
             </p>
@@ -129,18 +134,15 @@ export default function PaymentSimulatorPage() {
             <PaymentStatusIcon stav={stav} />
             <p className="pay-card__text">{vysledek.text}</p>
             <div className="pay-card__akce">
-              <button type="button" className="btn btn--gold btn--block" onClick={navrat}>
+              {order.lze_simulovat && <button type="button" className="btn btn--gold btn--block" onClick={() => setStav("prehled")}>
                 Zkusit znovu simulaci
-              </button>
-              <Link to="/" className="btn btn--ghost btn--block">
-                Ukončit a vrátit se do katalogu
-              </Link>
+              </button>}
             </div>
           </div>
         ) : null}
 
         <p className="pay-card__pata">
-          Simulace nijak neovlivní Vaše objednávky.
+          <Link to={cesta} className="btn btn--ghost btn--block">Zpět na objednávku</Link>
         </p>
       </section>
     </div>

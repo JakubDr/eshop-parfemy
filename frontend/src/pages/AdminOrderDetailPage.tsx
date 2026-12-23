@@ -57,7 +57,7 @@ export default function AdminOrderDetailPage() {
   if (error) return <ErrorBox error={error} onRetry={() => void nacteni()} />;
   if (!order) return <LoadingBox text="Načítám objednávku…" />;
 
-  const prechody = POVOLENE_PRECHODY[order.stav];
+  const prechody = POVOLENE_PRECHODY[order.stav].filter(kam => !order.simulace || kam !== "zaplacena");
 
   const zmenStav = async (kam: StavObjednavky) => {
     setActionError(null);
@@ -145,7 +145,7 @@ export default function AdminOrderDetailPage() {
                 <span className="timeline__dot" />
                 <div>
                   <p className="timeline__what">
-                    {h.stav_od ? `${STAV_OBJEDNAVKY_LABEL[h.stav_od]} → ` : ""}
+                    {h.stav_od && h.stav_od !== h.stav_do ? `${STAV_OBJEDNAVKY_LABEL[h.stav_od]} → ` : ""}
                     <strong>{STAV_OBJEDNAVKY_LABEL[h.stav_do]}</strong>
                   </p>
                   <p className="timeline__when">
@@ -161,8 +161,8 @@ export default function AdminOrderDetailPage() {
 
         <aside className="order__side">
           <section className="order__block">
-            <h2>Zákazník</h2>
-            {order.zakaznik ? (
+            <h2>{order.host ? "Nákup bez registrace" : order.kontakt ? "Zákaznický účet" : "Zákazník"}</h2>
+            {order.host ? <p>Host bez registrace</p> : order.zakaznik ? (
               <>
                 <p className="order__muted">
                   <strong>
@@ -184,6 +184,9 @@ export default function AdminOrderDetailPage() {
               <strong>Doručení:</strong>
             </p>
             <p className="order__addr">
+              {order.kontakt && <>{order.kontakt.jmeno} {order.kontakt.prijmeni}<br />
+                {order.kontakt.email} {order.kontakt.telefon}<br /></>}
+              {order.misto && <strong>{order.misto.nazev}<br /></strong>}
               {order.dorucovaci_ulice}
               <br />
               {order.dorucovaci_psc} {order.dorucovaci_mesto} · {order.dorucovaci_zeme}
@@ -199,7 +202,8 @@ export default function AdminOrderDetailPage() {
             <h2>Platba</h2>
             {order.platba ? (
               <p className="order__muted">
-                {METODA_PLATBY_LABEL[order.platba.metoda]} · {czk.format(order.platba.castka)} ·{" "}
+                {order.rezervace_do && order.stav === "nova" && <>Rezervace do {formatUtcNaive(order.rezervace_do)}<br /></>}
+                {order.simulace && "Simulace · "}{METODA_PLATBY_LABEL[order.platba.metoda]} · {czk.format(order.platba.castka)} ·{" "}
                 {STAV_PLATBY_LABEL[order.platba.stav]}
               </p>
             ) : (

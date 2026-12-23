@@ -64,6 +64,9 @@ export default function App() {
           <Route path="/kosik" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/objednavky" element={<OrdersPage />} />
+          <Route path="/host/objednavka/:id" element={<OrderDetailPage host />} />
+          <Route path="/objednavka/:id/platba" element={<PaymentSimulatorPage />} />
+          <Route path="/host/objednavka/:id/platba" element={<PaymentSimulatorPage host />} />
           <Route path="/objednavka/:id" element={<OrderDetailPage />} />
           <Route path="/ucet" element={<AccountPage />} />
           <Route path="/prihlaseni" element={<LoginPage />} />
@@ -85,7 +88,6 @@ export default function App() {
               tyto routes neexistují a stránky jsou nedostupné. */}
           {import.meta.env.DEV ? (
             <>
-              <Route path="/demo/platba" element={<PaymentSimulatorPage />} />
               <Route path="/demo/vydajna" element={<DemoVydajnaPage />} />
             </>
           ) : null}

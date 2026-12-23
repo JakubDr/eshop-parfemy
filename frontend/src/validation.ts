@@ -124,6 +124,9 @@ export function chybaPsc(hodnota: string, zeme: string): string | null {
   if (!/^[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*$/.test(kodPsc)) {
     return "PSČ pro tuto zemi může obsahovat jen číslice, písmena a spojovníky mezi nimi.";
   }
+  if (kod === "PL" && !/^[0-9]{2}-[0-9]{3}$/.test(kodPsc)) return "Zadejte polské PSČ ve tvaru 00-000.";
+  if (kod === "DE" && !/^[0-9]{5}$/.test(kodPsc)) return "PSČ pro DE musí mít přesně 5 číslic.";
+  if (kod === "AT" && !/^[0-9]{4}$/.test(kodPsc)) return "PSČ pro AT musí mít přesně 4 číslice.";
   return null;
 }
 
@@ -241,6 +244,8 @@ export function chybyZAdresy(err: unknown): ChybyPoli | null {
   for (const [klic, text] of Object.entries(vse)) {
     const nas = ADRESA_KLICE[klic];
     if (nas) vysledek[nas] = text;
+    else if (["jmeno", "prijmeni", "telefon", "email"].includes(klic))
+      vysledek[klic] = klic === "email" ? "Zadejte platnou e-mailovou adresu." : text;
     else if (klic === "") vysledek[""] = text;
   }
   return vysledek;

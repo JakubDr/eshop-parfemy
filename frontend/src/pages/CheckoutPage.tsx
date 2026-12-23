@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError, czk, createOrder, fetchMyOrder, fetchMyOrders, fetchShipping, novyIdempotencyKlic } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
+import { KontaktniPole, overKontakt, Vydejna } from "../components/CheckoutFields";
+import type { KontaktNakupu } from "../types";
 import { odhadDodani } from "../cz";
 import { LoadingBox } from "../components/Status";
 import ProductImage from "../components/ProductImage";
@@ -39,7 +41,14 @@ type KrokId = (typeof KROKY)[number]["id"];
  * (po chybě či výpadku sítě) vrátí tutéž objednávku, ne duplikát.
  */
 export default function CheckoutPage() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const host = status === "anon";
+  const [kontakt, setKontakt] = useState<KontaktNakupu>({
+    jmeno: user?.jmeno ?? "", prijmeni: user?.prijmeni ?? "",
+    telefon: user?.telefon ?? "", email: user?.email ?? "",
+  });
+  const [vyzvednuti, setVyzvednuti] = useState(false);
+  const [mistoId, setMistoId] = useState("");
   const { cart, loading, busy, clear } = useCart();
   const navigate = useNavigate();
 
@@ -58,7 +67,7 @@ export default function CheckoutPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [platbaZmenena, setPlatbaZmenena] = useState<string | null>(null);
-  const [fokusPole, setFokusPole] = useState<AdresaPole | null>(null);
+  const [fokusPole, setFokusPole] = useState<string | null>(null);
 
   const klic = useMemo(() => novyIdempotencyKlic(), []);
   const nadpisRef = useRef<HTMLHeadingElement | null>(null);
@@ -83,7 +92,7 @@ export default function CheckoutPage() {
       const [posledni] = await fetchMyOrders(signal);
       if (!posledni || signal.aborted || adresaUpravena.current) return;
       const o = await fetchMyOrder(posledni.objednavka_id, signal);
-      if (signal.aborted || adresaUpravena.current) return;
+      if (signal.aborted || o.misto || adresaUpravena.current) return;
       setAdresa({
         ulice: o.dorucovaci_ulice, mesto: o.dorucovaci_mesto,
         psc: o.dorucovaci_psc, zeme: o.dorucovaci_zeme,
@@ -105,7 +114,7 @@ export default function CheckoutPage() {
   // Návrat na krok 2 po chybě z backendu – fokus na první chybné pole.
   useEffect(() => {
     if (krok === 2 && fokusPole) {
-      refs.current[fokusPole]?.focus();
+      document.getElementById("co-" + fokusPole)?.focus();
       setFokusPole(null);
     }
   }, [krok, fokusPole]);
@@ -114,7 +123,6 @@ export default function CheckoutPage() {
     try {
       const res = await fetchShipping(signal);
       setShipping(res);
-      if (res.length > 0) setDopravaId((cur) => cur ?? res[0].doprava_id);
     } catch (e) {
       if (signal.aborted) return; // odchozí stránka – nejde o chybu uživatele
       setShippingError(
@@ -123,17 +131,6 @@ export default function CheckoutPage() {
     }
   }
 
-  if (status !== "authed") {
-    return (
-      <div className="gate">
-        <h1>Dokončení nákupu</h1>
-        <p>Než dokončíte nákup, musíte se přihlásit.</p>
-        <Link to="/prihlaseni" state={{ z: "/checkout" }} className="btn btn--gold">
-          Přihlásit se
-        </Link>
-      </div>
-    );
-  }
 
   if (loading && cart.polozky.length === 0) return <LoadingBox text="Připravuji dokončení nákupu…" />;
 
@@ -149,7 +146,10 @@ export default function CheckoutPage() {
     );
   }
 
-  const doprava = shipping?.find((s) => s.doprava_id === dopravaId);
+  const moznosti = shipping?.filter(s => Boolean(s.mista.length) === vyzvednuti);
+  const doprava = moznosti?.find(s => s.doprava_id === dopravaId) ?? moznosti?.[0];
+  const misto = doprava?.mista.find(m => m.id === mistoId);
+  const cil = misto ? { ...misto, zeme: "CZ" } : adresa;
   const celkem = doprava ? cart.celkem_s_dopravou?.[doprava.doprava_id] : undefined;
   const dobirkaPodporovana = doprava?.dobirka ?? false;
   const zasobaZmenena = cart.polozky.filter((p) => p.pocet > p.skladem);
@@ -176,8 +176,14 @@ export default function CheckoutPage() {
 
   /** Ověří adresu. Vrací chyby nebo null; fokusuje první chybné pole (pokud fokusAno). */
   const overeniAdresa = (fokusAno = true): ChybyPoli | null => {
-    const vysledek = validujAdresu(adresa);
+    const kontaktChyby = overKontakt(kontakt, vyzvednuti);
+    const vysledek = { ...kontaktChyby, ...(vyzvednuti ? {} : validujAdresu(adresa)) };
     setChyby(vysledek);
+    const pole = Object.keys(kontaktChyby)[0];
+    if (pole) {
+      if (fokusAno) document.getElementById("co-" + pole)?.focus();
+      return vysledek;
+    }
     const prvni = ADRESA_PORADI.find((pole) => vysledek[pole]);
     if (prvni) {
       if (fokusAno) refs.current[prvni]?.focus();
@@ -188,7 +194,13 @@ export default function CheckoutPage() {
 
   const vyberDopravu = (s: ShippingMethod) => {
     setDopravaId(s.doprava_id);
-    if (!s.dobirka && platba === "dobirka") {
+    setOverenyMax(3);
+    setMistoId("");
+    setSubmitError(null);
+    if (platba === "hotovost" && !s.nazev.toLowerCase().includes("osobní odběr")) {
+      setPlatba("platebni_karta");
+      setPlatbaZmenena("Hotovost lze zvolit jen při osobním odběru. Vybrali jsme platbu kartou.");
+    } else if (!s.dobirka && platba === "dobirka") {
       setPlatba("platebni_karta");
       setPlatbaZmenena(
         "Zvolený způsob dopravy neumožňuje dobírku – platbu jsme přepnuli na platební kartu. Změnit ji můžete níže."
@@ -202,6 +214,10 @@ export default function CheckoutPage() {
     e.preventDefault();
     setSubmitError(null);
     if (krok === 1) {
+      if (host && cart.pocet_polozek > 10) {
+        setSubmitError("Bez registrace lze koupit nejvýše 10 kusů. Upravte košík nebo se přihlaste.");
+        return;
+      }
       if (zasobaZmenena.length > 0) {
         setSubmitError(
           "Některé zboží má mezitím menší zásobu, než máte v košíku. Počty upravte v košíku, jinak objednávku nepošleme."
@@ -216,7 +232,12 @@ export default function CheckoutPage() {
       return;
     }
     if (krok === 3) {
-      if (dopravaId === null || celkem === undefined) {
+      if (vyzvednuti && !misto) {
+        setSubmitError("Vyberte prosím konkrétní místo vyzvednutí.");
+        document.getElementById("co-vydejna")?.focus();
+        return;
+      }
+      if (!doprava || celkem === undefined || (vyzvednuti && !misto)) {
         setSubmitError("Vyberte prosím způsob dopravy, ať můžeme spočítat celkovou částku.");
         return;
       }
@@ -234,7 +255,7 @@ export default function CheckoutPage() {
       setFokusPole(ADRESA_PORADI.find((pole) => vysledek[pole]) ?? "ulice");
       return;
     }
-    if (dopravaId === null || celkem === undefined) {
+    if (!doprava || celkem === undefined || (vyzvednuti && !misto)) {
       setSubmitError("Vyberte prosím způsob dopravy.");
       setKrok(3);
       return;
@@ -248,17 +269,19 @@ export default function CheckoutPage() {
     setSubmitting(true);
     try {
       const detail = await createOrder({
-        dorucovaci_ulice: adresa.ulice.trim(),
-        dorucovaci_mesto: adresa.mesto.trim(),
-        dorucovaci_psc: adresa.psc.trim(),
-        dorucovaci_zeme: adresa.zeme.trim().toUpperCase() || "CZ",
-        doprava_id: dopravaId,
+        kontakt: { ...kontakt, email: kontakt.email.trim(), telefon: kontakt.telefon?.trim() || null },
+        misto_id: misto?.id,
+        dorucovaci_ulice: cil.ulice.trim(),
+        dorucovaci_mesto: cil.mesto.trim(),
+        dorucovaci_psc: cil.psc.trim(),
+        dorucovaci_zeme: cil.zeme.trim().toUpperCase(),
+        doprava_id: doprava.doprava_id,
         platba_metoda: platba,
         idempotency_klic: klic,
         poznamka: poznamka.trim() || null,
-      });
+      }, host);
       clear();
-      navigate(`/objednavka/${detail.objednavka_id}`, { state: { cerstve: true } });
+      navigate(`${host ? "/host" : ""}/objednavka/${detail.objednavka_id}`, { state: { cerstve: true } });
     } catch (err) {
       // Hodnoty zůstávají ve formuláři – uživatel opraví jen chybné pole.
       if (err instanceof ApiError && err.status === 422) {
@@ -269,7 +292,7 @@ export default function CheckoutPage() {
             setChyby(pole);
             setSubmitError(obecna ?? null);
             setKrok(2);
-            setFokusPole(ADRESA_PORADI.find((p) => pole[p]) ?? "ulice");
+            setFokusPole(Object.keys(pole)[0]);
           } else {
             setSubmitError(obecna ?? "Zkontrolujte prosím zadaná data ve formuláři.");
           }
@@ -375,15 +398,19 @@ export default function CheckoutPage() {
             <strong>{czk.format(cart.celkem_cena)}</strong>
           </p>
           <p className="checkout__fine">
-            Dopravu zvolíte ve třetím kroku. Její cenu připočteme k ceně zboží.
+            Konkrétní dopravu zvolíte ve třetím kroku. Její cenu připočteme k ceně zboží.
           </p>
           <div className="gate__actions">
             <Link to="/kosik" className="btn btn--ghost">
               ← Upravit košík
             </Link>
             <button type="button" className="btn btn--gold" onClick={pokracovat}>
-              Pokračovat k dodacím údajům
+              {host ? "Pokračovat bez registrace" : "Pokračovat k dodacím údajům"}
             </button>
+            {host && <>
+              <Link to="/prihlaseni" state={{ z: "/checkout" }} className="btn btn--ghost">Přihlásit se</Link>
+              <Link to="/registrace" state={{ z: "/checkout" }} className="btn btn--ghost">Vytvořit účet</Link>
+            </>}
           </div>
         </section>
       ) : (
@@ -394,6 +421,22 @@ export default function CheckoutPage() {
                 <h2 ref={nadpisRef} className="checkout__nadpis" id="co-krok2" tabIndex={-1}>
                   Dodací údaje
                 </h2>
+                <div className="gate__actions">
+                  {[false, true].map(v => <button key={String(v)} type="button" aria-pressed={v === vyzvednuti}
+                    className={v === vyzvednuti ? "btn btn--gold" : "btn btn--ghost"}
+                    onClick={() => {
+                      if (v === vyzvednuti) return;
+                      setVyzvednuti(v);
+                      setMistoId("");
+                      setChyby({});
+                      const prvni = shipping?.find(s => Boolean(s.mista.length) === v);
+                      if (prvni) vyberDopravu(prvni);
+                      setOverenyMax(2);
+                    }}>{v ? "Výdejní místo nebo box" : "Na adresu"}</button>)}
+                </div>
+                <KontaktniPole hodnoty={kontakt} nastav={k => { setKontakt(k); setOverenyMax(2); }}
+                  chyby={chyby} vyzvednuti={vyzvednuti} />
+                {vyzvednuti ? <p className="fs__note">Konkrétní místo vyberete v dalším kroku.</p> : <>
                 {predvyplneno && <p className="fs__note" role="status">
                   Adresu z poslední objednávky můžete upravit.
                 </p>}
@@ -502,6 +545,7 @@ export default function CheckoutPage() {
                     </small>
                   )}
                 </label>
+                </>}
                 <label className="field" htmlFor="co-poznamka">
                   <span>Poznámka (volitelné)</span>
                   <textarea
@@ -542,16 +586,16 @@ export default function CheckoutPage() {
                   <legend className="fs__legend">Doprava</legend>
                   {shipping ? (
                     <div className="ship">
-                      {shipping.map((s) => (
+                      {moznosti?.map((s) => (
                         <label
-                          className={`ship__opt ${dopravaId === s.doprava_id ? "is-active" : ""}`}
+                          className={`ship__opt ${doprava?.doprava_id === s.doprava_id ? "is-active" : ""}`}
                           key={s.doprava_id}
                         >
                           <input
                             type="radio"
                             name="doprava"
                             value={s.doprava_id}
-                            checked={dopravaId === s.doprava_id}
+                            checked={doprava?.doprava_id === s.doprava_id}
                             onChange={() => vyberDopravu(s)}
                           />
                           <span className="ship__body">
@@ -569,6 +613,8 @@ export default function CheckoutPage() {
                   ) : null}
                 </fieldset>
 
+                {vyzvednuti && doprava && <Vydejna key={doprava.doprava_id}
+                  mista={doprava.mista} vybrano={misto} zvol={id => { setMistoId(id); setSubmitError(null); }} />}
                 <fieldset className="fs__skupina">
                   <legend className="fs__legend">Platba</legend>
                   {platbaZmenena ? (
@@ -578,6 +624,7 @@ export default function CheckoutPage() {
                   ) : null}
                   <div className="pay">
                     {PLATBY.map((m) => {
+                      if (m === "hotovost" && !doprava?.nazev.toLowerCase().includes("osobní odběr")) return null;
                       const nepodporovana = m === "dobirka" && !dobirkaPodporovana;
                       return (
                         <label
@@ -608,7 +655,7 @@ export default function CheckoutPage() {
                     })}
                   </div>
                   <p className="fs__note">
-                    Ve školním demu pouze evidujeme zvolenou metodu platby. Nic nehradíte.
+                    {doprava?.demo_platby && platba === "platebni_karta" ? "Na potvrzení objednávky můžete po dobu 30 minut simulovat platbu kartou." : "Pouze evidujeme zvolenou metodu platby."} Nic nehradíte.
                   </p>
                 </fieldset>
 
@@ -645,11 +692,13 @@ export default function CheckoutPage() {
                 </p>
                 <h3 className="co-blok">Kam zboží doručíme</h3>
                 <p className="order__addr">
-                  {adresa.ulice.trim()}
+                  {kontakt.jmeno} {kontakt.prijmeni} · {kontakt.email} {kontakt.telefon}<br />
+                  {misto && <strong>{misto.nazev}<br /></strong>}
+                  {cil.ulice.trim()}
                   <br />
-                  {adresa.psc.trim()} {adresa.mesto.trim()}
+                  {cil.psc.trim()} {cil.mesto.trim()}
                   <br />
-                  {adresa.zeme.trim().toUpperCase()}
+                  {cil.zeme.trim().toUpperCase()}
                 </p>
                 {poznamka.trim() ? (
                   <p className="order__muted">Poznámka: {poznamka.trim()}</p>
@@ -664,11 +713,11 @@ export default function CheckoutPage() {
                 <h3 className="co-blok">Platba</h3>
                 <p className="order__muted">
                   {METODA_PLATBY_LABEL[platba]} – {PLATBY_POPIS[platba]}
+                  {doprava?.demo_platby && platba === "platebni_karta" && " Simulace je dostupná 30 minut po objednání."}
                 </p>
 
                 <p className="checkout__fine">
-                  Košík se vyprázdní po vytvoření objednávky. Při výpadku spojení zkontrolujte
-                  historii nákupů.
+                  Košík se vyprázdní po vytvoření objednávky. Při výpadku spojení můžete odeslání na této stránce zopakovat.
                 </p>
 
                 <div className="gate__actions">

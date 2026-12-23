@@ -11,22 +11,6 @@ export default function CartPage() {
   const { cart, loading, busy, error, setQty, removeItem } = useCart();
   const navigate = useNavigate();
 
-  if (status !== "authed") {
-    return (
-      <div className="gate">
-        <h1>Košík</h1>
-        <p>Pro uložení zboží do košíku se prosím přihlaste nebo zaregistrujte.</p>
-        <div className="gate__actions">
-          <Link to="/prihlaseni" state={{ z: "/kosik" }} className="btn btn--gold">
-            Přihlásit se
-          </Link>
-          <Link to="/registrace" state={{ z: "/kosik" }} className="btn btn--ghost">
-            Vytvořit účet
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   if (loading && cart.polozky.length === 0) return <LoadingBox text="Načítám košík…" />;
 
@@ -35,7 +19,7 @@ export default function CartPage() {
       <div className="page-head">
         <div>
           <h1>Košík</h1>
-          <p>Zboží v košíku je uloženo k vašemu účtu – zůstane v něm i po odhlášení.</p>
+          <p>{status === "authed" ? "Košík se ukládá k Vašemu účtu." : "Bez registrace můžete koupit až 10 kusů. Košík v tomto prohlížeči vydrží až 7 dní."}</p>
         </div>
       </div>
 
@@ -138,7 +122,7 @@ export default function CartPage() {
               <span>Zboží celkem</span>
               <strong>{czk.format(cart.celkem_cena)}</strong>
             </p>
-            <button type="button" className="btn btn--gold btn--block" onClick={() => navigate("/checkout")}>
+            <button type="button" className="btn btn--gold btn--block" disabled={busy || loading} onClick={() => navigate("/checkout")}>
               Dokončit nákup
             </button>
             <Link to="/" className="btn btn--ghost btn--block">
