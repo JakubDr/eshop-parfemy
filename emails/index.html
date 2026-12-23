@@ -28,7 +28,7 @@
   .karta h2 { margin: 0 0 2px; font-size: 1.05rem; }
   .predmet { color: var(--text-dim); font-size: 0.85rem; margin: 0 0 14px; }
   .predmet b { color: var(--gold-bright); font-weight: 600; }
-  .frame-obalka { margin: 0 auto; transition: width 0.2s; }
+  .frame-obalka { margin: 0 auto; transition: width 0.2s; max-width: 100%; }
   iframe { width: 100%; border: 0; display: block; background: #0d0d0f; border-radius: 8px; }
   details { margin-top: 14px; }
   summary { cursor: pointer; color: var(--gold-bright); font-size: 0.9rem; }
@@ -245,6 +245,12 @@ document.getElementById("btn-utok").addEventListener("click", () => {
     : "Zkusmo vložit „nebezpečnou“ poznámku";
   build();
 });
+// Ať náhled sedí i v úzkém okně – na mobilním rozlišení rovnou ukážeme 390 px.
+if (window.innerWidth < 640) {
+  sirka = 390;
+  document.getElementById("btn-600").classList.remove("is-aktivni");
+  document.getElementById("btn-390").classList.add("is-aktivni");
+}
 build();
 </script>
 </body>
