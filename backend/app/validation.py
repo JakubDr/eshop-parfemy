@@ -157,13 +157,15 @@ def chyba_adresni_radek(hodnota: str | None, label: str) -> str | None:
     """
     v = normalizuj_mezery(hodnota)
     if not v:
-        return f"Zadejte {label.lower()}."
+        return "Zadejte ulici a číslo popisné."
     if len(v) > 120:
         return f"{label} může mít nejvýše 120 znaků."
     if any(unicodedata.category(c) in {"Cc", "Cf"} for c in v):
         return f"{label} obsahuje neviditelné řídicí znaky."
     if not any(c.isalnum() for c in v):
         return f"{label} musí obsahovat alespoň jedno písmeno nebo číslici."
+    if not re.search(r"[0-9]", v):
+        return "Doplňte číslo domu."
     return None
 
 

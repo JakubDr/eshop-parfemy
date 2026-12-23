@@ -73,7 +73,7 @@ test("prázdná povinná pole adrese – 3 chyby + fokus na první", async ({ pa
   const sber = sber_chyb(page);
   await na_krok2(page, request, "adresa-prazdna");
   await page.getByRole("button", { name: "Pokračovat na dopravu" }).click();
-  await expect.poll(() => textPole(page, "co-ulice-popis"), { timeout: 8_000 }).toBe("Zadejte ulice a číslo popisné.");
+  await expect.poll(() => textPole(page, "co-ulice-popis"), { timeout: 8_000 }).toBe("Zadejte ulici a číslo popisné.");
   await expect.poll(() => textPole(page, "co-mesto-popis"), { timeout: 8_000 }).toBe("Zadejte město.");
   await expect.poll(() => textPole(page, "co-psc-popis"), { timeout: 8_000 }).toBe("Zadejte poštovní směrovací číslo.");
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("co-ulice");
@@ -86,7 +86,7 @@ test("pouze mezery v adrese se počítají jako prázdné", async ({ page, reque
   await na_krok2(page, request, "adresa-mezery");
   await vypln_adresu(page, { ulice: "   ", mesto: "   ", psc: "   " });
   await page.getByRole("button", { name: "Pokračovat na dopravu" }).click();
-  await expect.poll(() => textPole(page, "co-ulice-popis"), { timeout: 8_000 }).toBe("Zadejte ulice a číslo popisné.");
+  await expect.poll(() => textPole(page, "co-ulice-popis"), { timeout: 8_000 }).toBe("Zadejte ulici a číslo popisné.");
   await expect.poll(() => textPole(page, "co-mesto-popis"), { timeout: 8_000 }).toBe("Zadejte město.");
   sber.overeni();
 });

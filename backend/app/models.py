@@ -16,6 +16,7 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
+    JSON,
     Date,
     DateTime,
     Enum,
@@ -191,7 +192,16 @@ class Parfem(Base):
     polozky: Mapped[list["PolozkaObjednavky"]] = relationship(back_populates="parfem")
 
 
+class KosikHosta(Base):
+    __tablename__ = "kosik_hosta"
+
+    otisk: Mapped[str] = mapped_column(String(64), primary_key=True)
+    obsah: Mapped[dict[str, int]] = mapped_column(JSON)
+    platnost: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class Objednavka(Base):
+    nakup: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True))
     __tablename__ = "objednavka"
 
     objednavka_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
+    demo_payments: bool = False
     db_host: str = "db"            # v Docker síti má MySQL service jméno `db`
     db_port: int = 3306            # Interní port kontejneru (ne hostitelský 3307!)
     db_name: str = "eshop_parfemy"

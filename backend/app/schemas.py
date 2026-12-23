@@ -69,6 +69,8 @@ class ShippingMethod(BaseModel):
     """Způsoby dopravy z DB (tabulka `zpusob_dopravy`). Checkout si z nich
     klient vybírá `doprava_id`; CENU vždy drží backend, klient ji neposílá."""
 
+    mista: list[dict] = []
+    demo_platby: bool = False
     doprava_id: int
     nazev: str
     cena: float
@@ -253,6 +255,10 @@ class CartOut(BaseModel):
 # ============================================================================
 
 
+class KontaktNakupu(Kontakt):
+    email: EmailStr = Field(max_length=120)
+
+
 class OrderCreateRequest(BaseModel):
     """Checkout. Ceny ani celková částka zde NIKDY nejsou – počítá je backend.
 
@@ -262,6 +268,8 @@ class OrderCreateRequest(BaseModel):
     před `dorucovaci_psc`, aby validátor PSČ znal cílovou zemi.
     """
 
+    kontakt: KontaktNakupu | None = None
+    misto_id: str | None = Field(None, max_length=32)
     dorucovaci_ulice: str = Field(min_length=1, max_length=120)
     dorucovaci_mesto: str = Field(min_length=2, max_length=80)
     dorucovaci_zeme: str = Field("CZ", pattern=r"^[A-Z]{2}$")
@@ -351,6 +359,11 @@ class OrderItemOut(BaseModel):
 
 
 class OrderDetail(BaseModel):
+    host: bool = False
+    kontakt: dict | None = None
+    misto: dict | None = None
+    simulace: bool = False
+    lze_simulovat: bool = False
     objednavka_id: int
     zakaznik_id: int
     stav: StavObjednavky

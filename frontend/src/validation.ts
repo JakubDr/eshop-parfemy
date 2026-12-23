@@ -130,10 +130,11 @@ export function chybaPsc(hodnota: string, zeme: string): string | null {
 /** Ulice / adresní řádek (max 120) – obce bez ulice i čísla jako 125/7 jsou legitimní. */
 export function chybaAdresniRadek(hodnota: string, label: string): string | null {
   const v = normalizujMezery(hodnota);
-  if (!v) return `Zadejte ${label.toLowerCase()}.`;
+  if (!v) return "Zadejte ulici a číslo popisné.";
   if (/[\p{Cc}\p{Cf}]/u.test(v)) return "Odstraňte neviditelné řídicí znaky.";
   if (Array.from(v).length > 120) return `${label} může mít nejvýše 120 znaků.`;
   if (!/[\p{L}\p{N}]/u.test(v)) return `${label} musí obsahovat alespoň jedno písmeno nebo číslici.`;
+  if (!/[0-9]/.test(v)) return "Doplňte číslo domu.";
   return null;
 }
 
