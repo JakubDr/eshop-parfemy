@@ -121,6 +121,7 @@ def test_spravce(client, session, zakaznik, admin, druhy_zakaznik, posta):
 
 def test_vypnuto(client, session, admin, zakaznik, monkeypatch):
     monkeypatch.setattr(get_settings(), "mail_mode", "disabled")
+    assert client.get("/api/auth/recovery").json() == {"dostupna": False}
     r = client.post(ZADOST, json=dict(email=zakaznik["email"]))
     assert "neposílají" in r.json()["detail"]
     url = f"/api/admin/customers/{zakaznik['zakaznik_id']}/reset-password"

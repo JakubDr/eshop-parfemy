@@ -232,6 +232,10 @@ export function obnovHeslo(body: NoveHeslo & { kod: string }) {
   return requestJson<void>("/api/auth/reset-password", { method: "POST", body });
 }
 
+export function dostupnostObnovy(signal: AbortSignal) {
+  return requestJson<{ dostupna: boolean }>("/api/auth/recovery", { signal });
+}
+
 export function pozadejOObnovu(email: string) {
   return requestJson<{ detail: string }>("/api/auth/forgot-password", { method: "POST", body: { email } });
 }

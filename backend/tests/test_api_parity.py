@@ -17,6 +17,7 @@ VOLANI = [
     ("post", "/api/auth/register"),
     ("post", "/api/auth/login"),
     ("post", "/api/auth/password"),
+    ("get", "/api/auth/recovery"),
     ("post", "/api/auth/forgot-password"),
     ("post", "/api/auth/reset-password"),
     ("post", "/api/admin/customers/{zakaznik_id}/reset-password"),

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ApiError, obnovHeslo, obnovPristup, pozadejOObnovu, zmenHeslo } from "../api";
+import { ApiError, dostupnostObnovy, obnovHeslo, obnovPristup, pozadejOObnovu, zmenHeslo } from "../api";
 import { useAuth } from "../auth";
 import { chybaEmail, chybyHeslo, type ChybyPoli } from "../validation";
 
@@ -101,23 +101,42 @@ export function HesloForm({ kod }: { kod?: string }) {
   );
 }
 
+function useOmezeniObnovy() {
+  const [zprava, nastav] = useState("Ověřujeme dostupnost obnovy hesla…");
+  useEffect(() => {
+    const controller = new AbortController();
+    dostupnostObnovy(controller.signal).then(({ dostupna }) => {
+      if (!controller.signal.aborted) nastav(dostupna ? "" :
+        "Ve školním demu je odesílání e-mailů vypnuté. Zapomenuté heslo proto nelze obnovit ani přes správce.");
+    }).catch(() => {
+      if (!controller.signal.aborted) nastav("Dostupnost obnovy se nepodařilo ověřit. Zkuste to prosím později.");
+    });
+    return () => controller.abort();
+  }, []);
+  return zprava;
+}
+
 export function NastavitHeslo() {
+  const omezeni = useOmezeniObnovy();
   const [kod] = useState(vstup);
   useEffect(() => { vstup = ""; }, []);
   return (
     <div className="auth">
       <div className="auth__card">
         <h1 className="auth__title">Nové heslo</h1>
-        {/^[a-zA-Z0-9_-]{43}$/.test(kod) ? <HesloForm kod={kod} /> : (
+        {omezeni ? <p className="auth__sub" role="status">{omezeni}</p> :
+          /^[a-zA-Z0-9_-]{43}$/.test(kod) ? <HesloForm kod={kod} /> : (
           <p className="auth__sub">Odkaz chybí nebo je neúplný. Otevřete jej znovu z e-mailu.</p>
         )}
-        <Link className="security-link" to="/zapomenute-heslo">Požádat o nový odkaz</Link>
+        {omezeni ? <Link className="security-link" to="/prihlaseni">Zpět k přihlášení</Link> :
+          <Link className="security-link" to="/zapomenute-heslo">Požádat o nový odkaz</Link>}
       </div>
     </div>
   );
 }
 
 export function ZapomenuteHeslo() {
+  const omezeni = useOmezeniObnovy();
   const [chyba, setChyba] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -145,9 +164,9 @@ export function ZapomenuteHeslo() {
     <div className="auth">
       <div className="auth__card">
         <h1 className="auth__title">Obnova hesla</h1>
-        <p className="auth__sub">Zadejte e-mail svého zákaznického účtu. Jednorázový odkaz platí 30 minut.</p>
-        {info ? <p className="auth__info" role="status">{info}</p> : (
+        {omezeni ? <p className="auth__sub" role="status">{omezeni}</p> : info ? <p className="auth__info" role="status">{info}</p> : (
           <form onSubmit={posli} method="post" noValidate>
+            <p className="auth__sub">Zadejte e-mail svého zákaznického účtu. Jednorázový odkaz platí 30 minut.</p>
             <label className={`field ${chyba ? "field--invalid" : ""}`} htmlFor="obnova-email">
               <span>E-mail</span>
               <input id="obnova-email" name="email" type="email" autoComplete="email" required
@@ -166,6 +185,7 @@ export function ZapomenuteHeslo() {
 }
 
 export function ObnovaSpravcem({ id }: { id: number }) {
+  const omezeni = useOmezeniObnovy();
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
   const [chyby, setChyby] = useState<ChybyPoli>({});
@@ -199,7 +219,7 @@ export function ObnovaSpravcem({ id }: { id: number }) {
       if (!e.currentTarget.open) e.currentTarget.querySelector("form")?.reset();
     }}>
       <summary>Obnovit přístup k účtu</summary>
-      {info ? <p role="status" className="auth__info">{info}</p> : (
+      {omezeni ? <p className="auth__sub" role="status">{omezeni}</p> : info ? <p role="status" className="auth__info">{info}</p> : (
         <form className="security-form" method="post" onSubmit={posli} noValidate>
           <p className="auth__sub">Odkaz je určen pouze pro e-mail zákaznického účtu. Heslo si zákazník nastaví sám.</p>
           <Pole jmeno="soucasne" popis="Vaše heslo správce" chyba={chyby.soucasne} />

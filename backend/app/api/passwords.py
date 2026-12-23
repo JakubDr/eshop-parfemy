@@ -81,6 +81,11 @@ def zmena(data: Zmena, user: Uzivatel = Depends(get_current_user), db: Session =
     _uloz(db, user, data.nove)
 
 
+@router.get("/auth/recovery")
+def dostupnost_obnovy() -> dict[str, bool]:
+    return {"dostupna": get_settings().mail_mode != "disabled"}
+
+
 @router.post("/auth/forgot-password", status_code=202)
 def zadost(data: Zadost, request: Request, db: Session = Depends(get_db)):
     email = data.email.strip().lower()
@@ -100,7 +105,7 @@ def zadost(data: Zadost, request: Request, db: Session = Depends(get_db)):
     return {"detail": (
         "Pokud máte aktivní zákaznický účet, zkontrolujte svou e-mailovou schránku."
         if rezim == "smtp" else
-        "V tomto školním demu se odkazy e-mailem neposílají. Obraťte se na správce."
+        "V tomto školním demu se odkazy e-mailem neposílají. Zapomenuté heslo proto nelze obnovit."
     )}
 
 
