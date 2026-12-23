@@ -80,6 +80,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from .api import guest
+
+app.include_router(guest.router, prefix="/api")
 app.include_router(health.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
 app.include_router(meta.router, prefix="/api")

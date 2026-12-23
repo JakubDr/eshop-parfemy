@@ -81,7 +81,8 @@ POCATECNI_ZASOBY = {1: 1, 2: 5, 3: 10}  # parfem_id -> počáteční zásoba
 def kc_session():
     """Vlastní dočasná DB s Guardem – syntetická data, nic reálného."""
     url = make_url(os.environ["TEST_MYSQL_URL"])
-    if not (url.database or "").startswith("qa_v140"):
+    if (url.host != "127.0.0.1" or url.port != 13306 or url.query
+            or not (url.database or "").startswith("qa_v140_")):
         pytest.fail(
             "TEST_MYSQL_URL musí mířit na izolovanou QA databanci qa_v140* – "
             "jiné cíle test nesmí zasáhnout."
@@ -465,3 +466,57 @@ def test_sekvenni_dvojite_storno_druhe_odmitnuto(kc_session):
         assert platba.stav == StavPlatby.odmitnuta
     finally:
         s.close()
+
+
+
+@pytest.mark.parametrize("storno", [False, True])
+def test_soubeh_simulace(kc_session, monkeypatch, storno):
+    from concurrent.futures import ThreadPoolExecutor
+    from app.config import get_settings
+    from app.api.orders import Pokus, simulace
+
+    monkeypatch.setattr(get_settings(), "demo_payments", True)
+    Session = kc_session
+    _pridej_do_kosiku(Session, 1, 2, 1)
+    _, oid = _checkout(Session, 1, _payload())
+    assert oid
+    with Session() as s:
+        o = s.get(Objednavka, oid)
+        pokus = Pokus(vysledek="uspech", historie_id=o.historie[-1].historie_id)
+        with pytest.raises(HTTPException) as exc:
+            simulace(oid, pokus, s.get(Uzivatel, 2), s)
+        assert exc.value.status_code == 404
+
+    barrier = threading.Barrier(2)
+
+    def send(cancel):
+        with Session() as s:
+            user = s.get(Uzivatel, 4 if cancel else 1)
+            barrier.wait(5)
+            try:
+                if cancel:
+                    update_status(oid, StatusUpdateRequest(stav=StavObjednavky.stornovana), user, s)
+                else:
+                    simulace(oid, pokus, user, s)
+                return 200
+            except HTTPException as exc:
+                return exc.status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        codes = sorted(pool.map(send, [False, storno]))
+    with Session() as s:
+        o = s.get(Objednavka, oid)
+        if storno:
+            assert codes in ([200, 200], [200, 409])
+            assert o.stav == StavObjednavky.stornovana
+            assert o.platba.stav == (StavPlatby.vracena if codes == [200, 200] else StavPlatby.odmitnuta)
+            assert _sklad(Session, 2) == 5
+            with pytest.raises(HTTPException) as exc:
+                simulace(oid, pokus, s.get(Uzivatel, 1), s)
+            assert exc.value.status_code == 409
+        else:
+            assert codes == [200, 409]
+            assert len(o.historie) == 2
+            assert o.platba.stav == StavPlatby.zaplacena
+            assert o.platba.transakce.startswith("DEMO-")
+            assert _sklad(Session, 2) == 4

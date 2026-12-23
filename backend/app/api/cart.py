@@ -37,7 +37,7 @@ def _cas_now() -> datetime:
 
 def _najdi_kosik(db: Session, user: Uzivatel) -> Kosik | None:
     return db.execute(
-        select(Kosik).where(Kosik.uzivatel_id == user.uzivatel_id)
+        select(Kosik).where(Kosik.uzivatel_id == user.uzivatel_id).with_for_update()
     ).scalar_one_or_none()
 
 
@@ -84,6 +84,10 @@ def _kosik_out(db: Session, kosik: Kosik) -> CartOut:
         .order_by(PolozkaKosiku.polozka_kosiku_id)
     ).all()
 
+    return souhrn(db, radky)
+
+
+def souhrn(db: Session, radky) -> CartOut:
     if not radky:
         return CartOut(polozky=[], pocet_polozek=0, celkem_cena=0.0)
 
@@ -149,7 +153,7 @@ def pridej_polozku(
     existujici = db.execute(
         select(PolozkaKosiku)
         .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
-        .where(PolozkaKosiku.parfem_id == payload.parfem_id)
+        .where(PolozkaKosiku.parfem_id == payload.parfem_id).with_for_update()
     ).scalar_one_or_none()
     novy_pocet = (existujici.pocet if existujici else 0) + payload.pocet
     if novy_pocet > parfem.skladem:
@@ -202,7 +206,7 @@ def zmen_pocet(
     polozka = db.execute(
         select(PolozkaKosiku)
         .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
-        .where(PolozkaKosiku.parfem_id == parfem_id)
+        .where(PolozkaKosiku.parfem_id == parfem_id).with_for_update()
     ).scalar_one_or_none()
     if polozka is None:
         raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáte.")
@@ -235,7 +239,7 @@ def odeber_polozku(
     polozka = db.execute(
         select(PolozkaKosiku)
         .where(PolozkaKosiku.kosik_id == kosik.kosik_id)
-        .where(PolozkaKosiku.parfem_id == parfem_id)
+        .where(PolozkaKosiku.parfem_id == parfem_id).with_for_update()
     ).scalar_one_or_none()
     if polozka is None:
         raise HTTPException(status_code=404, detail="Tento parfém v košíku nemáte.")

@@ -12,6 +12,15 @@ Pravidla (hlídána výhradně zde na backendu):
   neumí (unit testy proto nemohou ověřit chování při reálném závodění –
   pokryto alespoň sériově + integračními testy).
 """
+from datetime import datetime, timedelta
+from secrets import compare_digest, token_hex
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+from fastapi import Request
+from ..config import get_settings
+from ..delivery import pobocky
+from . import guest
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -34,6 +43,7 @@ from ..models import (
     StavPlatby,
     TypPohybu,
     Uzivatel,
+    Zakaznik,
     Znacka,
     ZpusobDopravy,
 )
@@ -119,7 +129,14 @@ def _detail(db: Session, o: Objednavka) -> OrderDetail:
         for h in o.historie
     ]
 
+    nakup = o.nakup or {}
     return OrderDetail(
+        host="pristup" in nakup,
+        misto=nakup.get("misto"),
+        kontakt=nakup.get("kontakt"),
+        simulace=nakup.get("simulace", False),
+        lze_simulovat=bool(nakup.get("simulace") and get_settings().demo_payments
+                           and o.stav == StavObjednavky.nova and not po_lhute(o)),
         objednavka_id=o.objednavka_id,
         zakaznik_id=o.zakaznik_id,
         stav=o.stav,
@@ -178,13 +195,82 @@ def checkout(
     if not polozky:
         raise HTTPException(status_code=409, detail="Košík je prázdný – přidejte prosím zboží.")
 
+    return vytvor(db, payload, response, polozky, kosik, user, vlastni_objednavka)
+
+
+def po_lhute(o: Objednavka) -> bool:
+    do = (o.nakup or {}).get("rezervace_do")
+    return bool(do and utc_now_naive() >= datetime.fromisoformat(do))
+
+
+def over_hosta(o: Objednavka | None, request: Request):
+    data = o.nakup if o else None
+    if (not data or "pristup" not in data
+            or not compare_digest(data["pristup"], guest.pristup(request, o.idempotency_klic))
+            or utc_now_naive() >= datetime.fromisoformat(data["pristup_do"])):
+        raise HTTPException(404, "Objednávka není dostupná nebo vypršela platnost přístupu.")
+
+
+@guest.router.get("/orders/{oid}")
+def potvrzeni(oid: int, request: Request, db: Session = Depends(get_db)) -> OrderDetail:
+    o = db.get(Objednavka, oid)
+    over_hosta(o, request)
+    return _detail(db, o)
+
+
+@guest.router.post("/orders", status_code=201)
+def host_checkout(payload: OrderCreateRequest, request: Request, response: Response,
+                  db: Session = Depends(get_db)) -> OrderDetail:
+    kosik = guest.najdi(request, db)
+    if not kosik:
+        raise HTTPException(409, "Platnost košíku vypršela.")
+    stmt = select(Objednavka).where(Objednavka.idempotency_klic == payload.idempotency_klic)
+    puvodni = db.scalar(stmt)
+    if puvodni:
+        over_hosta(puvodni, request)
+        response.status_code = 200
+        return _detail(db, puvodni)
+    if not kosik.obsah:
+        raise HTTPException(409, "Košík je prázdný.")
+    if not payload.kontakt:
+        raise HTTPException(422, "Vyplňte kontaktní údaje.")
+    if sum(kosik.obsah.values()) > 10:
+        raise HTTPException(409, "Bez registrace můžete koupit nejvýše 10 kusů najednou.")
+    guest.limit(request, "nakup", 5)
+    polozky = [PolozkaKosiku(parfem_id=int(k), pocet=v) for k, v in kosik.obsah.items()]
+    return vytvor(db, payload, response, polozky, kosik, None, stmt, request)
+
+
+def vytvor(db, payload, response, polozky, kosik, user, vlastni_objednavka, request=None):
     # 3) doprava z DB (historická cena se zmrazí do objednávky)
-    doprava = db.get(ZpusobDopravy, payload.doprava_id)
+    doprava = db.get(ZpusobDopravy, payload.doprava_id, with_for_update={"read": True})
     if doprava is None:
         raise HTTPException(status_code=404, detail="Zvolený způsob dopravy není v nabídce – vyberte prosím jiný.")
 
     if payload.platba_metoda == MetodaPlatby.dobirka and not doprava.dobirka:
         raise HTTPException(status_code=409, detail="Zvolený způsob dopravy neumožňuje platbu dobírkou.")
+
+    mista = pobocky(doprava.doprava_id, doprava.nazev)
+    misto = next((m for m in mista if m["id"] == payload.misto_id), None)
+    if (mista or payload.misto_id is not None) and not misto:
+        raise HTTPException(422, "Vyberte platné výdejní místo pro zvolenou dopravu.")
+    if payload.platba_metoda == MetodaPlatby.hotovost and "osobní odběr" not in doprava.nazev.lower():
+        raise HTTPException(409, "Hotovost lze zvolit jen při osobním odběru.")
+    if misto:
+        payload = payload.model_copy(update=dict(dorucovaci_ulice=misto["ulice"],
+            dorucovaci_mesto=misto["mesto"], dorucovaci_psc=misto["psc"], dorucovaci_zeme="CZ"))
+    kontakt = payload.kontakt.model_dump() if payload.kontakt else {
+        k: getattr(user.zakaznik, k) for k in ("jmeno", "prijmeni", "telefon", "email")}
+    if misto and not kontakt["telefon"]:
+        raise HTTPException(422, "Pro vyzvednutí zásilky zadejte telefon.")
+    demo = get_settings().demo_payments and payload.platba_metoda == MetodaPlatby.platebni_karta
+    nakup = dict(kontakt=kontakt, misto=misto, simulace=demo)
+    now = utc_now_naive()
+    if demo:
+        nakup["rezervace_do"] = (now + timedelta(minutes=30)).isoformat()
+    if not user:
+        nakup.update(pristup=guest.pristup(request, payload.idempotency_klic),
+                     pristup_do=min(kosik.platnost, now + timedelta(hours=1)).isoformat())
 
     # 4) zamknout řádky produktů (MySQL FOR UPDATE; SQLite zámek neumí)
     parfem_ids = [p.parfem_id for p in polozky]
@@ -224,8 +310,17 @@ def checkout(
 
     try:
         # 7) objednávka
+        if user:
+            zakaznik = user.zakaznik
+        else:
+            # Povinný FK a unikátní e-mail. Skutečný kontakt je jen ve snímku.
+            zakaznik = Zakaznik(jmeno="Host", prijmeni="bez účtu", aktivni=0,
+                                email=f"{token_hex(20)}@guest.invalid")
+            db.add(zakaznik)
+            db.flush()
         objednavka = Objednavka(
-            zakaznik_id=user.zakaznik_id,
+            nakup=nakup,
+            zakaznik_id=zakaznik.zakaznik_id,
             doprava_id=doprava.doprava_id,
             stav=StavObjednavky.nova,
             celkova_cena=celkem,
@@ -263,7 +358,7 @@ def checkout(
                 typ=TypPohybu.prodej,
                 zmena=-pocet,
                 stav_po=parfem.skladem,
-                uzivatel_id=user.uzivatel_id,
+                uzivatel_id=user.uzivatel_id if user else None,
                 poznamka=f"vytvoreni objednávky #{objednavka.objednavka_id}",
             )
             db.add(pohyb)
@@ -283,15 +378,18 @@ def checkout(
             objednavka_id=objednavka.objednavka_id,
             stav_od=None,
             stav_do=StavObjednavky.nova,
-            uzivatel_id=user.uzivatel_id,
+            uzivatel_id=user.uzivatel_id if user else None,
             poznamka=_VYTVORENI,
         )
         db.add(prvni_stav)
 
         # 13) vyprázdnit košík (řádek košíku zůstává – prázdný košík)
-        for polozka in polozky:
-            db.delete(polozka)
-        kosik.posledni_zmena = utc_now_naive()
+        if user:
+            for polozka in polozky:
+                db.delete(polozka)
+            kosik.posledni_zmena = utc_now_naive()
+        else:
+            kosik.obsah = {}
 
         # 14) potvrzení transakce
         db.commit()
@@ -305,7 +403,7 @@ def checkout(
         # jakéhokoli prozrazení cizích dat.
         db.rollback()
         existujici = db.scalar(vlastni_objednavka)
-        if existujici is not None:
+        if existujici is not None and user:
             response.status_code = 200
             return _detail(db, existujici)
         raise HTTPException(
@@ -368,3 +466,59 @@ def my_order_detail(
     if objednavka.zakaznik_id != user.zakaznik_id:
         raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
     return _detail(db, objednavka)
+
+
+
+class Pokus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    vysledek: Literal["uspech", "zamitnuti", "zruseni"]
+    historie_id: int
+
+
+@router.post("/{oid}/simulation")
+def simulace(oid: int, payload: Pokus, user: Uzivatel = Depends(get_current_user),
+             db: Session = Depends(get_db)) -> OrderDetail:
+    return proved(db, oid, payload, user=user)
+
+
+@guest.router.post("/orders/{oid}/simulation")
+def simulace_hosta(oid: int, payload: Pokus, request: Request,
+                   db: Session = Depends(get_db)) -> OrderDetail:
+    return proved(db, oid, payload, request=request)
+
+
+def proved(db, oid, payload, user=None, request=None):
+    if not get_settings().demo_payments:
+        raise HTTPException(404, "Simulace je vypnutá.")
+    # Stejné pořadí zámků jako u storna. Historie identifikuje verzi pokusu.
+    o = db.get(Objednavka, oid, with_for_update=True, populate_existing=True)
+    if user:
+        if not o or o.zakaznik_id != user.zakaznik_id or (o.nakup or {}).get("pristup"):
+            raise HTTPException(404, "Objednávka nebyla nalezena.")
+    else:
+        over_hosta(o, request)
+    p = db.scalar(select(Platba).where(Platba.objednavka_id == oid)
+                  .with_for_update().execution_options(populate_existing=True))
+    posledni = db.scalar(select(HistorieObjednavky.historie_id)
+                         .where(HistorieObjednavky.objednavka_id == oid)
+                         .order_by(HistorieObjednavky.historie_id.desc()).limit(1).with_for_update())
+    if (not (o.nakup or {}).get("simulace") or po_lhute(o) or o.stav != StavObjednavky.nova
+            or not p or p.metoda != MetodaPlatby.platebni_karta or p.castka != o.celkova_cena
+            or p.stav not in (StavPlatby.cekajici, StavPlatby.odmitnuta)
+            or posledni != payload.historie_id):
+        raise HTTPException(409, "Tento pokus již nelze provést. Obnovte detail objednávky.")
+    if payload.vysledek == "uspech":
+        p.stav = StavPlatby.zaplacena
+        p.datum_platby = utc_now_naive()
+        p.transakce = f"DEMO-{oid}-{posledni}"
+        o.stav = StavObjednavky.zaplacena
+        zprava = "úspěšná"
+    else:
+        p.stav = StavPlatby.odmitnuta
+        zprava = "zrušena" if payload.vysledek == "zruseni" else "zamítnuta"
+    db.add(HistorieObjednavky(objednavka_id=oid, stav_od=StavObjednavky.nova, stav_do=o.stav,
+                              uzivatel_id=user.uzivatel_id if user else None,
+                              poznamka=f"Demo platba – {zprava}."))
+    db.commit()
+    db.refresh(o)
+    return _detail(db, o)

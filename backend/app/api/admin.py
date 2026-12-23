@@ -226,13 +226,15 @@ def update_status(
     objednavka = db.execute(
         select(Objednavka)
         .where(Objednavka.objednavka_id == objednavka_id)
-        .with_for_update()
+        .with_for_update().execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if objednavka is None:
         raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
 
     od = objednavka.stav
     kam = payload.stav
+    if kam == StavObjednavky.zaplacena and (objednavka.nakup or {}).get("simulace"):
+        raise HTTPException(409, "Demonstrační platbu může dokončit pouze zákazník v simulátoru.")
     if kam not in POVOLENE_PRECHODY[od]:
         raise HTTPException(
             status_code=409,
