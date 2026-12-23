@@ -6,7 +6,10 @@
 FROM python:3.12-slim AS runtime
 
 # Žádný .pyc cache + logy ihned na stdout (pro `kubectl logs`).
-ENV PYTHONDONTWRITEBYTECODE=1 \
+ENV SECURE_COOKIES=true \
+    MAIL_MODE=disabled \
+    DEMO_PAYMENTS=false \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -15,23 +18,26 @@ WORKDIR /app
 
 # Závislosti instalujeme jako root do systémového site-packages (kvůli
 # oprávněním instalace), kód a /app pak chowneme neprivilegovanému uživateli.
-COPY requirements.txt ./
+COPY backend/requirements.txt ./
 RUN pip install -r requirements.txt
 
 # Vlastní kód – až po závislostech kvůli vrstvené cache.
-COPY app ./app
-COPY alembic.ini ./
-COPY alembic ./alembic
-COPY healthcheck.py ./
-COPY k8s_migrate.sh ./
-RUN chmod +x k8s_migrate.sh
+COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/alembic ./alembic
+COPY backend/healthcheck.py ./
+COPY backend/k8s_migrate.sh ./
+COPY emails/*.html emails/*.txt /emails/
+RUN chmod +x k8s_migrate.sh \
+    && test "$(find /emails -name '*.txt' | wc -l)" -eq 7 \
+    && for f in /emails/*.txt; do test -s "$f" && test -s "${f%.txt}.html" || exit 1; done
 
 # Neprivilegovaný uživatel (uid 1000 je běžně volné). App nepotřebuje root.
 RUN groupadd --gid 1000 app \
     && useradd --uid 1000 --gid app --home /app --shell /usr/sbin/nologin app \
     && chown -R app:app /app
 
-USER app
+USER 1000:1000
 
 EXPOSE 8000
 
@@ -42,4 +48,4 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 \
 
 # Jeden uvicorn proces na kontejner – doporučený model pro Kubernetes
 # (škáluje se počtem replik Deploymentu, ne počtem workerů uvnitř).
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

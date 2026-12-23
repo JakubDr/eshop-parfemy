@@ -1,0 +1,16 @@
+PREDMET: Váš účet VELORA je připraven
+PREVIEW: Účet VELORA je připraven. Můžete začít nakupovat.
+
+Dobrý den,
+
+dne {{ datum_registrace }} jsme Vám založili účet k adrese {{ email }}.
+
+Ve svém účtu si můžete upravit kontaktní údaje a prohlédnout historii objednávek.
+
+Prohlédnout katalog: {{ odkaz_katalog }}
+Můj účet:          {{ odkaz_ucet }}
+
+Heslo Vám nikdy neposíláme e-mailem.
+
+ VELORA · školní demonstrační projekt
+VELORA je školní ukázka e-shopu.

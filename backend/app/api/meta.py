@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Dopravce, Kategorie, Parfem, ZpusobDopravy, Znacka
+from ..delivery import pobocky
+from ..config import get_settings
 from ..schemas import Brand, Category, ShippingMethod
 
 router = APIRouter(tags=["Katalog"])
@@ -83,6 +85,8 @@ def list_shipping(db: Session = Depends(get_db)) -> list[ShippingMethod]:
         out.append(
             ShippingMethod(
                 doprava_id=m["doprava_id"],
+                mista=pobocky(m["doprava_id"], m["nazev"]),
+                demo_platby=get_settings().demo_payments,
                 nazev=m["nazev"],
                 cena=float(m["cena"]),
                 odhad_dni=m["odhad_dni"],

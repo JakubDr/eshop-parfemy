@@ -1,0 +1,21 @@
+PREDMET: Objednávka č. {{ cislo_objednavky }} je na cestě
+PREVIEW: Zásilka vyrazila od nás – odhad doručení níže.
+
+Dobrý den,
+
+objednávku č. {{ cislo_objednavky }} jsme {{ datum_odeslani }} odeslali
+přes {{ doprava_nazev }} ({{ dopravce_nazev }}).
+
+  Odhad doručení: {{ odhad_dodani }}
+  Kam míří:      {{ psc_mesto }}, {{ zeme }}
+  Sledování:     {{ sledovaci_cislo }}
+
+Sledovací číslo je fiktivní.
+
+Objednávku si prohlédnete na adrese:
+{{ odkaz_detail }}
+
+Školní demo žádné zásilky neodesílá.
+
+ VELORA · školní demonstrační projekt
+VELORA je školní ukázka e-shopu.

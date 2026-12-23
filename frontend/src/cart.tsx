@@ -3,7 +3,6 @@
  * stranka kosiku, checkout). Vsechna data vzdy pochazi ze backendu; frontend
  * nic nepocita "za" backend, jen zobrazuje odpovědi.
  *
- * Kosik existuje jen pro prihlaseneho uzivatele – anonym ma prazdny kosik.
  */
 import {
   createContext,
@@ -12,6 +11,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import { addToCart, fetchCart, removeFromCart, setCartQuantity } from "./api";
@@ -36,27 +36,30 @@ interface CartValue {
 const CartContext = createContext<CartValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const verze = useRef(0);
   const [cart, setCart] = useState<Cart>(EMPTY_CART);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (status !== "authed") {
-      setCart(EMPTY_CART);
-      return;
-    }
+    const id = ++verze.current;
+    setCart(EMPTY_CART);
+    if (status === "loading") return;
     setLoading(true);
     try {
-      setCart(await fetchCart());
+      const data = await fetchCart();
+      if (id !== verze.current) return;
+      setCart(data);
       setError(null);
     } catch (e) {
+      if (id !== verze.current) return;
       setError(e instanceof Error ? e.message : "Načtení košíku se nepovedlo.");
     } finally {
-      setLoading(false);
+      if (id === verze.current) setLoading(false);
     }
-  }, [status]);
+  }, [status, user?.uzivatel_id]);
 
   // kdyz se prihlasi/odhlasi nebo zmeni uzivatel, stahnout aktualni kosik
   useEffect(() => {
@@ -65,11 +68,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const wrapped = useCallback(
     async (fn: () => Promise<Cart | void>) => {
+      const id = ++verze.current;
+      setLoading(false);
       setBusy(true);
       setError(null);
       try {
         const res = await fn();
         // DELETE vrací 204 bez těla → musíme kosik stáhnout znovu z backendu.
+        if (id !== verze.current) return;
         if (res) setCart(res);
         else await refresh();
       } catch (e) {

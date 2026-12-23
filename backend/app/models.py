@@ -16,10 +16,12 @@ from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy import (
+    JSON,
     Date,
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -150,6 +152,9 @@ class Dopravce(Base):
 
 class ZpusobDopravy(Base):
     __tablename__ = "zpusob_dopravy"
+    __table_args__ = (
+        Index("idx_zpusob_dopravy_dopravce", "dopravce_id"),
+    )
 
     doprava_id: Mapped[int] = mapped_column(SmallIntUnsigned, primary_key=True, autoincrement=True)
     dopravce_id: Mapped[int] = mapped_column(
@@ -168,6 +173,10 @@ class ZpusobDopravy(Base):
 
 class Parfem(Base):
     __tablename__ = "parfem"
+    __table_args__ = (
+        Index("idx_parfem_znacka", "znacka_id"),
+        Index("idx_parfem_kategorie", "kategorie_id"),
+    )
 
     parfem_id: Mapped[int] = mapped_column(IntUnsigned, primary_key=True, autoincrement=True)
     znacka_id: Mapped[int] = mapped_column(
@@ -191,8 +200,50 @@ class Parfem(Base):
     polozky: Mapped[list["PolozkaObjednavky"]] = relationship(back_populates="parfem")
 
 
+class LimitPozadavku(Base):
+    __tablename__ = "limit_pozadavku"
+
+    klic: Mapped[str] = mapped_column(String(64), primary_key=True)
+    do: Mapped[datetime] = mapped_column(DateTime, index=True)
+    pocet: Mapped[int] = mapped_column(Integer)
+
+
+class EmailUdalost(Base):
+    """Fronta obsahuje pouze odkazy na data a audit, nikdy obsah zprávy."""
+    __tablename__ = "email_udalost"
+    __table_args__ = (
+        UniqueConstraint("objednavka_id", "druh", name="uq_email_objednavka_druh"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    druh: Mapped[str] = mapped_column(String(40))
+    rezim: Mapped[str] = mapped_column(String(10))
+    uzivatel_id: Mapped[Optional[int]] = mapped_column(IntUnsigned, index=True)
+    spravce_id: Mapped[Optional[int]] = mapped_column(IntUnsigned)
+    objednavka_id: Mapped[Optional[int]] = mapped_column(BigIntUnsigned)
+    vytvoreno: Mapped[datetime] = mapped_column(DateTime)
+    dalsi_pokus: Mapped[Optional[datetime]] = mapped_column(DateTime, index=True)
+    pokusy: Mapped[int] = mapped_column(Integer, default=0)
+    doruceno: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    otisk: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    zruseno: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+
+class KosikHosta(Base):
+    __tablename__ = "kosik_hosta"
+
+    otisk: Mapped[str] = mapped_column(String(64), primary_key=True)
+    obsah: Mapped[dict[str, int]] = mapped_column(JSON)
+    platnost: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class Objednavka(Base):
+    nakup: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True))
     __tablename__ = "objednavka"
+    __table_args__ = (
+        Index("idx_objednavka_doprava", "doprava_id"),
+        Index("idx_objednavka_zakaznik", "zakaznik_id"),
+    )
 
     objednavka_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
     zakaznik_id: Mapped[int] = mapped_column(
@@ -256,6 +307,8 @@ class PolozkaObjednavky(Base):
     sleva_procent: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("'0.00'"))
 
     __table_args__ = (
+        Index("idx_polozka_objednavky_objednavka", "objednavka_id"),
+        Index("idx_polozka_objednavky_parfem", "parfem_id"),
         UniqueConstraint(
             "objednavka_id", "parfem_id", name="uq_polozka_objednavky_objednavka_parfem"
         ),
@@ -374,6 +427,9 @@ class SkladovyPohyb(Base):
     """
 
     __tablename__ = "skladovy_pohyb"
+    __table_args__ = (
+        Index("ix_skladovy_pohyb_parfem_vytvoreno", "parfem_id", "vytvoreno"),
+    )
 
     pohyb_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
     parfem_id: Mapped[int] = mapped_column(
@@ -401,6 +457,9 @@ class HistorieObjednavky(Base):
     """Audit každého přechodu stavu objednávky – kdo, kdy, z čeho na co."""
 
     __tablename__ = "historie_objednavky"
+    __table_args__ = (
+        Index("ix_historie_objednavky_objednavka_cas", "objednavka_id", "cas"),
+    )
 
     historie_id: Mapped[int] = mapped_column(BigIntUnsigned, primary_key=True, autoincrement=True)
     objednavka_id: Mapped[int] = mapped_column(

@@ -18,8 +18,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..outbox import zarad
 from ..models import (
     HistorieObjednavky,
+    MetodaPlatby,
     Objednavka,
     Parfem,
     Platba,
@@ -42,7 +44,7 @@ from ..schemas import (
 from ..security import get_current_admin
 from ..timeutil import utc_now_naive
 from ._search import customer_search, like_pattern
-from .orders import _detail
+from .orders import _detail, po_lhute
 
 router = APIRouter(prefix="/admin", tags=["Administrace"])
 
@@ -101,6 +103,7 @@ def _filtry(
         podm = [
             func.lower(Zakaznik.jmeno).like(like_pattern(term), escape="\\"),
             func.lower(Zakaznik.prijmeni).like(like_pattern(term), escape="\\"),
+            func.lower(Objednavka.nakup["kontakt"]["email"].as_string()).like(like_pattern(term), escape="\\"),
             func.lower(Zakaznik.email).like(like_pattern(term), escape="\\"),
         ]
         if term.isdecimal() and len(term) <= 19:
@@ -140,6 +143,8 @@ def list_orders(
             Zakaznik.jmeno,
             Zakaznik.prijmeni,
             Zakaznik.email,
+            Objednavka.nakup["pristup"].as_string().is_not(None).label("host"),
+            Objednavka.nakup["kontakt"]["email"].as_string().label("kontakt_email"),
             ZpusobDopravy.nazev.label("doprava_nazev"),
         )
         .join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
@@ -171,7 +176,8 @@ def list_orders(
             pocet_polozek=int(r._mapping["pocet_kusu"]),
             zakaznik_jmeno=r._mapping["jmeno"],
             zakaznik_prijmeni=r._mapping["prijmeni"],
-            zakaznik_email=r._mapping["email"],
+            host=bool(r._mapping["host"]),
+            zakaznik_email=r._mapping["kontakt_email"] or r._mapping["email"],
             doprava_nazev=r._mapping["doprava_nazev"],
         )
         for r in radky
@@ -219,6 +225,11 @@ def update_status(
     Transakčně: stav + historie + (návrat zásob + úprava platby) najedno,
     při chybě rollback celé změny.
     """
+    return zmen_stav(db, objednavka_id, payload, admin)
+
+
+def zmen_stav(db: Session, objednavka_id: int, payload: StatusUpdateRequest,
+              admin: Uzivatel | None) -> AdminOrderDetail:
     # Zámek řádku (SELECT … FOR UPDATE): dva současné PATCH na tutéž objednávku
     # se musejí seřadit. Bez zámku by oba přečetli např. stav „nova“, oba
     # prošli kontrolou přechodu a storno by DVAKRÁT vrátilo zboží na sklad.
@@ -226,13 +237,17 @@ def update_status(
     objednavka = db.execute(
         select(Objednavka)
         .where(Objednavka.objednavka_id == objednavka_id)
-        .with_for_update()
+        .with_for_update().execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if objednavka is None:
         raise HTTPException(status_code=404, detail="Objednávka nebyla nalezena.")
 
     od = objednavka.stav
     kam = payload.stav
+    if kam == StavObjednavky.zaplacena and po_lhute(objednavka):
+        raise HTTPException(409, "Lhůta pro platbu vypršela. Objednávku stornujte.")
+    if kam == StavObjednavky.zaplacena and (objednavka.nakup or {}).get("simulace"):
+        raise HTTPException(409, "Demonstrační platbu může dokončit pouze zákazník v simulátoru.")
     if kam not in POVOLENE_PRECHODY[od]:
         raise HTTPException(
             status_code=409,
@@ -243,6 +258,11 @@ def update_status(
     # souběžným zaplacením, přestože objednávka je již zamčená.
     platba = db.scalar(select(Platba).where(Platba.objednavka_id == objednavka_id)
                        .with_for_update().execution_options(populate_existing=True))
+    if admin is None and (kam != StavObjednavky.stornovana or od != StavObjednavky.nova
+                          or not po_lhute(objednavka) or not platba
+                          or platba.metoda not in (MetodaPlatby.platebni_karta, MetodaPlatby.bankovni_prevod)
+                          or platba.stav not in (StavPlatby.cekajici, StavPlatby.odmitnuta)):
+        raise HTTPException(409, "Objednávka již nepodléhá automatickému stornu.")
     now = utc_now_naive()
     try:
         # zboží zpět na sklad při stornu (pouze pokud ještě nebylo odesláno –
@@ -271,7 +291,7 @@ def update_status(
                     typ=TypPohybu.vraceni,
                     zmena=polozka.pocet,
                     stav_po=parfem.skladem,
-                    uzivatel_id=admin.uzivatel_id,
+                    uzivatel_id=admin.uzivatel_id if admin else None,
                     poznamka=f"storno objednávky #{objednavka.objednavka_id}",
                 )
                 db.add(pohyb)
@@ -297,10 +317,14 @@ def update_status(
             objednavka_id=objednavka.objednavka_id,
             stav_od=od,
             stav_do=kam,
-            uzivatel_id=admin.uzivatel_id,
+            uzivatel_id=admin.uzivatel_id if admin else None,
             poznamka=payload.poznamka,
         )
         db.add(audit)
+        if kam == StavObjednavky.odeslana:
+            zarad(db, "odeslani-objednavky", objednavka=objednavka_id)
+        elif kam == StavObjednavky.stornovana:
+            zarad(db, "storno-objednavky", objednavka=objednavka_id)
         db.commit()
     except HTTPException:
         db.rollback()

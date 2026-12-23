@@ -1,3 +1,4 @@
+import { ZapomenuteHeslo, NastavitHeslo } from "./pages/PasswordPages";
 import { useLayoutEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useAuth } from "./auth";
@@ -12,6 +13,9 @@ import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrdersPage from "./pages/OrdersPage";
 import OrderDetailPage from "./pages/OrderDetailPage";
+import AccountPage from "./pages/AccountPage";
+import PaymentSimulatorPage from "./pages/PaymentSimulatorPage";
+import DemoVydajnaPage from "./pages/DemoVydajnaPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
@@ -42,7 +46,7 @@ export default function App() {
     if (navigation !== "POP") window.scrollTo(0, 0);
   }, [pathname]);
 
-  const { status, isAdmin } = useAuth();
+  const { status, isAdmin, user } = useAuth();
   return (
     <div className="app">
       <a href="#obsah" className="skip-link">
@@ -53,7 +57,7 @@ export default function App() {
       </div>
       <Header />
       <main className="container" id="obsah" tabIndex={-1}>
-        <Routes>
+        <Routes key={user?.uzivatel_id ?? "host"}>
           <Route path="/" element={<CatalogPage />} />
           <Route path="/znacky" element={<BrandsPage />} />
           <Route path="/projekt" element={<ProjectPage />} />
@@ -61,8 +65,14 @@ export default function App() {
           <Route path="/kosik" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/objednavky" element={<OrdersPage />} />
+          <Route path="/host/objednavka/:id" element={<OrderDetailPage host />} />
+          <Route path="/objednavka/:id/platba" element={<PaymentSimulatorPage />} />
+          <Route path="/host/objednavka/:id/platba" element={<PaymentSimulatorPage host />} />
           <Route path="/objednavka/:id" element={<OrderDetailPage />} />
+          <Route path="/ucet" element={<AccountPage />} />
           <Route path="/prihlaseni" element={<LoginPage />} />
+          <Route path="/zapomenute-heslo" element={<ZapomenuteHeslo />} />
+          <Route path="/nove-heslo" element={<NastavitHeslo />} />
           <Route path="/registrace" element={<RegisterPage />} />
           <Route path="/admin" element={<AdminShell />}>
             <Route index element={<Navigate to="/admin/prehled" replace />} />
@@ -77,6 +87,13 @@ export default function App() {
             <Route path="sklad" element={<AdminStockPage />} />
           </Route>
           <Route path="/admin/objednavka/:id" element={<StaraAdresaObjednavky />} />
+          {/* Lokální prototypy (fáze 8A) – jen ve vývojovém buildu, v produkci
+              tyto routes neexistují a stránky jsou nedostupné. */}
+          {import.meta.env.DEV ? (
+            <>
+              <Route path="/demo/vydajna" element={<DemoVydajnaPage />} />
+            </>
+          ) : null}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
@@ -109,6 +126,7 @@ export default function App() {
             <ul>
               <li><Link to="/projekt">O projektu</Link></li>
               {status === "authed" && <li><Link to="/objednavky">Moje objednávky</Link></li>}
+              {status === "authed" && <li><Link to="/ucet">Můj účet</Link></li>}
               {isAdmin && <li><Link to="/admin">Administrace</Link></li>}
             </ul>
           </nav>

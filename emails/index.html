@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VELORA – lokální náhled e-mailových šablon (fáze 8E)</title>
+<style>
+  :root {
+    --bg: #0d0d0f; --bg-2: #17171a; --line: #2b2b31; --text: #f5f1ea;
+    --text-dim: #b7b0a6; --gold: #c9a66b; --gold-bright: #e6cb98; --danger: #c65c5c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 64px; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', Arial, sans-serif; font-size: 15px; line-height: 1.5; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-family: Georgia, serif; letter-spacing: 0.06em; margin: 0 0 6px; color: var(--gold-bright); }
+  .hlava { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 22px; }
+  .hlava p { color: var(--text-dim); margin: 0; max-width: 70ch; }
+  .pruh { background: rgba(201,166,107,0.14); border: 1px solid rgba(201,166,107,0.45);
+    color: var(--gold-bright); border-radius: 8px; padding: 10px 14px; margin: 0 0 22px; font-size: 0.85rem; }
+  .barva { display: flex; gap: 8px; align-items: center; margin: 0 0 22px; flex-wrap: wrap; }
+  .barva button { background: var(--bg-2); color: var(--text-dim); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  .barva button.is-aktivni { border-color: var(--gold); color: var(--gold-bright);
+    background: rgba(201,166,107,0.12); font-weight: 700; }
+  .karta { background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; margin: 0 0 22px; }
+  .karta h2 { margin: 0 0 2px; font-size: 1.05rem; }
+  .predmet { color: var(--text-dim); font-size: 0.85rem; margin: 0 0 14px; }
+  .predmet b { color: var(--gold-bright); font-weight: 600; }
+  .frame-obalka { margin: 0 auto; transition: width 0.2s; max-width: 100%; }
+  iframe { width: 100%; border: 0; display: block; background: #0d0d0f; border-radius: 8px; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--gold-bright); font-size: 0.9rem; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px; overflow: auto; color: var(--text-dim); font-size: 0.8rem; line-height: 1.45; }
+  .varovani { color: var(--danger); font-size: 0.85rem; margin: 8px 0 0; }
+  .pata { color: var(--text-dim); font-size: 0.8rem; border-top: 1px solid var(--line);
+    padding-top: 14px; margin-top: 8px; }
+  @media (prefers-reduced-motion: reduce) { .frame-obalka { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hlava">
+    <h1>E-maily VELORA – lokální náhled</h1>
+    <p>Sedm českých šablon (fáze 8E) s dosazenými <strong>syntetickými</strong> údaji.
+      Žádné odesílání, žádný SMTP, žádný skutečný token. Hodnoty se escapují –
+      jako by je renderer vkládal do HTML.</p>
+  </div>
+  <div class="pruh" role="status">
+    Demonstrační data jsou vymyšlená. Náhled slouží jen pro kontrolu vzhledu a textů.
+  </div>
+  <div class="barva">
+    <span>Šířka zobrazení:</span>
+    <button type="button" id="btn-600" class="is-aktivni">600 px (desktop e-mailu)</button>
+    <button type="button" id="btn-390">390 px (mobil)</button>
+    <button type="button" id="btn-utok">Zkusmo vložit „nebezpečnou“ poznámku</button>
+  </div>
+  <div id="obsah">Načítám šablony…</div>
+  <p class="pata">
+    Ověřeno: <span id="souhrn">…</span> · <a href="README.md" style="color:var(--gold-bright)">README</a>
+    vysvětluje pravidla a nástrahy e-mailových šablon.
+  </p>
+</div>
+<script>
+"use strict";
+const SOUBORY = [
+  { id: "prijeti-objednavky", nazev: "Přijetí objednávky" },
+  { id: "potvrzeni-demonstracni-platby", nazev: "Potvrzení demonstrační platby" },
+  { id: "odeslani-objednavky", nazev: "Odeslání objednávky" },
+  { id: "storno-objednavky", nazev: "Storno objednávky" },
+  { id: "potvrzeni-registrace", nazev: "Potvrzení registrace" },
+  { id: "zmena-hesla", nazev: "Změna hesla" },
+  { id: "obnova-hesla", nazev: "Obnova hesla" },
+];
+const DATA = {
+  jmeno: "Tereza",
+  prijmeni: "Nováková",
+  jmeno_prijmeni: "Tereza Nováková",
+  email: "terka.novakova@example.cz",
+  cislo_objednavky: "42",
+  datum: "22. 12. 2026",
+  datum_registrace: "22. 12. 2026",
+  datum_platby: "23. 12. 2026 v 10:12",
+  datum_odeslani: "23. 12. 2026",
+  datum_storna: "23. 12. 2026 v 11:05",
+  datum_zmeny: "23. 12. 2026 v 09:40",
+  odkaz_obnova: "http://localhost:5173/",
+  datum_zadosti: "23. 12. 2026 v 09:40",
+  castka: "4 115 Kč",
+  cena_zbozi: "4 046 Kč",
+  cena_dopravy: "69 Kč",
+  celkova_cena: "4 115 Kč",
+  ulice: "Na Vyhlídce 125/7",
+  psc_mesto: "602 00 Brno",
+  zeme: "Česko",
+  doprava_nazev: "Doručení na adresu",
+  dopravce_nazev: "Packeta",
+  odhad_dodani: "2.–4. ledna 2027",
+  platba_metoda: "platební karta",
+  metoda_popis: "platební karta",
+  poznamka: "Doručte mi ji raději až po Novém roce, děkuji.",
+  sledovaci_cislo: "DEMO-9876-DEMO",
+  dovod_storna: "na žádost zákazníka",
+  pocet_vracene_polozky: "3 položky",
+  stav_platby_text: "neuhrazeno",
+  odkaz_detail: "http://localhost:5173/objednavka/42",
+  odkaz_katalog: "http://localhost:5173/",
+  odkaz_ucet: "http://localhost:5173/ucet",
+};
+const POLOZKY = [
+  { nazev: "Parfémovaná voda No. 4 Květ šampaňského 50 ml", pocet: "2", cena_ks: "1 499 Kč", soucet: "2 998 Kč" },
+  { nazev: "Tělové mléko Vanilkový závoj 200 ml", pocet: "1", cena_ks: "349 Kč", soucet: "349 Kč" },
+  { nazev: "Dárková sada tří zkumavek", pocet: "1", cena_ks: "699 Kč", soucet: "699 Kč" },
+];
+const NEBEZPECNA_POZNAMKA = "<script>alert('pozor')<\/script> & \"úvodovky\" <b>tučně</b>";
+let utokZapnuty = false;
+let sirka = 600;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function dataPro() {
+  const d = { ...DATA };
+  if (utokZapnuty) d.poznamka = NEBEZPECNA_POZNAMKA;
+  return d;
+}
+function zpracuj(surovy, jeHtml) {
+  const d = dataPro();
+  const chybene = new Set();
+  function dosadit(text, data) {
+    return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (celkem, klic) => {
+      if (!Object.hasOwn(data, klic)) {
+        chybene.add(klic);
+        return celkem;
+      }
+      const hodnota = data[klic];
+      if (klic.startsWith("odkaz_") && !/^http:\/\/localhost:5173\/(?:ucet|objednavka\/[0-9]+)?$/.test(hodnota)) {
+        throw new Error("Nepovolená adresa v náhledu.");
+      }
+      return jeHtml ? esc(hodnota) : hodnota;
+    });
+  }
+  // Hodnota z položky se nesmí znovu interpretovat jako šablona.
+  const vzor = jeHtml ? /<!-- BEGIN POLOZKY -->([\s\S]*?)<!-- END POLOZKY -->/
+                      : /# BEGIN POLOZKY([\s\S]*?)# END POLOZKY/;
+  const [pred, blok, za] = surovy.split(vzor);
+  const text = dosadit(pred, d) + (blok === undefined ? "" :
+    POLOZKY.map(p => dosadit(blok, { ...d, ...p })).join("") + dosadit(za, d));
+  return { text, chybene: [...chybene] };
+}
+function predmetZ(html) {
+  const m = html.match(/<!--\s*PREDMET:\s*(.*?)\s*-->/);
+  const surovy = m ? m[1] : (html.match(/<title>(.*?)<\/title>/) || ["", "(předmět není v komentáři)"])[1];
+  const d = dataPro();
+  return surovy.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (celkem, klic) => (klic in d ? d[klic] : celkem));
+}
+function textZ(html) {
+  const m = html.match(/<div style="display:none;[^"]*">([^<]*)<\/div>/);
+  return m ? m[1] : "";
+}
+async function nacteni(id) {
+  const odpoved = await fetch(id, { cache: "no-store" });
+  if (!odpoved.ok) throw new Error(id + " → HTTP " + odpoved.status);
+  return odpoved.text();
+}
+async function build() {
+  const misto = document.getElementById("obsah");
+  const chyby = [];
+  const karta = [];
+  for (const s of SOUBORY) {
+    try {
+      const [surovyHtml, surovyTxt] = await Promise.all([
+        nacteni(s.id + ".html"),
+        nacteni(s.id + ".txt"),
+      ]);
+      const h = zpracuj(surovyHtml, true);
+      const t = zpracuj(surovyTxt, false);
+      const chybene = [...new Set([...h.chybene, ...t.chybene])];
+      if (chybene.length) chyby.push(s.id + ": chybějící tokeny " + chybene.join(", "));
+      karta.push({ s, h, t, chybene, predmet: predmetZ(surovyHtml), textZ: textZ(surovyHtml) });
+    } catch (chyba) {
+      chyby.push(s.id + ": " + chyba.message);
+    }
+  }
+  misto.innerHTML = "";
+  for (const k of karta) {
+    const sekce = document.createElement("section");
+    sekce.className = "karta";
+    sekce.innerHTML =
+      "<h2>" + esc(k.s.nazev) + "</h2>" +
+      "<p class=\"predmet\">Předmět: <b>" + esc(k.predmet) + "</b></p>" +
+      "<div class=\"frame-obalka\" style=\"width:" + sirka + "px;\"><iframe sandbox=\"allow-same-origin\" title=\"Náhled " + esc(k.s.nazev) + "\"></iframe></div>" +
+      (k.chybene.length ? "<p class=\"varovani\">⚠ tokeny bez hodnoty: " + esc(k.chybene.join(", ")) + "</p>" : "") +
+      "<details><summary>Textová alternativa" + (k.textZ ? " (náhled " + esc(k.textZ) + ")" : "") + "</summary><pre></pre></details>";
+    misto.appendChild(sekce);
+    const frame = sekce.querySelector("iframe");
+    frame.srcdoc = k.h.text;
+    const pre = sekce.querySelector("pre");
+    pre.textContent = k.t.text;
+    frame.addEventListener("load", () => {
+      try {
+        const vyska = frame.contentDocument.documentElement.scrollHeight;
+        frame.style.height = vyska + 24 + "px";
+      } catch { /* srcdoc by mělo jít číst – stejné origin */ }
+    });
+  }
+  document.getElementById("souhrn").textContent = chyby.length
+    ? "Nalezeny problémy: " + chyby.join(" | ")
+    : "všech " + SOUBORY.length + " šablon načteno, všechny tokeny mají hodnotu";
+  if (chyby.length) console.error("Náhled e-mailů:", chyby);
+}
+function prepniSirku(nova) {
+  sirka = nova;
+  document.getElementById("btn-600").classList.toggle("is-aktivni", nova === 600);
+  document.getElementById("btn-390").classList.toggle("is-aktivni", nova === 390);
+  document.querySelectorAll(".frame-obalka").forEach((obalka) => {
+    obalka.style.width = nova + "px";
+  });
+  document.querySelectorAll("iframe").forEach((frame) => {
+    frame.style.height = "auto";
+    try {
+      const vyska = frame.contentDocument.documentElement.scrollHeight;
+      frame.style.height = vyska + 24 + "px";
+    } catch { /* nic */ }
+  });
+}
+document.getElementById("btn-600").addEventListener("click", () => prepniSirku(600));
+document.getElementById("btn-390").addEventListener("click", () => prepniSirku(390));
+document.getElementById("btn-utok").addEventListener("click", () => {
+  utokZapnuty = !utokZapnuty;
+  document.getElementById("btn-utok").textContent = utokZapnuty
+    ? "Poznámka je „nebezpečná“ – znovu vypnout"
+    : "Zkusmo vložit „nebezpečnou“ poznámku";
+  build();
+});
+// Ať náhled sedí i v úzkém okně – na mobilním rozlišení rovnou ukážeme 390 px.
+if (window.innerWidth < 640) {
+  sirka = 390;
+  document.getElementById("btn-600").classList.remove("is-aktivni");
+  document.getElementById("btn-390").classList.add("is-aktivni");
+}
+build();
+</script>
+</body>
+</html>

@@ -2,6 +2,31 @@
 
 Veškeré významné změny projektu. Formát podle Keep a Changelog; datum platí pro danou verzi.
 
+## 1.4.0 – připravuje se, dosud nevydáno
+
+- Při vypnuté poště vysvětlí web i administrace nedostupnost obnovy před
+  zadáním údajů. V nákupu jsou čitelnější další kroky i kontakty.
+- HTTPS cookies lze vynutit i za proxy. Sdílený limit hosta přežije rollback.
+  Živost API a připravenost databáze mají samostatné sondy.
+- Ochrana dobírky při expiraci, pozastavená předloha CronJobu, údržba
+  dočasných údajů a zkouška obnovy na MySQL. Doplněny existující indexy do ORM.
+- Produkční sestavení počítá se sedmi páry šablon, HTML bez ukládání a dlouhou
+  cache verzovaných souborů. [Postup pro 1.4.0](docs/RELEASE-V1.4.0.md).
+
+- Změna hesla zákazníka i správce ukončí předchozí relace. Jednorázová
+  obnova zákazníka platí 30 minut. Při obnově přes administraci musí správce
+  potvrdit žádost a ověřit své heslo.
+- Revize `0005_security` přidává sdílené limity a frontu sedmi druhů zpráv
+  s opakováním. Doručování je výchozím nastavením vypnuté.
+  [Ověření a předání 8E](docs/SECURITY-V1.4.0.md).
+
+- Čtyřkrokový nákup, úprava profilu, předvyplnění údajů a opakování nákupu.
+- Košík bez registrace, sloučení při přihlášení a hodinový doklad hosta.
+- Demo pobočky a boxy podle dopravy, kopie kontaktu a místa u objednávky.
+- Volitelná simulace karty, historie pokusů, bezpečné storno a ruční kontrola rezervací.
+- Nová revize 0004, rozšířená validace a testy MySQL i Playwright.
+  [Návod, výsledky a omezení fáze 8D](docs/CHECKOUT-V1.4.0.md).
+
 ## 1.3.0 – 22. 12. 2026
 
 ### Administrace

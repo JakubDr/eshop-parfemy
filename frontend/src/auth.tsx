@@ -19,7 +19,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { fetchMe, login as apiLogin, register as apiRegister, setUnauthorizedHandler } from "./api";
+import { type Kontakt, updateProfile, fetchMe, login as apiLogin, register as apiRegister, setUnauthorizedHandler } from "./api";
 import { clearToken, getToken, setToken } from "./tokenStore";
 import type { LoginPayload, RegisterPayload, User } from "./types";
 
@@ -31,6 +31,7 @@ interface AuthValue {
   isAdmin: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
+  saveProfile: (kontakt: Kontakt) => Promise<Kontakt>;
   logout: () => void;
 }
 
@@ -94,6 +95,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: user?.role === "admin",
       login: prihlaseni,
       register: registrace,
+      async saveProfile(kontakt) {
+        const updated = await updateProfile(kontakt);
+        setUser((current) => current?.uzivatel_id === updated.uzivatel_id ? updated : current);
+        return updated;
+      },
       logout,
     }),
     [status, user, prihlaseni, registrace, logout],

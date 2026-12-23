@@ -18,6 +18,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..outbox import zrus_obnovy
 from ..models import Objednavka, PolozkaObjednavky, StavObjednavky, Uzivatel, UzivatelRole, Zakaznik
 from ..schemas import (
     AdminZakaznikDetail,
@@ -45,6 +46,22 @@ _HODNOTA_NESTORNOVANYCH = func.coalesce(
     func.sum(case((_NESTORNOVANO, Objednavka.celkova_cena), else_=0)), 0.0
 )
 _POCET_OBJEDNAVEK = func.count(Objednavka.objednavka_id)
+
+
+def skutecny_profil():
+    """Technický FK hosta nepatří do správy účtů ani počtu profilů."""
+    return ~select(Objednavka.objednavka_id).where(
+        Objednavka.zakaznik_id == Zakaznik.zakaznik_id,
+        Objednavka.nakup["pristup"].as_string().is_not(None),
+    ).correlate(Zakaznik).exists()
+
+
+def _profil(db: Session, zakaznik_id: int, zamknout=False) -> Zakaznik:
+    stmt = select(Zakaznik).where(Zakaznik.zakaznik_id == zakaznik_id, skutecny_profil())
+    zakaznik = db.scalar(stmt.with_for_update() if zamknout else stmt)
+    if zakaznik is None:
+        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
+    return zakaznik
 
 
 def _filters(q: str | None) -> list:
@@ -142,7 +159,7 @@ def list_customers(
 ) -> Page[AdminZakaznikOut]:
     """Stránkovaný výpis zákazníků včetně počtu objednávek a hodnoty
     nestornovaných objednávek (stornované se do hodnoty nezapočítávají)."""
-    filtry = _filters(q)
+    filtry = [skutecny_profil(), *_filters(q)]
     total = db.execute(
         select(func.count()).select_from(Zakaznik)
         .where(*filtry)
@@ -162,9 +179,7 @@ def list_customers(
 
 def _detail(db: Session, zakaznik_id: int) -> AdminZakaznikDetail:
     """Detail zákazníka + jeho objednávky (včetně stornovaných – historie)."""
-    zakaznik = db.get(Zakaznik, zakaznik_id)
-    if zakaznik is None:
-        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
+    zakaznik = _profil(db, zakaznik_id)
     ucet = db.execute(
         select(Uzivatel).where(Uzivatel.zakaznik_id == zakaznik_id)
     ).scalar_one_or_none()
@@ -219,7 +234,8 @@ def _detail(db: Session, zakaznik_id: int) -> AdminZakaznikDetail:
         len(briefs),
         hodnota,
     )
-    return AdminZakaznikDetail(zakaznik=out, objednavky=briefs)
+    lze = bool(zakaznik.aktivni and ucet and ucet.aktivni and ucet.role == UzivatelRole.zakaznik)
+    return AdminZakaznikDetail(zakaznik=out, objednavky=briefs, lze_obnovit_pristup=lze)
 
 
 @router.get("/{zakaznik_id}", response_model=AdminZakaznikDetail)
@@ -241,9 +257,7 @@ def update_customer(
 ) -> AdminZakaznikDetail:
     """Upravit lze jen jméno, příjmení a telefon. E-mail, role ani aktivace
     se tímhle rozhraním měnit nedají."""
-    zakaznik = db.get(Zakaznik, zakaznik_id)
-    if zakaznik is None:
-        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
+    zakaznik = _profil(db, zakaznik_id)
     if not payload.model_fields_set:
         raise HTTPException(
             status_code=400, detail="Nebylo co měnit – pošlete alespoň jedno pole."
@@ -268,9 +282,7 @@ def _zamkni_ucty(db: Session, zakaznik_id: int, admin: Uzivatel):
     ).all()
     if not any(u.uzivatel_id == admin.uzivatel_id and u.aktivni and u.role == UzivatelRole.admin for u in ucty):
         raise HTTPException(status_code=403, detail="Správce již nemá oprávnění.")
-    zakaznik = db.get(Zakaznik, zakaznik_id, with_for_update=True)
-    if zakaznik is None:
-        raise HTTPException(status_code=404, detail="Zákazník nebyl nalezen.")
+    zakaznik = _profil(db, zakaznik_id, zamknout=True)
     return zakaznik, next((u for u in ucty if u.zakaznik_id == zakaznik_id), None)
 
 
@@ -294,6 +306,7 @@ def deactivate_customer(
     zakaznik.aktivni = 0
     if ucet is not None:
         ucet.aktivni = 0
+        zrus_obnovy(db, ucet.uzivatel_id)
         ucet.posledni_prihlaseni = None
     db.commit()
     return _detail(db, zakaznik_id)

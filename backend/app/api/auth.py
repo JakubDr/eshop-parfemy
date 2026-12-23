@@ -7,15 +7,18 @@ Role VŽDY vzniká jako `zakaznik`; administrátora vytváří pouze CLI
 """
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..limits import klient, omez
+from ..outbox import zarad
 from ..models import Uzivatel, UzivatelRole, Zakaznik
 from ..schemas import (
     LoginRequest,
+    ProfileUpdate,
     RegisterRequest,
     TokenResponse,
     UserOut,
@@ -83,6 +86,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
     )
     db.add(ucet)
     try:
+        db.flush()
+        zarad(db, "potvrzeni-registrace", ucet=ucet.uzivatel_id)
         db.commit()
     except IntegrityError:
         # e-mail mezitím vložil někdo jiný (race mezi kontrolou a commitem)
@@ -95,9 +100,10 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
     """Ověří e-mail + heslo (Argon2id) a vydá token. Při neúspěchu jedná
     odpověď bez prozrazení, jestli existuje e-mail."""
+    omez(db, "login-ip", klient(request), 100)
     ucet = db.execute(select(Uzivatel).where(Uzivatel.email == payload.email)).scalar_one_or_none()
     if ucet is None or not overeni_hesla(ucet.heslo_hash, payload.heslo):
         logger.warning("Neúspěšné přihlášení – e-mail %s", _maskovany_email(payload.email))
@@ -123,4 +129,20 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
 @router.get("/me", response_model=UserOut)
 def me(user: Uzivatel = Depends(get_current_user)) -> UserOut:
     """Ověří platnost tokenu a vrátí profil – frontend tak pozná, že session žije."""
+    return _user_out(user)
+
+
+@router.patch("/me", response_model=UserOut)
+def upravit_profil(
+    payload: ProfileUpdate,
+    user: Uzivatel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    if user.role != UzivatelRole.zakaznik:
+        raise HTTPException(status_code=403, detail="Profil může upravit pouze zákazník.")
+    kontakt = user.zakaznik
+    kontakt.jmeno = payload.jmeno
+    kontakt.prijmeni = payload.prijmeni
+    kontakt.telefon = payload.telefon
+    db.commit()
     return _user_out(user)

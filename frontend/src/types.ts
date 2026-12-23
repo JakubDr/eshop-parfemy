@@ -167,7 +167,21 @@ export interface LoginPayload {
   heslo: string;
 }
 
+export interface Misto {
+  id: string;
+  typ: string;
+  nazev: string;
+  ulice: string;
+  mesto: string;
+  psc: string;
+  otevreno: string;
+}
+
+export type KontaktNakupu = Pick<User, "jmeno" | "prijmeni" | "email" | "telefon">;
+
 export interface ShippingMethod {
+  mista: Misto[];
+  demo_platby: boolean;
   doprava_id: number;
   nazev: string;
   cena: number;
@@ -228,6 +242,12 @@ export interface OrderHistoryEntry {
 }
 
 export interface OrderDetail {
+  host: boolean;
+  kontakt: KontaktNakupu | null;
+  misto: Misto | null;
+  rezervace_do: string | null;
+  simulace: boolean;
+  lze_simulovat: boolean;
   objednavka_id: number;
   zakaznik_id: number;
   stav: StavObjednavky;
@@ -256,6 +276,7 @@ export interface OrderBrief {
 }
 
 export interface AdminOrder extends OrderBrief {
+  host: boolean;
   zakaznik_jmeno: string;
   zakaznik_prijmeni: string;
   zakaznik_email: string;
@@ -263,6 +284,8 @@ export interface AdminOrder extends OrderBrief {
 }
 
 export interface CheckoutPayload {
+  kontakt: KontaktNakupu;
+  misto_id?: string;
   dorucovaci_ulice: string;
   dorucovaci_mesto: string;
   dorucovaci_psc: string;
@@ -380,6 +403,7 @@ export interface AdminZakaznik {
 }
 
 export interface AdminZakaznikDetail {
+  lze_obnovit_pristup: boolean;
   zakaznik: AdminZakaznik;
   objednavky: OrderBrief[];
 }

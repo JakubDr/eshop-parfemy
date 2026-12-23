@@ -1,0 +1,23 @@
+PREDMET: Vaše objednávka č. {{ cislo_objednavky }} byla stornována
+PREVIEW: Objednávku jsme zrušili a zboží jsme vrátili do skladu.
+
+Dobrý den,
+
+objednávku č. {{ cislo_objednavky }} jsme {{ datum_storna }} stornovali.
+Důvod: {{ dovod_storna }}
+
+  Zboží vráceno do skladu: ano, {{ pocet_vracene_polozky }}
+  Stav platby:     {{ stav_platby_text }}
+
+Ve školním demu se žádné peníze nepřevádějí.
+
+Objednávku si prohlédnete na adrese:
+{{ odkaz_detail }}
+
+Nakoupit znovu můžete tady:
+{{ odkaz_katalog }}
+
+Hosté mají k detailu přístup hodinu od nákupu ve stejném prohlížeči.
+
+ VELORA · školní demonstrační projekt
+VELORA je školní ukázka e-shopu.

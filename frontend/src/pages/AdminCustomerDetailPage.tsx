@@ -1,5 +1,6 @@
 import { chybaJmeno, chybaTelefon } from "../validation";
 import AdminConfirm from "../components/AdminConfirm";
+import { ObnovaSpravcem } from "./PasswordPages";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -201,6 +202,9 @@ export default function AdminCustomerDetailPage() {
             </div>
           </form>
 
+          {detail.lze_obnovit_pristup && (
+            <ObnovaSpravcem key={zakaznik.zakaznik_id} id={zakaznik.zakaznik_id} />
+          )}
           <h2>Stav profilu</h2>
           {user?.zakaznik_id === zakaznik.zakaznik_id ? (
             <p className="admin-form__note">Vlastní účet nemůžete deaktivovat.</p>

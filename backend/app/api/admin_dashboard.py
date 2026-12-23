@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from .admin_customers import skutecny_profil
 from ..db import get_db
 from ..models import (
     Objednavka,
@@ -80,6 +81,8 @@ def _poslednich_5_objednavek(db: Session) -> list[AdminOrderOut]:
             Zakaznik.jmeno,
             Zakaznik.prijmeni,
             Zakaznik.email,
+            Objednavka.nakup["pristup"].as_string().is_not(None).label("host"),
+            Objednavka.nakup["kontakt"]["email"].as_string().label("kontakt_email"),
             ZpusobDopravy.nazev.label("doprava_nazev"),
         )
         .join(Zakaznik, Objednavka.zakaznik_id == Zakaznik.zakaznik_id)
@@ -110,7 +113,8 @@ def _poslednich_5_objednavek(db: Session) -> list[AdminOrderOut]:
             pocet_polozek=int(r._mapping["pocet_kusu"]),
             zakaznik_jmeno=r._mapping["jmeno"],
             zakaznik_prijmeni=r._mapping["prijmeni"],
-            zakaznik_email=r._mapping["email"],
+            host=bool(r._mapping["host"]),
+            zakaznik_email=r._mapping["kontakt_email"] or r._mapping["email"],
             doprava_nazev=r._mapping["doprava_nazev"],
         )
         for r in radky
@@ -131,7 +135,7 @@ def dashboard(
     nestornovana = Objednavka.stav != StavObjednavky.stornovana
 
     zaku = db.execute(
-        select(func.count(), func.sum(case((Zakaznik.aktivni == 1, 1), else_=0))).select_from(Zakaznik)
+        select(func.count(), func.sum(case((Zakaznik.aktivni == 1, 1), else_=0))).select_from(Zakaznik).where(skutecny_profil())
     ).one()
     objed = db.execute(
         select(

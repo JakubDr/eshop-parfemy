@@ -1,5 +1,21 @@
 # Nasazení na Kubernetes (školský cluster) – kompletní postup
 
+## Připravovaná 1.4.0
+
+Platí [řízený postup 1.4.0](RELEASE-V1.4.0.md). Vyžaduje odstávku,
+samostatné kroky migrace a novou kontrolu školního prostředí.
+Následující historické postupy nelze převzít jako pokyn k aktualizaci 1.4.0.
+
+## Poslední zaznamenané revize a digesty GHCR
+
+Místní záznam z 22. 12. 2026 (`81ac39d`). Verze 1.3.0 tehdy prošla
+bez migrace. Před návratem ověřte shodu s aktuálními obrazy i specifikacemi.
+
+| Deployment | 1.2.0 před změnou | 1.3.0 po změně |
+|---|---|---|
+| backend | 7 · `a9cc07b161259fd1b16e1f8adfc087e368546d722932273cb57a80b3a5cb8cee` | 8 · `fd55ebb01b1278a41c22cb4e977830be0e7621c09dfb7375bb1e13c17c93a716` |
+| frontend | 6 · `a2bb076370889dae5c91ae9a3b82adba27eeb335b7520402b7398bc3776d63e0` | 7 · `89aba84f317b7c9edfbfe5dfdeec518a86d86c91f12ddaf6c5eb8a800d1cc408` |
+
 ## Aktualizace 1.2.0 → 1.3.0
 
 V kontextu `student-cluster`, namespace `hodiny`, ověřte před změnou zálohu,
@@ -41,14 +57,9 @@ vetve/SHA) a `.github/workflows/release.yml` (pri tagu `v*` – plné
 publikace). Jména:
 `ghcr.io/<OWNER>/<REPO>-backend`, `ghcr.io/<OWNER>/<REPO>-frontend`.
 
-Lokální build + push (až bude Docker):
-```powershell
-cd <kořen repozitáře>/eshop-app
-docker build -f backend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-backend:v1.0.1 backend
-docker build -f frontend/Dockerfile.prod -t ghcr.io/<OWNER>/<REPO>-frontend:v1.0.1 frontend
-docker push ghcr.io/<OWNER>/<REPO>-backend:v1.0.1
-docker push ghcr.io/<OWNER>/<REPO>-frontend:v1.0.1
-```
+Lokální sestavení aktuální větve je popsáno v [README](../README.md).
+Publikace vyžaduje zvláštní souhlas.
+
 Balíček GHCR je výchoze **Private** – pro cluster ho buď nastavíš na
 **Public** (GitHub → Packages → <balíček> → Package settings → Make
 public), nebo vytvoříš `ghcr-pull` docker-registry secret (viz komentář

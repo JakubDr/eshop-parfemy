@@ -1,0 +1,37 @@
+PREDMET: Vaše objednávka č. {{ cislo_objednavky }} je u nás
+PREVIEW: Děkujeme za objednávku. Potvrzujeme její přijetí.
+
+Dobrý den,
+
+objednávku č. {{ cislo_objednavky }} jsme přijali dne {{ datum }}.
+Níže najdete přehled objednávky.
+
+ZBOŽÍ
+# BEGIN POLOZKY
+{{ pocet }}× {{ nazev }} ({{ cena_ks }} za kus) ......... {{ soucet }}
+# END POLOZKY
+Zboží celkem ......................................... {{ cena_zbozi }}
+Doprava ({{ doprava_nazev }}) .......................... {{ cena_dopravy }}
+CELKEM K ÚHRADĚ ....................................... {{ celkova_cena }}
+
+KAM DORUČÍME
+{{ jmeno_prijmeni }}
+{{ ulice }}
+{{ psc_mesto }}
+{{ zeme }}
+
+PLATBA A DOPRAVA
+{{ platba_metoda }}
+{{ doprava_nazev }} · {{ dopravce_nazev }}
+{{ odhad_dodani }}
+
+Poznámka k objednávce: {{ poznamka }}
+
+Objednávku si prohlédnete na adrese:
+{{ odkaz_detail }}
+
+Školní demo nevykonává skutečné platby ani neposílá zásilky kurýrem.
+Hosté mají k detailu přístup hodinu od nákupu ve stejném prohlížeči.
+
+ VELORA · školní demonstrační projekt
+VELORA je školní ukázka e-shopu.

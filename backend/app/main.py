@@ -20,9 +20,11 @@ from .api import (
     admin_products,
     auth,
     cart,
+    guest,
     health,
     meta,
     orders,
+    passwords,
     products,
 )
 from .config import get_settings
@@ -59,13 +61,14 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="VELORA – API parfumerie",
-    version="1.3.0",
+    version="1.4.0",
     description=(
-        "Katalog parfemů nad MySQL schématem `eshop_parfemy` (školní projekt). "
+        "Katalog parfémů nad MySQL schématem `eshop_parfemy` (školní projekt). "
         "Fáze 1: katalog, značky, kategorie. "
         "Fáze 2: registrace a přihlášení zákazníků (Argon2id + JWT), trvalý "
         "košík v databázi, transakční vytváření objednávek se skladovými "
         "pohyby a historií stavů, administrátorský přehled. "
+        "Nákup hosta, výdejní místa, správa hesla a volitelná simulace bez skutečných plateb. "
         "Automatická dokumentace na adrese `/docs`."
     ),
     lifespan=lifespan,
@@ -80,10 +83,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(guest.router, prefix="/api")
 app.include_router(health.router, prefix="/api")
 app.include_router(products.router, prefix="/api")
 app.include_router(meta.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
+app.include_router(passwords.router, prefix="/api")
 app.include_router(cart.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
@@ -95,8 +100,13 @@ app.include_router(admin_products.router, prefix="/api")
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     # Vstup, kontext i text validátoru mohou obsahovat osobní údaje či heslo.
-    detail = [{"loc": list(e["loc"][:2]), "type": e["type"], "msg": "Neplatná hodnota."}
-              for e in exc.errors()]
+    detail = []
+    for e in exc.errors():
+        loc = list(e["loc"][:2])
+        if (tuple(loc) == ("body", "kontakt") and len(e["loc"]) > 2
+                and e["loc"][2] in ("jmeno", "prijmeni", "telefon", "email")):
+            loc.append(e["loc"][2])
+        detail.append({"loc": loc, "type": e["type"], "msg": "Neplatná hodnota."})
     return JSONResponse(status_code=422, content={"detail": detail})
 
 

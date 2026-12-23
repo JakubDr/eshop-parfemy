@@ -74,8 +74,8 @@ export default function Header() {
             ) : null}
           </NavLink>
           {prihlaseny ? (
-            <NavLink to="/objednavky" className={linkClass} onClick={close}>
-              Moje objednávky
+            <NavLink to="/ucet" className={linkClass} onClick={close}>
+              Můj účet
             </NavLink>
           ) : null}
           {isAdmin ? (

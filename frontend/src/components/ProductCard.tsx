@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { czk } from "../api";
-import { useAuth } from "../auth";
 import { useCart } from "../cart";
 import { cetnost } from "../cz";
 import { type ProductBrief } from "../types";
@@ -11,15 +10,9 @@ export default function ProductCard({ product }: { product: ProductBrief }) {
   const hodnoceni =
     product.hodnoceni === null ? null : product.hodnoceni.toFixed(2).replace(".", ",");
   const { addItem, busy } = useCart();
-  const { status } = useAuth();
-  const navigate = useNavigate();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const pridat = async () => {
-    if (status !== "authed") {
-      navigate("/prihlaseni", { state: { z: `/produkt/${product.parfem_id}` } });
-      return;
-    }
     try {
       await addItem(product.parfem_id, 1);
       setMsg({ ok: true, text: "Přidáno do košíku" });
