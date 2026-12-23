@@ -85,29 +85,26 @@ const DATA = {
   datum_odeslani: "23. 12. 2026",
   datum_storna: "23. 12. 2026 v 11:05",
   datum_zadosti: "23. 12. 2026 v 09:40",
-  platnost_hodinu: "1",
-  token: "ukazkovy-token-neni-pouzitelny",
   castka: "4 115 Kč",
   cena_zbozi: "4 046 Kč",
   cena_dopravy: "69 Kč",
   celkova_cena: "4 115 Kč",
   ulice: "Na Vyhlídce 125/7",
-  psc_mesto: "123 45 Brno",
+  psc_mesto: "602 00 Brno",
   zeme: "Česko",
-  doprava_nazev: "Zásilkovna – výdejna",
+  doprava_nazev: "Doručení na adresu",
   dopravce_nazev: "Packeta",
   odhad_dodani: "2.–4. ledna 2027",
-  platba_metoda: "dobírka",
-  metoda_popis: "dobírka kurýrovi",
+  platba_metoda: "platební karta",
+  metoda_popis: "platební karta",
   poznamka: "Doručte mi ji raději až po Novém roce, děkuji.",
   sledovaci_cislo: "DEMO-9876-DEMO",
-  dovod_storna: "zrušení zákazníkem přes administraci",
+  dovod_storna: "na žádost zákazníka",
   pocet_vracene_polozky: "3 položky",
-  stav_platby_text: "nehrazena – nic se nevrácí",
+  stav_platby_text: "neuhrazeno",
   odkaz_detail: "http://localhost:5173/objednavka/42",
   odkaz_katalog: "http://localhost:5173/",
   odkaz_ucet: "http://localhost:5173/ucet",
-  odkaz_obnova: "http://localhost:5173/obnova-hesla?token=ukazkovy-token-neni-pouzitelny",
 };
 const POLOZKY = [
   { nazev: "Parfémovaná voda No. 4 Květ šampaňského 50 ml", pocet: "2", cena_ks: "1 499 Kč", soucet: "2 998 Kč" },
@@ -127,38 +124,29 @@ function dataPro() {
   if (utokZapnuty) d.poznamka = NEBEZPECNA_POZNAMKA;
   return d;
 }
-function expandujPolozky(text, jeHtml) {
-  const zacatek = jeHtml ? "<!-- BEGIN POLOZKY -->" : "# BEGIN POLOZKY";
-  const konec = jeHtml ? "<!-- END POLOZKY -->" : "# END POLOZKY";
-  const zac = text.indexOf(zacatek);
-  const kon = text.indexOf(konec);
-  if (zac === -1 || kon === -1 || kon < zac) return text;
-  const blok = text.slice(zac + zacatek.length, kon);
-  const sestaveni = POLOZKY.map((p) => {
-    let radek = blok;
-    for (const [klic, hodnota] of Object.entries(p)) {
-      radek = radek.split("{{ " + klic + " }}").join(jeHtml ? esc(hodnota) : hodnota);
-    }
-    return radek;
-  }).join("");
-  return text.slice(0, zac) + sestaveni + text.slice(kon + konec.length);
-}
-function dosaditTokeny(text, jeHtml) {
+function zpracuj(surovy, jeHtml) {
   const d = dataPro();
   const chybene = new Set();
-  // Komentáře šablony obsahují zkratky typu {{ tokeny }} – nejsou to placeholdery.
-  const bezKomentaru = text.replace(/<!--[\s\S]*?-->/g, "");
-  for (const m of bezKomentaru.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)) {
-    if (!(m[1] in d)) chybene.add(m[1]);
+  function dosadit(text, data) {
+    return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (celkem, klic) => {
+      if (!Object.hasOwn(data, klic)) {
+        chybene.add(klic);
+        return celkem;
+      }
+      const hodnota = data[klic];
+      if (klic.startsWith("odkaz_") && !/^http:\/\/localhost:5173\/(?:ucet|objednavka\/[0-9]+)?$/.test(hodnota)) {
+        throw new Error("Nepovolená adresa v náhledu.");
+      }
+      return jeHtml ? esc(hodnota) : hodnota;
+    });
   }
-  const vysledek = text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (celkem, klic) =>
-    klic in d ? (jeHtml ? esc(d[klic]) : d[klic]) : celkem);
-  return { text: vysledek, chybene: [...chybene] };
-}
-function zpracuj(surovy, jeHtml) {
-  let text = expandujPolozky(surovy, jeHtml);
-  const dosazeno = dosaditTokeny(text, jeHtml);
-  return { text: dosazeno.text, chybene: dosazeno.chybene };
+  // Hodnota z položky se nesmí znovu interpretovat jako šablona.
+  const vzor = jeHtml ? /<!-- BEGIN POLOZKY -->([\s\S]*?)<!-- END POLOZKY -->/
+                      : /# BEGIN POLOZKY([\s\S]*?)# END POLOZKY/;
+  const [pred, blok, za] = surovy.split(vzor);
+  const text = dosadit(pred, d) + (blok === undefined ? "" :
+    POLOZKY.map(p => dosadit(blok, { ...d, ...p })).join("") + dosadit(za, d));
+  return { text, chybene: [...chybene] };
 }
 function predmetZ(html) {
   const m = html.match(/<!--\s*PREDMET:\s*(.*?)\s*-->/);
@@ -201,9 +189,9 @@ async function build() {
     sekce.innerHTML =
       "<h2>" + esc(k.s.nazev) + "</h2>" +
       "<p class=\"predmet\">Předmět: <b>" + esc(k.predmet) + "</b></p>" +
-      "<div class=\"frame-obalka\" style=\"width:" + sirka + "px;\"><iframe title=\"Náhled " + esc(k.s.nazev) + "\"></iframe></div>" +
+      "<div class=\"frame-obalka\" style=\"width:" + sirka + "px;\"><iframe sandbox=\"allow-same-origin\" title=\"Náhled " + esc(k.s.nazev) + "\"></iframe></div>" +
       (k.chybene.length ? "<p class=\"varovani\">⚠ tokeny bez hodnoty: " + esc(k.chybene.join(", ")) + "</p>" : "") +
-      "<details><summary>Textová alternativa" + (k.textZ ? " (preview " + esc(k.textZ) + ")" : "") + "</summary><pre></pre></details>";
+      "<details><summary>Textová alternativa" + (k.textZ ? " (náhled " + esc(k.textZ) + ")" : "") + "</summary><pre></pre></details>";
     misto.appendChild(sekce);
     const frame = sekce.querySelector("iframe");
     frame.srcdoc = k.h.text;
@@ -241,7 +229,7 @@ document.getElementById("btn-390").addEventListener("click", () => prepniSirku(3
 document.getElementById("btn-utok").addEventListener("click", () => {
   utokZapnuty = !utokZapnuty;
   document.getElementById("btn-utok").textContent = utokZapnuty
-    ? "Poznamka je „nebezpečná“ – znovu vypnout"
+    ? "Poznámka je „nebezpečná“ – znovu vypnout"
     : "Zkusmo vložit „nebezpečnou“ poznámku";
   build();
 });

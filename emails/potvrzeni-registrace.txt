@@ -1,19 +1,16 @@
-PREDMET: Vítej, {{ jmeno }}. Tvůj účet je hotový
-PREVIEW: Účet VELORA je připraven. Můžeš začít nakupovat.
+PREDMET: Váš účet VELORA je připraven
+PREVIEW: Účet VELORA je připraven. Můžete začít nakupovat.
 
-Dobrý den, {{ jmeno }} {{ prijmeni }},
+Dobrý den,
 
-dne {{ datum_registrace }} jsme ti založili účet k adrese {{ email }}.
-Smazat účet můžeš kdykoli přes zákaznickou podporu obchodu.
+dne {{ datum_registrace }} jsme Vám založili účet k adrese {{ email }}.
 
-V účtu najdeš své objednávky a historii nákupů. Heslo zde změnit
-nelze – rozhraní to zatím neumí, ozvi se nám.
+Ve svém účtu si můžete upravit kontaktní údaje a prohlédnout historii objednávek.
 
 Prohlédnout katalog: {{ odkaz_katalog }}
 Můj účet:          {{ odkaz_ucet }}
 
-Školní demo nikam e-maily neposílá – toto je jen návrh oznámení.
-Heslo nikdy neposíláme v e-mailu a nikdo po tobě ho nechce.
+Heslo Vám nikdy neposíláme e-mailem.
 
- VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
-Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.
+ VELORA · školní demonstrační projekt
+Tento e-mail je pouze ukázka.

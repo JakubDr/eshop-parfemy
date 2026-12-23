@@ -8,12 +8,12 @@ zákazníkům. **Jde pouze o designový návrh školního projektu** – aplikac
 
 - **Žádné skutečné odesílání** – žádný SMTP klient, žádné webhooky, žádný
   pokus o doručení. Šablony slouží jen k lokálnímu náhledu.
-- **Žádné skutečné tokeny** – `{{ token }}` v šabloně je zástupný placeholder.
+- **Žádné skutečné tokeny** – ukázka obnovy obsahuje pouze neaktivní tlačítko.
   Skutečný resetovací token nikdy nesmí skončit v repozitáři ani v náhledu.
 - **Pouze syntetická data** – jména, objednávky, ceny i odkazy v náhledu jsou
   vymyšlené (`{{ ... }}` tokeny se dosazují až v prohlížeči).
 - **Bezpečné escapování** – všechny dynamické hodnoty se musí escapovat před
-  vložením do HTML (`escapeHtml` v náhledu demonstruje princip; produkční
+  vložením do HTML (`esc` v náhledu demonstruje princip; produkční
   renderer musí použít auto-escaping šablonovací knihovny, např. Jinja2).
   Do `{{ ... }}` nikdy nevkládat hotové HTML.
 - **Poctivost dema** – každá šablona nese pruh „ŠKOLNÍ DEMO – TENTO E-MAIL
@@ -29,7 +29,7 @@ zákazníkům. **Jde pouze o designový návrh školního projektu** – aplikac
 | `potvrzeni-demonstracni-platby.html` / `.txt` | Potvrzení *simulované* platby (školní demo) |
 | `odeslani-objednavky.html` / `.txt` | Informace o odeslání a odhadu doručení |
 | `storno-objednavky.html` / `.txt` | Potvrzení storna a vrácení zboží do skladu |
-| `obnova-hesla.html` / `.txt` | Žádost o obnovu hesla (návrh – token je zástupný) |
+| `obnova-hesla.html` / `.txt` | Žádost o obnovu hesla (návrh – bez odkazu) |
 | `index.html` | Lokální náhled všech šablon se syntetickými daty |
 
 Tokeny se píšou `{{ jmeno_pojmenu }}` a opakovatelný seznam zboží se obalí

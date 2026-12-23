@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VELORA – Objednávka č. {{ cislo_objednavky }} byla stornována</title>
 <!-- PREDMET: Vaše objednávka č. {{ cislo_objednavky }} byla stornována -->
-<!-- VSECHNY {{ tokeny }} musi renderer HTML-escapovat (Jinja2 autoescape). -->
+<!-- Dynamické hodnoty v HTML vždy escapujte. -->
 <style>
-  body { margin: 0; padding: 0; background: #0d0d0f; }
+  body { overflow-wrap: anywhere; margin: 0; padding: 0; background: #0d0d0f; }
   .velora-card { max-width: 600px; }
   @media only screen and (max-width: 480px) {
     .velora-card { width: 100% !important; }
@@ -30,13 +30,13 @@
           <tr>
             <td style="padding:22px 28px;border-bottom:1px solid #2b2b31;">
               <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.16em;color:#c9a66b;">VELORA</span>
-              <span style="display:block;font-size:11px;color:#b7b0a6;letter-spacing:0.08em;">dámský parfémový obchod · školní projekt</span>
+              <span style="display:block;font-size:11px;color:#b7b0a6;letter-spacing:0.08em;">parfumerie · školní projekt</span>
             </td>
           </tr>
           <tr>
             <td class="velora-pad" style="padding:28px;">
               <h1 class="velora-h1" style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;margin:0 0 14px;color:#f5f1ea;">Vaše objednávka byla stornována</h1>
-              <p style="margin:0 0 14px;color:#f5f1ea;">Dobrý den, <strong>{{ jmeno }}</strong>,</p>
+              <p style="margin:0 0 14px;color:#f5f1ea;">Dobrý den,</p>
               <p style="margin:0 0 18px;color:#b7b0a6;">
                 objednávku č. <strong style="color:#f5f1ea;">{{ cislo_objednavky }}</strong> jsme
                 {{ datum_storna }} stornovali. Důvod: <em style="color:#f5f1ea;">{{ dovod_storna }}</em>
@@ -47,14 +47,12 @@
                   <td align="right" style="padding:14px 18px;font-size:14px;color:#a9d2a4;white-space:nowrap;">ano, {{ pocet_vracene_polozky }}</td>
                 </tr>
                 <tr>
-                  <td style="padding:0 18px 14px;font-size:14px;color:#b7b0a6;">Vypořádaná platba</td>
-                  <td align="right" style="padding:0 18px 14px;font-size:14px;color:#f5f1ea;white-space:nowrap;">{{ stav_platby_text }}</td>
+                  <td style="padding:0 18px 14px;font-size:14px;color:#b7b0a6;">Stav platby</td>
+                  <td align="right" style="padding:0 18px 14px;font-size:14px;color:#f5f1ea;">{{ stav_platby_text }}</td>
                 </tr>
               </table>
               <p style="margin:0 0 18px;font-size:13px;color:#b7b0a6;border-left:3px solid #9c7c45;padding-left:12px;">
-                Školní demo nikam nevrací peníze – pokud byla objednávka označena za zaplacenou,
-                vypořádání provede administrátor ručně mimo aplikaci. Zásoba se v demu skutečně
-                vrátí do skladu, protože ji počítá backend.
+                Ve školním demu se žádné peníze nepřevádějí.
               </p>
               <p style="margin:0 0 22px;">
                 <a href="{{ odkaz_detail }}" style="display:inline-block;background:#c9a66b;color:#141416;text-decoration:none;font-weight:700;font-size:15px;padding:12px 24px;border-radius:8px;">Zobrazit objednávku</a>
@@ -62,15 +60,14 @@
                 <a href="{{ odkaz_katalog }}" style="display:inline-block;border:1px solid #c9a66b;color:#e6cb98;text-decoration:none;font-weight:700;font-size:15px;padding:12px 24px;border-radius:8px;">Nakoupit znovu</a>
               </p>
               <p style="margin:0;font-size:12px;color:#a29b92;">
-                Storno potvrzujeme jen u objednávek, které ho skutečně prošly. Tento text je
-                návrh – aplikace ho nikam neodesílá.
+                Stav objednávky najdete ve svém účtu.
               </p>
             </td>
           </tr>
           <tr>
             <td style="border-top:1px solid #2b2b31;padding:16px 28px 22px;font-size:12px;color:#a29b92;">
-              VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
-              <br>Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.
+              VELORA · školní demonstrační projekt
+              <br>Tento e-mail je pouze ukázka.
             </td>
           </tr>
         </table>

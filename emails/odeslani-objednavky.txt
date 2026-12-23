@@ -1,7 +1,7 @@
 PREDMET: Objednávka č. {{ cislo_objednavky }} je na cestě
 PREVIEW: Zásilka vyrazila od nás – odhad doručení níže.
 
-Dobrý den, {{ jmeno }},
+Dobrý den,
 
 objednávku č. {{ cislo_objednavky }} jsme {{ datum_odeslani }} odeslali
 přes {{ doprava_nazev }} ({{ dopravce_nazev }}).
@@ -10,14 +10,12 @@ přes {{ doprava_nazev }} ({{ dopravce_nazev }}).
   Kam míří:      {{ psc_mesto }}, {{ zeme }}
   Sledování:     {{ sledovaci_cislo }}
 
-Sledovací číslo je vymyšlené – kurýr žádnou zásilku nevezl. Školní
-demo nesmlouvá dopravce a nic neodesílá.
+Sledovací číslo je fiktivní.
 
 Objednávku si prohlédnete na adrese:
 {{ odkaz_detail }}
 
-Skutečné odeslání by vyžadovalo smlouvu s dopravcem – to školní projekt
-nemá a předstírat to nebude.
+Školní demo žádné zásilky neodesílá.
 
- VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
-Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.
+ VELORA · školní demonstrační projekt
+Tento e-mail je pouze ukázka.

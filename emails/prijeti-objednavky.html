@@ -7,7 +7,7 @@
 <!-- PREDMET: Vaše objednávka č. {{ cislo_objednavky }} je u nás -->
 <!-- VSECHNY placeholdery musi renderer HTML-escapovat (Jinja2 autoescape). -->
 <style>
-  body { margin: 0; padding: 0; background: #0d0d0f; }
+  body { overflow-wrap: anywhere; margin: 0; padding: 0; background: #0d0d0f; }
   .velora-card { max-width: 600px; }
   @media only screen and (max-width: 480px) {
     .velora-card { width: 100% !important; }
@@ -30,17 +30,16 @@
           <tr>
             <td style="padding:22px 28px;border-bottom:1px solid #2b2b31;">
               <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.16em;color:#c9a66b;">VELORA</span>
-              <span style="display:block;font-size:11px;color:#b7b0a6;letter-spacing:0.08em;">dámský parfémový obchod · školní projekt</span>
+              <span style="display:block;font-size:11px;color:#b7b0a6;letter-spacing:0.08em;">parfumerie · školní projekt</span>
             </td>
           </tr>
           <tr>
             <td class="velora-pad" style="padding:28px;">
               <h1 class="velora-h1" style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;margin:0 0 14px;color:#f5f1ea;">Děkujeme za Vaši objednávku</h1>
-              <p style="margin:0 0 14px;color:#f5f1ea;">Dobrý den, <strong>{{ jmeno }}</strong>,</p>
+              <p style="margin:0 0 14px;color:#f5f1ea;">Dobrý den,</p>
               <p style="margin:0 0 18px;color:#b7b0a6;">
                 objednávku č. <strong style="color:#f5f1ea;">{{ cislo_objednavky }}</strong> jsme
-                přijali dne {{ datum }}. Potvrzení najdete níže; jakmile objednávku vyzvedneme
-                k odeslání, ozveme se znovu.
+                přijali dne {{ datum }}. Níže najdete přehled objednávky.
               </p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0d0d0f;border:1px solid #2b2b31;border-radius:10px;margin:0 0 18px;">
@@ -105,8 +104,8 @@
           </tr>
           <tr>
             <td style="border-top:1px solid #2b2b31;padding:16px 28px 22px;font-size:12px;color:#a29b92;">
-              VELORA · školní demonstrační projekt · nic z tohoto e-mailu se skutečně neděje.
-              <br>Reálné oznámení by vyžadovalo SMTP a souhlas zákazníka – obojí projekt záměrně nemá.
+              VELORA · školní demonstrační projekt
+              <br>Tento e-mail je pouze ukázka.
             </td>
           </tr>
         </table>
