@@ -11,6 +11,8 @@ Proměnné (Compose prefixuje stejne nazvy):
 """
 import logging
 import secrets
+from typing import Literal
+from urllib.parse import urlsplit
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +26,30 @@ class Settings(BaseSettings):
     )
 
     demo_payments: bool = False
+    mail_mode: Literal["disabled", "local", "test", "smtp"] = "disabled"
+    public_url: str = ""
+    mail_from: str = "velora@example.invalid"
+    smtp_host: str = ""
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_password: str = ""
+
+    def over_postu(self):
+        if self.mail_mode == "disabled":
+            return
+        url = urlsplit(self.public_url)
+        if (not url.hostname or url.username is not None or url.password is not None
+                or url.path or url.query or url.fragment or "\\" in self.public_url
+                or any(c.isspace() for c in self.public_url)
+                or self.public_url != f"{url.scheme}://{url.netloc}"
+                or url.scheme not in ("http", "https")):
+            raise RuntimeError("PUBLIC_URL musí být platný původ bez cesty.")
+        if self.mail_mode == "smtp":
+            if (url.scheme != "https" or not self.smtp_host or not self.smtp_user
+                    or not self.smtp_password or self.mail_from.endswith(".invalid")):
+                raise RuntimeError("SMTP vyžaduje HTTPS, server, odesílatele a přihlášení.")
+        elif url.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise RuntimeError("Lokální zachycení vyžaduje místní PUBLIC_URL.")
     db_host: str = "db"            # v Docker síti má MySQL service jméno `db`
     db_port: int = 3306            # Interní port kontejneru (ne hostitelský 3307!)
     db_name: str = "eshop_parfemy"
@@ -57,6 +83,7 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Nastavení se nacita jen jednou (lru_cache)."""
     s = Settings()
+    s.over_postu()
     if not s.jwt_secret_key:
         s.jwt_secret_key = secrets.token_urlsafe(48)
         # Bez hodnoty klíče – do logů nikdy nepiseme tajné údaje.

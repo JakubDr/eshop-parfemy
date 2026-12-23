@@ -192,6 +192,35 @@ class Parfem(Base):
     polozky: Mapped[list["PolozkaObjednavky"]] = relationship(back_populates="parfem")
 
 
+class LimitPozadavku(Base):
+    __tablename__ = "limit_pozadavku"
+
+    klic: Mapped[str] = mapped_column(String(64), primary_key=True)
+    do: Mapped[datetime] = mapped_column(DateTime, index=True)
+    pocet: Mapped[int] = mapped_column(Integer)
+
+
+class EmailUdalost(Base):
+    """Fronta obsahuje pouze odkazy na data a audit, nikdy obsah zprávy."""
+    __tablename__ = "email_udalost"
+    __table_args__ = (
+        UniqueConstraint("objednavka_id", "druh", name="uq_email_objednavka_druh"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    druh: Mapped[str] = mapped_column(String(40))
+    rezim: Mapped[str] = mapped_column(String(10))
+    uzivatel_id: Mapped[Optional[int]] = mapped_column(IntUnsigned, index=True)
+    spravce_id: Mapped[Optional[int]] = mapped_column(IntUnsigned)
+    objednavka_id: Mapped[Optional[int]] = mapped_column(BigIntUnsigned)
+    vytvoreno: Mapped[datetime] = mapped_column(DateTime)
+    dalsi_pokus: Mapped[Optional[datetime]] = mapped_column(DateTime, index=True)
+    pokusy: Mapped[int] = mapped_column(Integer, default=0)
+    doruceno: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    otisk: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    zruseno: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+
 class KosikHosta(Base):
     __tablename__ = "kosik_hosta"
 
