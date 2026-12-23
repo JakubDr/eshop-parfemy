@@ -1,8 +1,27 @@
 # Správa schématu přes Alembic
 
-## Vývojová větev 1.4.0
+## Produkční migrace 1.4.0 · 23. 12. 2026
 
-Head vývojové větve je `0005_security`. Po [0004_checkout](CHECKOUT-V1.4.0.md#migrace-návrat-a-obnova)
+Noční záloha byla obnovena na oddělené MySQL 8.4 za 2,016 s. Zkouška upgradu
+s kontrolami trvala 31,611 s. Po uzavření provozu vznikl další konzistentní
+dump. Ověření SHA-256, gzip, dokončení dumpu a jeho obnova za 4,230 s prošly.
+Deterministický výpis dat obnovené kopie se shodoval se zdrojem. Kontrola
+proběhla uvnitř školního prostředí. Původní záloha byla zachována.
+
+První Job skončil při připojení před spuštěním Alembicu. Stav zůstal
+`0003_stock_history`, bez částečného DDL. Čtecí diagnostika potvrdila
+počáteční odmítnutí spojení a úspěch po osmi sekundách. Po samostatném
+schválení nový Job počkal 12 sekund a před DDL ověřil cíl a data.
+Ve 22:46:49 SEČ dokončil `0004_checkout` (3,855 s) a `0005_security`
+(12,266 s). Obě revize proběhly právě jednou. Původní historický Job
+zůstal nedotčen. Nebyl použit stamp ani downgrade.
+
+Po každé revizi se porovnaly všechny původní řádky včetně účtů a správce,
+objednávek, plateb a skladu. Zachovány původní indexy a 17 FK bez sirotků.
+Výsledkem je 18 tabulek včetně Alembicu, nové tabulky byly před otevřením
+prázdné, původní objednávky měly `nakup IS NULL`. `alembic check` bez rozdílů.
+
+Aktuální revize je `0005_security`. Po [0004_checkout](CHECKOUT-V1.4.0.md#migrace-návrat-a-obnova)
 přidává dvě nové tabulky `limit_pozadavku` a `email_udalost` včetně indexů.
 Nemění dřívější tabulky. [Zkouška upgradu a kompatibility](SECURITY-V1.4.0.md#migrace)
 platí pouze pro izolovanou místní MySQL. Downgrade 0004 i 0005 je zablokovaný

@@ -3,12 +3,12 @@
 Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po schválení
 člověkem**; tato dokumentace nic neimplementuje.
 
-## [1.4.0] – lokální kandidát, čeká na vydání
+## [1.4.0] – vydáno a nasazeno 23. 12. 2026
 
-- Hotovo lokálně včetně nákupu hosta, sloučení, výdeje, simulace, účtu,
-  změny hesla, sdílených limitů, expirace a řízené údržby. [Stav](PROJECT_STATUS.md).
-- Další postup po schválení podle [plánu](RELEASE-V1.4.0.md). Nejprve CI
-  a obrazy, následně samostatná provozní kontrola, migrace a aktivace expirace.
+- Veřejně dostupný nákup hosta, sloučení, výdej, simulace, účet, změna hesla,
+  sdílené limity a expirace. [Stav](PROJECT_STATUS.md).
+- Při příští úpravě konfigurace doplnit do předlohy kontrolu připojení
+  použitou v [živé expiraci](deployment.md). Údržba zůstává ruční.
 - Později rozhodnout o retenci fronty a kontaktech, obnově správce i doručování.
   Skutečná pošta a finanční transakce zůstávají mimo rozsah tohoto vydání.
 

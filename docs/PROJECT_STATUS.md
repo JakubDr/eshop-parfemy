@@ -1,6 +1,27 @@
 # PROJECT_STATUS – VELORA, 23. 12. 2026
 
-## Fáze 8F – kandidát 1.4.0, nevydáno
+## Fáze 8H – veřejná VELORA 1.4.0
+
+[Veřejné demo](https://eshop.kube.sspu-opava.cz/) bylo ověřeno 23. 12. 2026
+ve 22:49:11 SEČ po řízené odstávce 7 minut 34 sekund. [Vydání](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.4.0)
+na `b8aa642`, [konfigurace #14](https://github.com/JakubDr/eshop-parfemy/pull/14)
+na `5ff1aff`, [CI](https://github.com/JakubDr/eshop-parfemy/actions/runs/51444181891) 4/4.
+Obě obnovy, zkouška upgradu a [produkční migrace](migrations.md) prošly.
+Původní záznamy včetně správce zůstaly zachované. [Stav replik a plánovače](deployment.md).
+
+**Ověřeno veřejně** · HTTPS, API 1.4.0, katalog a fotografie, hledání a filtr značky,
+detail, navigace, prázdný košík hosta, ochrana účtu i administrace, vypnutá obnova
+a místní validace registrace a přihlášení. Playwright 1440 × 900, 768 × 1024
+a 390 × 844 bez přetečení a chyb konzole. První mobilní kontrola přerušila
+načítání při navigaci. Po vyčkání na značky proběhla bez síťových selhání.
+Chrome DevTools potvrdily cache a načtení nových souborů.
+
+**NOT VERIFIED v produkci** · přihlášení stávajícího správce, změny hesel,
+vystavení cookies při zápisu, objednávka, simulace a vrácení zásob při skutečné
+expiraci. Produkční test nevytvářel účty ani objednávky. Zápisové scénáře pokrývá
+[izolovaná zkouška](TESTING-V1.4.0.md).
+
+## Archiv fáze 8F – stav před vydáním
 
 Výchozí větev `feature/velora-customer-v1.4.0` na `0e4f63b`, main `c58d1c4`.
 Veřejná verze podle posledního záznamu 1.3.0. Aplikace a OpenAPI na větvi uvádějí 1.4.0.

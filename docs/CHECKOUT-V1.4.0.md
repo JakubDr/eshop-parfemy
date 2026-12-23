@@ -1,9 +1,9 @@
-# VELORA 1.4.0 – lokální fáze 8D, nevydáno
+# VELORA 1.4.0 – nákup a platby
 
-Historický záznam 8D. Aktuální [plán 8F](RELEASE-V1.4.0.md) zahrnuje
-0005, sdílené limity, vynucení Secure, údržbu a pozastavený CronJob.
+Od 23. 12. 2026 je [veřejně nasazena 1.4.0](deployment.md) včetně
+simulace a plánovače expirace. Níže je historický záznam 8D.
 
-Výchozí větev `feature/velora-customer-v1.4.0` na `c7f7ebc`. Produkční verze podle zadání zůstává 1.3.0. Verze balíčků se neměnila.
+Výchozí větev `feature/velora-customer-v1.4.0` na `c7f7ebc`. V době zkoušky běžela 1.3.0.
 
 ## Data a přístup
 
