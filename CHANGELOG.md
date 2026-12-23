@@ -4,6 +4,13 @@ Veškeré významné změny projektu. Formát podle Keep a Changelog; datum plat
 
 ## 1.4.0 – připravuje se, dosud nevydáno
 
+- Změna hesla zákazníka i správce ukončí předchozí relace. Jednorázová
+  obnova zákazníka platí 30 minut. Při obnově přes administraci musí správce
+  potvrdit žádost a ověřit své heslo.
+- Revize `0005_security` přidává sdílené limity a frontu sedmi druhů zpráv
+  s opakováním. Doručování je výchozím nastavením vypnuté.
+  [Ověření a předání 8E](docs/SECURITY-V1.4.0.md).
+
 - Čtyřkrokový nákup, úprava profilu, předvyplnění údajů a opakování nákupu.
 - Košík bez registrace, sloučení při přihlášení a hodinový doklad hosta.
 - Demo pobočky a boxy podle dopravy, kopie kontaktu a místa u objednávky.

@@ -35,8 +35,9 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
   katalogu s přiřazením značky a kategorie, sklad s povinným důvodem změny,
   grafy objednávek a plateb a [CLI pro založení správce](ADMIN_ACCOUNT.md).
 - Zbývá
-  - Rotace hesla správce a řízená obnova přístupu.
-  - **Reset hesla e-mailem** (vyžaduje SMTP školy – dohodnout předem).
+  - [Fáze 8E](SECURITY-V1.4.0.md) doplnila změnu vlastního hesla a řízenou
+    obnovu účtu zákazníka. Zbývá schválit doručování a provozní postup pro
+    ztrátu přístupu správce. SMTP je vypnuté.
   - Správa **fotek** (nahrávání/ořezání) – nyní se používají lokální ilustrace a náhradní flakon.
   - Správa **značek a kategorií** (vytváření a editace číselníků).
   - Správa **skladů** (více skladů, převody, zámkování) – navazuje na ledger.

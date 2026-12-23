@@ -1,58 +1,30 @@
-# E-mailové šablony VELORA (fáze 8A)
+# Transakční e-maily VELORA
 
-Šest českých HTML šablon s textovými alternativami pro budoucí oznamování
-zákazníkům. **Jde pouze o designový návrh školního projektu** – aplikace
-žádné e-maily neodesílá, SMTP není nastavené ani se nechystá.
+Sedm českých dvojic HTML a TXT obsluhuje `backend/app/mail.py`.
+Patří sem registrace, přijetí objednávky, potvrzení simulace, odeslání,
+storno, obnova hesla a upozornění na změnu hesla.
+[Provozní pokyny a omezení](../docs/SECURITY-V1.4.0.md) platí pro vývojovou větev 1.4.0.
 
-## Pevná pravidla
+## Náhled bez doručování
 
-- **Žádné skutečné odesílání** – žádný SMTP klient, žádné webhooky, žádný
-  pokus o doručení. Šablony slouží jen k lokálnímu náhledu.
-- **Žádné skutečné tokeny** – ukázka obnovy obsahuje pouze neaktivní tlačítko.
-  Skutečný resetovací token nikdy nesmí skončit v repozitáři ani v náhledu.
-- **Pouze syntetická data** – jména, objednávky, ceny i odkazy v náhledu jsou
-  vymyšlené (`{{ ... }}` tokeny se dosazují až v prohlížeči).
-- **Bezpečné escapování** – všechny dynamické hodnoty se musí escapovat před
-  vložením do HTML (`esc` v náhledu demonstruje princip; produkční
-  renderer musí použít auto-escaping šablonovací knihovny, např. Jinja2).
-  Do `{{ ... }}` nikdy nevkládat hotové HTML.
-- **Poctivost dema** – každá šablona nese pruh „ŠKOLNÍ DEMO – TENTO E-MAIL
-  SE NEROZESÍLÁ“ a texty netvrdí nic, co aplikace nedělá (žádná skutečná
-  platba, žádné ověření adresy).
+Z kořene repozitáře spusťte
+`backend\.venv\Scripts\python.exe -m http.server 5174 --bind 127.0.0.1 --directory emails`.
+Otevřete `http://127.0.0.1:5174/` a vyzkoušejte šířky 600 a 390 px.
+Náhled používá pouze syntetické hodnoty. Tlačítko obnovy nemá skutečný
+resetovací údaj. Index ani zprávy nepatří do veřejných souborů frontendu.
 
-## Struktura
+## Zpracování
 
-| Soubor | Účel |
-|---|---|
-| `potvrzeni-registrace.html` / `.txt` | Přivítání po založení účtu |
-| `prijeti-objednavky.html` / `.txt` | Potvrzení přijetí objednávky se seznamem zboží |
-| `potvrzeni-demonstracni-platby.html` / `.txt` | Potvrzení *simulované* platby (školní demo) |
-| `odeslani-objednavky.html` / `.txt` | Informace o odeslání a odhadu doručení |
-| `storno-objednavky.html` / `.txt` | Potvrzení storna a vrácení zboží do skladu |
-| `obnova-hesla.html` / `.txt` | Žádost o obnovu hesla (návrh – bez odkazu) |
-| `index.html` | Lokální náhled všech šablon se syntetickými daty |
-
-Tokeny se píšou `{{ jmeno_pojmenu }}` a opakovatelný seznam zboží se obalí
-markery `<!-- BEGIN POLOZKY --> … <!-- END POLOZKY -->` (v `.txt` verzi
-`# BEGIN POLOZKY … # END POLOZKY`). Náhled marker nahradí opakováním řádků.
-
-## Lokální náhled
-
-```powershell
-# z kořene repozitáře (bez instalace něčeho nového):
-backend\.venv\Scripts\python.exe -m http.server 5174 --directory emails
-```
-
-Otevřít `http://localhost:5174/`. Náhled umí přepínač šířky 600 px / 390 px
-(doporučeno ověřit obě). Bez serveru to nefunguje – `fetch()` přes `file://`
-prohlížeč blokuje.
-
-## Co šablony zatím řeší a co ne
-
-- ✅ Český text, diakritika, skloňování počtů, datumy/ceny ve formátu `cs-CZ`
-  (v náhledu předpřipravené řetězce – renderer musí formátovat stejně).
-- ✅ Responzivita (table layout + inline styly + `@media` do 480 px).
-- ✅ Identita VELORA: tmavé pozadí `#0d0d0f`, panely `#17171a`, zlato `#c9a66b`,
-  serifové nadpisy (Georgia – fontový fallback, Playfair v e-mailu nejde).
-- ❌ Napojení na backend (žádný trigger endpoint, žádná fronta, žádný SMTP).
-- ❌ Zásilky, unsubscribe, předvolby zákazníka – mimo rozsah fáze 8A.
+- Předmět vychází z prvního řádku TXT s označením `PREDMET`, druhý řádek
+  `PREVIEW` slouží náhledu. HTML obsahuje vlastní skrytý úvod.
+- Hodnoty `{{ nazev }}` se do HTML vkládají escapované právě jednou.
+  Položky jsou mezi `<!-- BEGIN POLOZKY -->` a `<!-- END POLOZKY -->`,
+  v TXT mezi `# BEGIN POLOZKY` a `# END POLOZKY`.
+- V izolovaném testu nastavte `MAIL_MODE=test` nebo `local` a veřejný původ
+  na loopback. V samostatné relaci po potvrzení akce volejte
+  `zpracuj(session, schranka)` z `app.mail` do návratu False. Schránka je
+  prázdný seznam v paměti. Zprávy do něj přibývají jako EmailMessage.
+  Nikdy nevypisujte obsah zpráv, odkazy ani přístupové údaje do logů.
+- Test `backend/tests/test_security_v140.py` kontroluje obě varianty,
+  opakování, výpadek, izolaci režimů a odkazy. Produkční API nemá endpoint
+  pro čtení schránky nebo náhled.

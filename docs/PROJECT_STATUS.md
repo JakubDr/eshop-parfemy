@@ -4,6 +4,14 @@ Stav označený **VERIFIED** byl ověřen strojem na tomto stroji nebo v CI;
 **NOT VERIFIED** znamená, že to zatím nebylo změřeno; **FAILED/PENDING** jsou
 přiznané dluhy.
 
+## Fáze 8E – lokální 1.4.0, nevydáno (23. 12. 2026)
+
+Změna hesla, zákaznická obnova, fronta e-mailů a sdílené limity jsou na
+vývojové větvi. Ověřeno 241 testů bez MySQL, 25 integračních na MySQL 8.4.2,
+76 scénářů Playwright, build frontendu a typová kontrola QA. Přechod z 0003
+přes 0004 na 0005 zachoval 103 řádků i přihlášení. SMTP zůstává vypnuté,
+skutečné doručení nebylo zkoušeno. [Předání pro 8F](SECURITY-V1.4.0.md).
+
 ## Fáze 8D – lokální 1.4.0, nevydáno (23. 12. 2026)
 
 Nákup hosta, výdej a simulace jsou součástí vývojové větve. Ověřeno na

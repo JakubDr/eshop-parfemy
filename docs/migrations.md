@@ -2,9 +2,12 @@
 
 ## Vývojová větev 1.4.0
 
-Nový head je `0004_checkout`. [Postup z 0003, kontrola a obnova](CHECKOUT-V1.4.0.md#migrace-návrat-a-obnova)
-platí pouze pro izolovanou místní MySQL. Downgrade 0004 je zablokovaný kvůli
-zachování údajů objednávek. Při návratu aplikace se ponechá rozšířené schéma.
+Head vývojové větve je `0005_security`. Po [0004_checkout](CHECKOUT-V1.4.0.md#migrace-návrat-a-obnova)
+přidává dvě nové tabulky `limit_pozadavku` a `email_udalost` včetně indexů.
+Nemění dřívější tabulky. [Zkouška upgradu a kompatibility](SECURITY-V1.4.0.md#migrace)
+platí pouze pro izolovanou místní MySQL. Downgrade 0004 i 0005 je zablokovaný
+kvůli zachování objednávek a auditu. Při návratu aplikace ponechte rozšířené schéma
+a zastavte zpracování zpráv i obnovu přístupu.
 
 ## Historický postup do 1.3.0
 

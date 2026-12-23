@@ -1,7 +1,8 @@
 # TESTING-V1.4.0 – opakovatelné ověření zákaznické fronty (fáze 8C)
 
-Aktuální [ověření 8D a spuštění 72 testů](CHECKOUT-V1.4.0.md) vyžaduje
-nové izolované schéma se dvěma dalšími službami a zapnutou simulací.
+Aktuální [ověření 8E a spuštění 76 testů](SECURITY-V1.4.0.md#ověření) vyžaduje
+nové izolované schéma se dvěma dalšími službami, zapnutou simulaci
+a režim `MAIL_MODE=test` s místní adresou `PUBLIC_URL`.
 Níže je historická sada 8C.
 
 Datum ověření: 23. 12. 2026. Větev `feature/velora-customer-v1.4.0`
