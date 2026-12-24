@@ -31,13 +31,15 @@ opakování Jobu. Před aktivací neměla žádná historická objednávka lhůt
 a kontrola bez zápisu našla nula kandidátů. První úspěch 22:51:10 SEČ,
 nula storen. Běžící úloha používá `python -m app.cli_expire_orders --apply`.
 
-**Před dalším použitím overlaye zachovat živou kontrolu startu.** Po zjištění
-zpožděné dostupnosti MySQL přibyl za provozu v pozastaveném CronJobu
-init kontejner `wait-for-mysql`. Používá totožný obraz a konfiguraci,
-čtecí transakcí ověřuje cíl a 0005, nejvýše desetkrát po třech sekundách
-při nedostupnosti. Zápisy neopakuje. V PR #14 tento doplněk ještě není.
-Nepřepisujte živou specifikaci hromadným apply. Při další změně sjednoťte
-předlohu po kontrole rozdílů včetně limitů zdrojů. Při návratu nejprve
+Živá úloha i předloha obsahují init kontejner `wait-for-mysql`. V transakci
+pouze pro čtení ověří `db-0`, `eshop_parfemy` a revizi `0005_security`.
+Při chybě připojení zkusí nejvýše deset pokusů s odstupem tří sekund.
+Zápisy neopakuje. Při další migraci zkontrolujte očekávanou revizi.
+
+**Rozdíl k prověření (24. 12. 2026)** · Hlavní kontejner expirace má živě
+požadavky CPU/paměti `1m/1` a limity `4/2Gi`, v předloze `50m/128Mi`
+a `500m/256Mi`. Před další změnou ověřte pravidla namespace a původ rozdílu.
+Nepřepisujte živou specifikaci hromadným apply. Při návratu nejprve
 pozastavte plánovač a vyčkejte na běžící Job. Po nových zápisech nevracejte
 starý dump přes živou DB. Platí [řízený postup návratu](RELEASE-V1.4.0.md).
 

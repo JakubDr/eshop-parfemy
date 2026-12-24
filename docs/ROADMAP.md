@@ -7,8 +7,8 @@ Plán je závazné pořadí fází. Jednotlivé fáze se **začínají jen po sc
 
 - Veřejně dostupný nákup hosta, sloučení, výdej, simulace, účet, změna hesla,
   sdílené limity a expirace. [Stav](PROJECT_STATUS.md).
-- Při příští úpravě konfigurace doplnit do předlohy kontrolu připojení
-  použitou v [živé expiraci](deployment.md). Údržba zůstává ruční.
+- Před další údržbou ověřit [rozdíl v prostředcích expirace](deployment.md).
+  Údržba zůstává ruční.
 - Později rozhodnout o retenci fronty a kontaktech, obnově správce i doručování.
   Skutečná pošta a finanční transakce zůstávají mimo rozsah tohoto vydání.
 

@@ -29,17 +29,34 @@ spec:
             runAsGroup: 1000
             seccompProfile:
               type: RuntimeDefault
-          containers:
-            - name: expire-orders
+          initContainers:
+            - name: wait-for-mysql
               image: eshop-backend
               imagePullPolicy: IfNotPresent
-              command: ["python", "-m", "app.cli_expire_orders", "--apply"]
-              envFrom:
+              command:
+                - python
+                - -c
+                - |-
+                  from app.db import engine
+                  import time,sys
+                  from sqlalchemy.exc import OperationalError
+                  for attempt in range(10):
+                      try:
+                          with engine.connect() as conn:
+                              conn.exec_driver_sql("START TRANSACTION READ ONLY")
+                              if conn.exec_driver_sql("SELECT @@hostname='db-0' AND database()='eshop_parfemy' AND version_num='0005_security' FROM alembic_version").scalar()!=1:
+                                  sys.exit("Unexpected target")
+                              conn.rollback()
+                          sys.exit(0)
+                      except OperationalError:
+                          time.sleep(3)
+                  sys.exit("Database not ready")
+              envFrom: &expireEnvFrom
                 - configMapRef:
                     name: backend-config
                 - secretRef:
                     name: eshop-secrets
-              env:
+              env: &expireEnv
                 - name: MAIL_MODE
                   value: "disabled"
                 - name: SECURE_COOKIES
@@ -48,15 +65,24 @@ spec:
                   value: "true"
                 - name: PUBLIC_URL
                   value: "https://eshop.kube.sspu-opava.cz"
-              resources:
+              resources: &expireResources
                 requests:
                   cpu: "50m"
                   memory: "128Mi"
                 limits:
                   cpu: "500m"
                   memory: "256Mi"
-              securityContext:
+              securityContext: &expireSecurity
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: ["ALL"]
+          containers:
+            - name: expire-orders
+              image: eshop-backend
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "app.cli_expire_orders", "--apply"]
+              envFrom: *expireEnvFrom
+              env: *expireEnv
+              resources: *expireResources
+              securityContext: *expireSecurity
