@@ -1,155 +1,142 @@
-# E-shop s parfémy VELORA – `eshop-app`
+[![VELORA • Parfumerie – Od návrhu databáze k e-shopu](docs/showcase/velora.jpg)](https://eshop.kube.sspu-opava.cz/)
 
-Vývojový projekt vycházející ze školního databázového návrhu
-(`docs/original/` – read-only archiv, SHA-256 ověřeno). Tři vrstvy:
-**MySQL 8.4 → FastAPI → React/TS**.
+<p align="center">
+  <a href="https://eshop.kube.sspu-opava.cz/"><strong>Vyzkoušet&nbsp;e-shop</strong></a> ·
+  <a href="https://eshop.kube.sspu-opava.cz/docs">Prozkoumat&nbsp;API</a> ·
+  <a href="docs/corrected/">Školní&nbsp;model</a> ·
+  <a href="https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.4.0">Vydání&nbsp;1.4.0</a>
+</p>
 
-> **Běžící aplikace:** <https://eshop.kube.sspu-opava.cz/> – školní demo na
-> k3s clusteru; data jsou fiktivní, platební brána záměrně chybí.
->
-> [Vydání](https://github.com/JakubDr/eshop-parfemy/releases) · [Stav ověření](docs/PROJECT_STATUS.md)
+<p align="center">
+  <a href="https://github.com/JakubDr/eshop-parfemy/actions/workflows/ci.yml"><img alt="Stav CI na main" src="https://github.com/JakubDr/eshop-parfemy/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-162331?labelColor=25272d&amp;color=426579">
+  <img alt="FastAPI a Python 3.12" src="https://img.shields.io/badge/FastAPI-Python_3.12-27665e?labelColor=25272d">
+  <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-79552c?labelColor=25272d">
+  <img alt="Kubernetes k3s" src="https://img.shields.io/badge/Kubernetes-k3s-38527a?labelColor=25272d">
+</p>
 
-## VELORA 1.4.0 – nasazeno 23. 12. 2026
+# VELORA · E-shop s parfémy
 
-[Veřejné vydání](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.4.0)
-zahrnuje zákaznické účty, změnu hesla, košík hosta se sloučením,
-nákup bez registrace, fiktivní výdejní místa a volitelnou simulaci platby.
-Administrace zahrnuje přehled, objednávky, zákazníky, produkty a sklad.
-[Založení správce](docs/ADMIN_ACCOUNT.md) je samostatná provozní operace.
+Jak zabránit tomu, aby dva zákazníci koupili poslední flakon? A proč se po zdražení parfému nesmí změnit cena včerejší objednávky? VELORA vznikla jako školní návrh devíti tabulek. Dnes na ní můžete sledovat celý nákup od výběru vůně až po zápis do skladové evidence.
 
-Pro demo používejte jen smyšlené údaje. `MAIL_MODE=disabled` vypíná poštu
-i obnovu hesla včetně žádosti správce. Znáte-li současné heslo, změňte ho
-v účtu. `DEMO_PAYMENTS=true` umožní u nových objednávek kartou vyzkoušet
-simulaci bez zadávání údajů karty. Ve školním prostředí je zapnutá, výchozí hodnota je `false`.
-[Plán aktualizace, expirace a návratu](docs/RELEASE-V1.4.0.md).
+> **Školní demo.** Používejte smyšlené údaje. Výdejní místa i platby jsou simulované. Žádné peníze se nestrhávají a aplikace neodesílá e-maily.
 
-### Vizuální úpravy 1.2.0
+[![Úvodní stránka s vůní Dior Sauvage a prvními produkty katalogu](docs/showcase/katalog.webp)](https://eshop.kube.sspu-opava.cz/)
 
-Vizuální aktualizace používá [lokální obrázky a fonty](docs/PRODUCT_IMAGES.md)
-a zachovává kompatibilitu s API 1.1.0. Produktové vizualizace jsou ilustrační
-a byly vytvořeny pomocí AI. Stav kontrol je v [PROJECT_STATUS](docs/PROJECT_STATUS.md).
+## Vyzkoušejte nákup bez účtu
 
-## Provozní omezení
+Vyberte vůni, změňte v košíku počet kusů a zvolte dopravu. U platby kartou si můžete vyzkoušet i zamítnutí a nový pokus bez zadávání údajů karty. Detail objednávky hosta otevřete jen v původním prohlížeči s uloženou cookie, nejdéle hodinu od nákupu.
 
-- Přechod vyžaduje odstávku a upgrade 0003 → 0004 → 0005. Verze se nesmějí
-  provozovat současně. Downgrade může vést ke ztrátě dat a je blokovaný.
-- Přihlášení používá JWT v `sessionStorage`. Při XSS je ohrožený.
-  Registrace hlásí obsazenou adresu, vlastnictví e-mailu se neověřuje.
-- Doklad hosta je dostupný jen v původním prohlížeči nejvýše hodinu.
-  Ve školním prostředí kontroluje plánovač nezaplacené objednávky každých pět minut.
+![Mobilní nákup ve třech pohledech od detailu parfému přes košík po simulaci platby](docs/showcase/nakup.webp)
 
-## Použité technologie
+<details>
+<summary>Krátká animovaná ukázka na mobilu</summary>
 
-| vrstva | technologie |
+<p align="center"><img src="docs/showcase/pruchod.gif" width="310" alt="Čtyři ukázky obrazovek – katalog, detail, košík a simulátor platby"></p>
+
+Ukázka spojuje snímky z různých testovacích průchodů.
+
+</details>
+
+## Z pohledu zákazníka a správce
+
+| Zákazník · detail vůně | Správce · přehled prodejů |
 |---|---|
-| databáze | MySQL 8.4 (InnoDB, utf8mb4_0900_ai_ci), Alembic migrace |
-| backend | Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic v2, PyMySQL, Argon2id, JWT HS256 |
-| frontend | React 19, TypeScript, Vite 7, vlastní CSS (žádný framework) |
-| provoz | Docker, Kubernetes (Kustomize), GitHub Actions, GHCR |
-| testy | pytest + TestClient (SQLite), pytest nad MySQL (integration), Playwright (E2E) |
+| [![Detail parfému s cenou a dostupností](docs/showcase/detail.webp)](docs/showcase/detail.webp) | [![Přehled objednávek a tržeb na testovacích datech](docs/showcase/admin.webp)](docs/showcase/admin.webp) |
+
+Po přihlášení se obsah košíku hosta sloučí s košíkem účtu. Můžete upravit profil i zopakovat nákup z historie objednávek. Správce sleduje tržby, vyřizuje objednávky a spravuje zákazníky, produkty i zásoby.
+
+## Jak aplikace chrání zásoby a ceny
+
+- **Poslední kus.** Při vytváření objednávky backend zamkne dotčené řádky v MySQL. Před odečtením zásob ověří jejich dostupnost. Opakované odeslání stejného požadavku se stejným klíčem nevytvoří druhou objednávku.
+- **Historická cena.** Položka objednávky uchovává jednotkovou cenu i slevu. Pozdější změna ceníku nemění původní nákup.
+- **Storno.** Aplikace eviduje změny stavu i pohyby zásob. I při souběžném stornu vrátí zboží na sklad jen jednou.
+- **Expirace.** Ve školním prostředí se každých pět minut kontrolují objednávky čekající na platbu. Kontrola se nevztahuje na dobírku, osobní předání ani původní objednávky ze školního modelu.
 
 ## Architektura
 
 ```mermaid
-flowchart LR
-    U[zákazník / administrátor] -->|HTTPS| NGINX[nginx-unprivileged\nSPA + reverzní proxy]
-    NGINX -->|/| FE[React SPA\nstatické assety]
-    NGINX -->|/api, /docs| BE[FastAPI\nrouty: katalog, košík,\nobjednávky, admin]
-    BE --> ORM[SQLAlchemy 2 + Pydantic]
-    ORM --> DB[(MySQL 8.4 StatefulSet\neshop_parfemy + Alembic)]
-    subgraph klíčová rozhodnutí
-        L1[server-side košík\na autorita cen]
-        L2[FOR UPDATE zámek\npři změně stavu]
-        L3[idempotency klíč\nproti duplicitě]
-        L4[skladový ledger\n+ audit přechodů]
-    end
-    BE --- L1 --- L2 --- L3 --- L4
+flowchart TD
+    A["Prohlížeč"] -->|HTTPS| B["Ingress"]
+    B --> C["Nginx · React 19 a TypeScript"]
+    C -->|/api| D["FastAPI · Python 3.12"]
+    D -->|SQLAlchemy| E[("MySQL 8.4")]
+    F["CronJob · expirace objednávek"] --> E
+    E --> G["Denní záloha"]
 ```
 
-Vývoj bez Dockeru: Vite dev proxy (`/api`, `/docs`) → uvicorn → MySQL.
+V GitHub Actions se spouštějí testy a sestavují kontejnerové obrazy. Vydané obrazy jsou v GitHub Container Registry. Školní prostředí používá Kubernetes (k3s), dvě repliky každé aplikační vrstvy a samostatné úložiště pro MySQL.
 
-## Co je hotovo
+[Frontend](frontend/src/) používá Vite 7 a vlastní CSS. [Backend](backend/app/) ověřuje vstupy pomocí Pydanticu a přistupuje k MySQL přes SQLAlchemy 2 a PyMySQL. O cenách, obsahu košíku i změnách zásob rozhoduje server.
 
-**Fáze 1 – katalog**
-- Docker Compose (MySQL 8.4 + FastAPI + Vite), inicializace DB školním dumpem
-- API katalog: filtry (značka, kategorie, koncentrace, určení, cena), řazení,
-  stránkování; ORM SQLAlchemy 2.0, Pydantic v2
-- React katalog + detail produktu (stavy načtení / chyba / prázdný výsledek)
+[Architektura](docs/architecture.md) · [Nasazení a obnova](docs/deployment.md) · [Postup vydání](docs/release-checklist.md)
 
-**Fáze 2 – účty, košík, objednávky, správa**
-- registrace a přihlášení: Argon2id + JWT (token žije v paměti + sessionStorage)
-- trvalý košík v DB (UNIQUE kosík×parfém), transakční checkout s
-  `SELECT ... FOR UPDATE` (MySQL) a idempotency klíčem proti duplicitě
-- historie objednávek zákazníka, admin API pro objednávky, katalog, sklad a zákazníky,
-  CLI `python -m app.cli_create_admin` pro prvního admina
-- skladový ledger `skladovy_pohyb` + audit přechodů stavu objednávky
-- Alembic řetězec `0001_baseline → 0002_users_cart → 0003_stock_history → 0004_checkout → 0005_security`
+## Od devíti tabulek k sedmnácti
 
-**Verze 1.0.1 – opravná vlna (mergnuto přes PR #2/#3, nasazeno)**
-- P0: klikatelná tlačítka na kartách (overlay fix), funkční odkaz na API docs
-  (Vite dev proxy i nginx produkčně proxyují `/docs` + `/openapi.json`), zámek
-  `FOR UPDATE` proti dvojitému vrácení zásob při souběžném stornu, maskování
-  e-mailů v logách, 404 bez neplatného HTML, správný abort signal
-- P1: validace registrace/přihlášení/checkoutu po jednotlivých polích
-  (české hlášky, fokus, zachování hodnot, show/hide hesla), české labely +
-  skloňování počtů, ribbon „školní demo“, `:focus-visible`, pryč technické
-  výpisy z UI
-- nový regresní test souběžného storna nad MySQL 8.4.2; sladění verzí na 1.0.1
+[Školní model](docs/corrected/) obsahuje **9 tabulek, 66 sloupců a 8 cizích klíčů**. Aplikace ve verzi 1.4.0 pracuje se **17 aplikačními tabulkami** (bez pomocné tabulky `alembic_version`). Přibyly mimo jiné uživatelské účty, košíky, historie skladu a fronta zpráv.
 
-**Verze 1.1.0 – redesign VELORA (nasazeno 21. 12. 2026)**
-- prémiová vizuální identita (paleta, typografie čistě lokálními pismy,
-  hlavička s vyhledáváním, karty, patička, skip-link, demo pruh) – bez změny
-  funkcí ani API
-- vizualizace produktů: 8 tvarů flakonu × 7 palet + připravenost na fotografie
-  (`import.meta.glob`, `docs/PRODUCT_IMAGES.md`) – bez změny schématu
-- stránky Značky a O projektu; přístupnost (focus prstenec, touch-cíle 44 px,
-  `prefers-reduced-motion`); korektura textů (např. „Dokončení nákupu“)
-- V izolovaném prostředí prošlo 119 unit a 13 integračních testů. Na veřejné adrese jsme ověřili katalog, detail, filtry, mobilní menu a formuláře bez odeslání.
+<details>
+<summary>Zobrazit školní ER diagram a soubory k odevzdání</summary>
 
-**Fáze nasazení (pracovní balíček „Phase 3“ podle zadání školy) – DOKONČENO 2026-12-20, NASAZENO + OVĚŘENO**
-- `backend/Dockerfile.prod` – uvicorn, neprivilegovaný uživatel, HEALTHCHECK
-- `frontend/Dockerfile.prod` – vícestupňový build → `nginx-unprivileged`
-  (SPA fallback + reverzní proxy na backend, konfigurovatelná env)
-- `.github/workflows/ci.yml` – unit testy, MySQL integrace + **živá migrace
-  Alembicem na dočasné MySQL**, typecheck + build, build Docker image
-  (push na GHCR jen main/tag)
-- `.github/workflows/release.yml` – tag `v*` → publikace na GHCR
-- `k8s/` – Kustomize balík: Deployment/Service/StatefulSet/Ingress/
-  NetworkPolicy/migrační Job/zálohovací CronJob + skript na Secret
-- dokumentace: `docs/deployment.md`, `docs/github.md`, `docs/release-checklist.md`
+[![Chenův ER diagram s legendou kardinalit](docs/corrected/preview/ER_diagram.png)](docs/corrected/preview/ER_diagram.pdf)
 
-## Požadavky
+[PDF](docs/corrected/preview/ER_diagram.pdf) · [Dia](docs/corrected/ER_diagram.dia) · [Workbench](docs/corrected/eshop_parfemy.mwb) · [SQL](docs/corrected/eshop_parfemy_SQL.sql) · [Zadání](docs/corrected/TEXT.docx) · [Původní archiv pouze ke čtení](docs/original/)
 
-- **Docker Desktop** (WSL2) pro lokální běh – projekt ho sám nenainstaluje.
-- Python 3.12+ a Node.js 20+ pro vývoj bez Dockeru.
-- Pro nasazení: `kubectl` (1.26+, obsahuje kustomize) a přístup ke clusteru.
+Školní SQL vytváří samostatné schéma. Pro aplikační databázi použijte [migrace Alembic](docs/migrations.md).
 
-## 1) Lokální vývoj (Docker Compose)
+</details>
+
+## Ověření verze 1.4.0
+
+| Prostředí | Výsledek při přípravě vydání |
+|---|---|
+| pytest bez MySQL | 243 úspěšných testů včetně testů API nad SQLite |
+| MySQL 8.4 | 28 integračních testů včetně souběžných operací |
+| Playwright | 76 scénářů a samostatný průchod 65 vybranými scénáři s vypnutou poštou |
+| Docker | Kontrola spuštění obou obrazů v CI, katalogu přes proxy a HTTP hlaviček |
+
+[Metodika testů](docs/TESTING-V1.4.0.md) · [Výsledky CI](https://github.com/JakubDr/eshop-parfemy/actions) · [Stav projektu](docs/PROJECT_STATUS.md)
+
+## Lokální spuštění
+
+Z kořene repozitáře v PowerShellu s dostupným Docker Compose připravte místní konfiguraci.
 
 ```powershell
-cd <kořen repozitáře>/eshop-app
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }  # doplňte místní údaje
-docker compose up -d --build
-docker compose ps               # všechny služby healthy/running
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
-- katalog: http://localhost:5173 · Swagger (OpenAPI): http://localhost:8001/docs
-- MySQL z hostitele: `localhost:3307` (účet `eshop_app`)
-- Zastavení bez smazání dat: `docker compose stop` (nikdy `down -v`!)
 
-Použijte vlastní hodnoty ze správce hesel. Po prvním importu samotného
-školního dumpu postupujte podle [migrací](docs/migrations.md). Samotný start
-Compose nezajistí potřebnou revizi 0005. Existující DB znovu nestampujte.
+V `.env` nastavte vlastní hesla `MYSQL_PASSWORD` a `MYSQL_ROOT_PASSWORD` a přidejte náhodný podpisový klíč `JWT_SECRET_KEY`. Tajné hodnoty ponechte mimo Git. Chcete-li vyzkoušet simulaci platby kartou, nastavte před spuštěním `DEMO_PAYMENTS=true`.
 
-## 2) Testy
+```powershell
+docker compose up -d --build
+docker compose ps
+```
 
-V `backend/` spusťte `python -m pytest -q`. Testy s příznakem `integration`
-vyžadují izolovanou QA instanci a čerstvý dump. Ve `frontend/` spusťte
+**Pouze při první inicializaci prázdného svazku** počkejte, až bude služba `db` ve stavu `healthy`. Compose načte [výchozí dump](db/initdb/01-eshop_parfemy.sql) s devíti tabulkami. Na této čerstvé databázi dokončete [migrace](docs/migrations.md).
+
+```powershell
+docker compose exec backend alembic stamp 0001_baseline
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic current
+```
+
+Očekávaná revize je `0005_security (head)`. U existující nebo neznámé databáze příkaz `stamp` nepoužívejte. Při přechodu z verze 1.3.0 přes revize `0003 → 0004 → 0005` dodržte [postup aktualizace](docs/RELEASE-V1.4.0.md).
+
+[Katalog](http://localhost:5173) · [Swagger UI](http://localhost:8001/docs) · MySQL na `localhost:3307`. Služby zastavíte bez odstranění dat příkazem `docker compose stop`. Příkaz `docker compose down -v` by odstranil i data.
+
+<details>
+<summary>Vývojářské testy a sestavení obrazů</summary>
+
+Pro shodu s CI použijte Python 3.12 a Node.js 24.
+
+V `backend/` s nainstalovanými [vývojovými závislostmi](backend/requirements-dev.txt) spusťte `python -m pytest -q`. Testy s příznakem `integration`
+spusťte přes `python -m pytest -m integration` jen s proměnnou `TEST_MYSQL_URL` nastavenou na izolovanou testovací MySQL s čerstvým dumpem. Ve `frontend/` po `npm.cmd ci` spusťte
 `npm.cmd run build` a `node --test tests/product-images.test.mjs`.
 [Postup a výsledky včetně Playwrightu](docs/TESTING-V1.4.0.md).
 
-## 3) Produkční obrazy
+### Produkční obrazy
 
-Z kořene repozitáře po instalaci Dockeru. Výběr vstupů backendu omezuje
+Obrazy sestavte z kořene repozitáře. Výběr vstupů backendu omezuje
 `backend/Dockerfile.prod.dockerignore`. Kontext obsahuje i šablony mimo backend.
 
 ```powershell
@@ -157,83 +144,31 @@ docker build -f backend/Dockerfile.prod -t velora-backend:1.4.0 .
 docker build -f frontend/Dockerfile.prod -t velora-frontend:1.4.0 frontend
 ```
 
-## 4) Kubernetes
+</details>
 
-Školní overlay používá ověřené digesty 1.4.0. Před změnami zkontrolujte
-[skutečný provozní stav](docs/deployment.md) včetně aktivace a ochrany expirace.
-[Checklist](docs/release-checklist.md) rozlišuje místní a provozní kontroly.
+## Omezení školního provozu
 
-## Bezpečnostní pravidla (držme je)
+- Ve školním demu je simulátor zapnutý pro nové objednávky s platbou kartou. Lokálně je ve výchozím nastavení vypnutý.
+- Při `MAIL_MODE=disabled` nelze obnovit zapomenuté heslo e-mailem ani na žádost správce. Přihlášený uživatel může heslo změnit se znalostí současného hesla.
+- Hesla chrání Argon2id. Oprávnění kontroluje backend. Registrace vždy vytvoří zákazníka, správce se zakládá přes `python -m app.cli_create_admin`.
+- Registrace neověřuje vlastnictví e-mailu a hlásí obsazenou adresu. Přístupový token JWT v `sessionStorage` může při XSS uniknout.
+- Přechod na 1.4.0 vyžaduje odstávku bez souběhu verzí. Destruktivní downgrade je blokovaný. Viz [plán migrace a návratu](docs/RELEASE-V1.4.0.md).
 
-- Tajné hodnoty jen z prostředí (`DB_PASSWORD`, `JWT_SECRET_KEY`) – nikdy ne
-  v kódu ani v Gitu; `.env` je gitignored, `k8s/secret.example.yaml` má jen placeholdery.
-- Hesla uživatelů: Argon2id. JWT nikdy v cookie ani localStorage.
-- Role rozhoduje backend (`get_current_admin`); registrace vždy `zakaznik`;
-  správce se zakládá přes interaktivní CLI.
-- Dotazy výhradně SQLAlchemy (parametrizovaně), validace Pydanticem.
-- Zdravotní sonda prozradí jen to, že žije API + DB (`SELECT 1`), ne obsah.
-- K8s: non-root kontejnery, `readOnlyRootFilesystem`, `drop ALL`,
-  NetworkPolicy default-deny + povolené hrany, Secret mimo Git.
+[Založení správce](docs/ADMIN_ACCOUNT.md) · [Zabezpečení účtů](docs/SECURITY-V1.4.0.md) · [Průběh nákupu](docs/CHECKOUT-V1.4.0.md)
 
-## Struktura projektu
+## Vývoj projektu
 
-```
-eshop-app/
-  .github/workflows/     # ci.yml, release.yml
-  backend/
-    app/                 # FastAPI: config, db, modely, schémata, routy
-    alembic/             # migrace 0001–0005 (lineární řetězec na head)
-    tests/               # pytest (logika + marker integration)
-    Dockerfile           # DEV obraz (pro compose) – neměnit
-    Dockerfile.prod      # PRODUKČNÍ obraz (K8s/GHCR)
-    k8s_migrate.sh       # idempotentní migrace pro K8s Job
-    healthcheck.py
-  frontend/
-    src/                 # React/TS: katalog, košík, objednávky, admin
-    nginx/default.conf.template   # šablona pro nginx-unprivileged (envsubst)
-    Dockerfile / Dockerfile.prod
-  db/initdb/             # školní dump (pouze pro prázdný svazek!)
-  k8s/                   # Kustomize: Deployments, Services, StatefulSet,
-                         # Ingress, NetworkPolicy, Job, CronJob, skripty
-  docs/                  # dokumentace (viz tabulka níže) + original/ (archiv školy)
-  docker-compose.yml     # DEV stack
-  .env.example           # vzor; skutečný .env nikdy neukládat do Gitu
-```
-
-## Dokumentace
-
-| soubor | obsah |
+| Verze | Hlavní změna |
 |---|---|
-| `AGENTS.md` | pravidla práce pro agenty i vývojáře (včetně git brzd) |
-| `CHANGELOG.md` | historie vydání |
-| `docs/WORK_PROGRESS.md` | pracovní deník aktuální session (Etapy A–G, stavy VERIFIED) |
-| `docs/REPORT-VELORA-v1.1.0.md` | report z session v1.1.0 – co bylo uděláno a ověřeno |
-| `docs/PRODUCT_IMAGES.md` | seznam očekávaných názvů fotek produktů (20 z dumpu) |
-| `docs/PROJECT_CONTEXT.md` | školní zadání + nadstavba + klíčová rozhodnutí |
-| `docs/PROJECT_STATUS.md` | aktuální stav s VERIFIED/NOT VERIFIED a důkazy |
-| `docs/ROADMAP.md` | rozsah 1.4.0 a další rozvoj |
-| `docs/HANDOVER.md` | předání projektu bez předchozí konverzace + pasti |
-| `analyza-kvalita-f1.md` | audit kvality FAZE 1 (P0–P2 nálezy) |
-| `docs/architecture.md` | vrstvy (dev + prod), datový model, API povrch, zabezpečení |
-| `docs/deployment.md` | kompletní nasazení na K8s (PowerShell), zálohy, obnova, troubleshooting |
-| `docs/github.md` | repozitář, branch model, CI, GHCR, release tagy, pravidla tajemství |
-| `docs/release-checklist.md` | checklist před každým nasazením |
-| `docs/migrations.md` | Alembic – pravidla, offline ověření, dráha K8s + CI |
-| `docs/kubernetes-plan.md` | původní plán → mapa toho, co je v `k8s/` |
-| `docs/implementation-plan.md` | fáze projektu + jejich stav |
-| `docs/audit-summary.md` | shrnutí auditu školních podkladů |
-| `docs/original/` | archiv školních podkladů – **NESAHAT** (read-only) |
+| [1.4.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.4.0) | Nákup hosta, výdejní místa, simulace plateb a změna hesla. Nasazeno 23. 12. 2026. |
+| [1.3.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.3.0) | Administrace zákazníků, objednávek a skladu |
+| [1.2.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.2.0) | Produktové vizualizace a místní písma s českou diakritikou |
+| [1.1.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.1.0) | Nová vizuální identita VELORA a mobilní navigace |
+| [1.0.1](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.0.1) | Opravy ovládání katalogu, validace a českých hlášek |
+| [1.0.0](https://github.com/JakubDr/eshop-parfemy/releases/tag/v1.0.0) | První vydání e-shopu |
 
-## Ověření a historie
+[Kontext projektu](docs/PROJECT_CONTEXT.md) · [Pravidla vývoje](AGENTS.md) · [Historie změn](CHANGELOG.md) · [Další rozvoj](docs/ROADMAP.md) · [Práce s repozitářem](docs/github.md) · [Všechna dokumentace](docs/)
 
-Aktuální výsledky i záznamy předchozích vydání uvádí
-[PROJECT_STATUS](docs/PROJECT_STATUS.md). V této fázi nebyla kontaktována produkce.
+### Použití AI
 
-## Využití AI (transparentně)
-
-Při vývoji této aplikace i její dokumentace jsem výrazně využíval AI
-asistenta (kódovací agent + prohlížečové testování). AI navrhoval kód,
-spouštěl testy i opravy, ale klíčová rozhodnutí, zadání a kontrola výsledků
-jsou lidské: veškerý publikovaný kód jsem projel a ověřil testy. Žádné
-osobní ani skutečné platební údaje se v projektu nevyskytují – vše je
-syntetické pro školní demo.
+Při návrhu, implementaci, testování a přípravě dokumentace mi pomáhali AI asistenti. Zadání, klíčová rozhodnutí a kontrolu výsledků jsem měl na starosti já. Produktové obrázky jsou [ilustrační vizualizace vytvořené pomocí AI](docs/PRODUCT_IMAGES.md). Galerie kombinuje snímky veřejného webu s ukázkami z testovacího prostředí.
