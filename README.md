@@ -1,5 +1,7 @@
 [![VELORA • Parfumerie – Od návrhu databáze k e-shopu](docs/showcase/velora.jpg)](https://eshop.kube.sspu-opava.cz/)
 
+<p align="center"><strong>Česky</strong> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   <a href="https://eshop.kube.sspu-opava.cz/"><strong>Vyzkoušet&nbsp;e-shop</strong></a> ·
   <a href="https://eshop.kube.sspu-opava.cz/docs">Prozkoumat&nbsp;API</a> ·
